@@ -2,78 +2,120 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>เริ่ด</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>วางโค้ด สร้างเว็บ</title>
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--text:#1f1e1b;--muted:#6b6963;--line:#dcdad3;--accent:#c4562b;--accent-text:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1917;--card:#252320;--text:#f0eee8;--muted:#9a978f;--line:#3a3834;--accent:#e0714a;--accent-text:#1a1917}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
 main{max-width:900px;margin:0 auto;padding:16px}
-h1{font-size:1.3rem;margin:4px 0 2px}
-p.sub{margin:0 0 14px;color:var(--muted);font-size:.9rem}
+h1{font-size:1.3rem;margin:4px 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
-textarea{width:100%;height:240px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);font:13px/1.45 ui-monospace,Menlo,Consolas,monospace}
+label{display:block;font-size:.82rem;color:var(--muted);margin:8px 0 4px}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);color:var(--text);font:inherit}
+textarea{height:220px;font:13px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row>div{flex:1;min-width:120px}
 button{font:inherit;font-size:.92rem;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
 button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
-iframe{width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
-.toast{min-height:1.2em;font-size:.85rem;color:var(--accent);margin-top:8px}
+#toast{margin-top:10px;font-size:.9rem;word-break:break-all}
+iframe{width:100%;height:380px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
 </style>
 </head>
 <body>
 <main>
-  <h1>วางโค้ด ดูผลทันที</h1>
-  <p class="sub">วางโค้ด HTML, CSS, JavaScript ในช่องเดียว แล้วกด “แสดงผล”</p>
+  <h1>วางโค้ด สร้างเว็บ</h1>
 
   <div class="card">
-    <textarea id="code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea>
+    <label>GitHub Token (ใส่ครั้งเดียว เก็บในเครื่องนี้)</label>
+    <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
     <div class="row">
-      <button class="primary" id="run">แสดงผล</button>
-      <button id="copy">คัดลอกโค้ด</button>
-      <button id="clear">ล้าง</button>
+      <div><label>ชื่อ GitHub</label><input id="owner" autocapitalize="none"></div>
+      <div><label>ชื่อ repo</label><input id="repo" autocapitalize="none"></div>
     </div>
-    <div class="toast" id="toast"></div>
   </div>
 
   <div class="card">
-    <iframe id="out" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ผลลัพธ์"></iframe>
+    <label>โค้ดเว็บ (HTML, CSS, JavaScript)</label>
+    <textarea id="code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea>
+    <label>ชื่อลิงก์ (a-z, 0-9, -)</label>
+    <input id="name" maxlength="30" autocapitalize="none" placeholder="เช่น shop1">
+    <div class="row">
+      <button class="primary" id="make">สร้างเว็บ</button>
+      <button id="copy">คัดลอกโค้ด</button>
+      <button id="prev">ดูตัวอย่าง</button>
+      <button id="clear">ล้าง</button>
+    </div>
+    <div id="toast"></div>
+  </div>
+
+  <div class="card">
+    <iframe id="out" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ตัวอย่าง"></iframe>
   </div>
 </main>
 
 <script>
-var code=document.getElementById('code'),
-    out=document.getElementById('out'),
-    toast=document.getElementById('toast');
+var $=function(i){return document.getElementById(i)};
+var toast=$('toast');
 
-function say(m){
-  toast.textContent=m;
-  setTimeout(function(){toast.textContent=''},2500);
+// เดาชื่อ GitHub และ repo จาก URL ของเว็บนี้
+var owner=location.hostname.split('.')[0];
+var seg=location.pathname.split('/')[1];
+var repo=(seg&&seg.indexOf('.')<0)?seg:owner+'.github.io';
+$('owner').value=owner;
+$('repo').value=repo;
+try{$('token').value=localStorage.getItem('gh_token')||''}catch(e){}
+
+function say(html){toast.innerHTML=html}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function b64(s){return btoa(unescape(encodeURIComponent(s)))}
+function copyText(txt,ok){
+  var fb=function(){var t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();
+    var r=false;try{r=document.execCommand('copy')}catch(e){}document.body.removeChild(t);say(r?ok:'คัดลอกไม่ได้')};
+  try{navigator.clipboard.writeText(txt).then(function(){say(ok)},fb)}catch(e){fb()}
+}
+function siteBase(o,r){
+  return r.toLowerCase()===(o+'.github.io').toLowerCase()
+    ? 'https://'+o+'.github.io/'
+    : 'https://'+o+'.github.io/'+r+'/';
 }
 
-document.getElementById('run').onclick=function(){
-  out.srcdoc=code.value;
-  say('แสดงผลแล้ว');
-};
+$('make').onclick=async function(){
+  var n=$('name').value.trim().toLowerCase(),
+      html=$('code').value,
+      tk=$('token').value.trim(),
+      o=$('owner').value.trim(),
+      r=$('repo').value.trim();
 
-document.getElementById('copy').onclick=function(){
-  if(!code.value){say('ยังไม่มีโค้ด');return}
-  code.select();
+  if(!html.trim()){say('ยังไม่มีโค้ด');return}
+  if(!/^[a-z0-9-]{1,30}$/.test(n)){say('ชื่อลิงก์ใช้ได้เฉพาะ a-z, 0-9 และ -');return}
+  if(!tk||!o||!r){say('กรอก token, ชื่อ GitHub และชื่อ repo ให้ครบ');return}
+  try{localStorage.setItem('gh_token',tk)}catch(e){}
+
+  say('กำลังสร้าง...');
+  var api='https://api.github.com/repos/'+o+'/'+r+'/contents/'+n+'/index.html';
+  var h={'Authorization':'Bearer '+tk,'Accept':'application/vnd.github+json'};
   try{
-    navigator.clipboard.writeText(code.value).then(
-      function(){say('คัดลอกแล้ว')},
-      function(){document.execCommand('copy');say('คัดลอกแล้ว')}
-    );
-  }catch(e){
-    document.execCommand('copy');
-    say('คัดลอกแล้ว');
-  }
+    var sha;
+    var g=await fetch(api,{headers:h});
+    if(g.ok){sha=(await g.json()).sha}
+    else if(g.status!==404){say('ผิดพลาด ('+g.status+') เช็ก token, ชื่อ GitHub และชื่อ repo');return}
+
+    var body={message:'add '+n,content:b64(html)};
+    if(sha)body.sha=sha;
+    var p=await fetch(api,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify(body)});
+    if(!p.ok){say('สร้างไม่สำเร็จ ('+p.status+') เช็กว่า token มีสิทธิ์ Contents: Read and write');return}
+
+    var link=siteBase(o,r)+n+'/';
+    say('สร้างแล้ว (รอประมาณ 1 นาทีให้เว็บขึ้น)<br><a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a> <button id="cl">คัดลอกลิงก์</button>');
+    $('cl').onclick=function(){copyText(link,'คัดลอกลิงก์แล้ว')};
+  }catch(e){say('เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง')}
 };
 
-document.getElementById('clear').onclick=function(){
-  code.value='';
-  out.srcdoc='';
-};
+$('copy').onclick=function(){$('code').value?copyText($('code').value,'คัดลอกโค้ดแล้ว'):say('ยังไม่มีโค้ด')};
+$('prev').onclick=function(){$('out').srcdoc=$('code').value};
+$('clear').onclick=function(){$('code').value='';$('name').value='';$('out').srcdoc='';say('')};
 </script>
 </body>
 </html>
