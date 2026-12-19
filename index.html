@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>chincode</title>
+<title>วางโค้ด ได้ลิงก์</title>
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--text:#1f1e1b;--muted:#6b6963;--line:#dcdad3;--accent:#c4562b;--accent-text:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1917;--card:#252320;--text:#f0eee8;--muted:#9a978f;--line:#3a3834;--accent:#e0714a;--accent-text:#1a1917}}
@@ -72,6 +72,7 @@ body.view #viewer{display:block}
       <textarea id="code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea>
     </div>
     <div class="chk"><input type="checkbox" id="mini" checked><span>ย่อโค้ดก่อนสร้างลิงก์ (ลิงก์จะสั้นลง)</span></div>
+    <div class="chk"><input type="checkbox" id="online" checked><span>ลิงก์สั้น (เก็บโค้ดไว้ออนไลน์ ต้องมีเน็ต)</span></div>
     <div class="row">
       <button class="primary" id="make">สร้างลิงก์</button>
       <button id="copy">คัดลอกโค้ด</button>
@@ -87,7 +88,6 @@ body.view #viewer{display:block}
     <div class="row">
       <button class="primary" id="copyLink">คัดลอกลิงก์</button>
       <a class="btn" id="open" target="_blank" rel="noopener">เปิดดู</a>
-      <button id="short">ย่อลิงก์อีก (ต้องมีเน็ต)</button>
     </div>
     <div id="info" style="margin-top:8px;font-size:.85rem;color:var(--muted)"></div>
   </div>
@@ -175,13 +175,20 @@ async function unpack(s){
   return new TextDecoder().decode(bytes);
 }
 
+var BLOB='https://jsonblob.com/api/jsonBlob';
+async function upload(src){
+  var r=await fetch(BLOB,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({h:src})});
+  var id=(r.headers.get('Location')||r.headers.get('X-jsonblob')||'').split('/').pop();
+  if(!r.ok||!id)throw new Error('upload');
+  return id;
+}
 /* ---------- โหมดคนเปิดลิงก์ ---------- */
 async function route(){
   var h=location.hash.replace(/^#/,'');
   if(h.length<2){document.body.classList.remove('view');return}
   document.body.classList.add('view');
   try{
-    var html=await unpack(h);
+    var html=h.charAt(0)==='j'?(await(await fetch(BLOB+'/'+h.slice(1),{headers:{Accept:'application/json'}})).json()).h:await unpack(h);
     var m=html.match(/<title[^>]*>([^<]*)<\/title>/i);
     if(m&&m[1].trim())document.title=m[1].trim();
     $('vframe').srcdoc=html;
@@ -263,22 +270,15 @@ function showLink(url){
 $('make').onclick=async function(){
   var html=$('code').value;
   if(!html.trim()){say('ยังไม่มีโค้ด');return}
+  var src=$('mini').checked?minify(html):html,base=location.origin+location.pathname,url='',note='';
   try{
-    var src=$('mini').checked?minify(html):html;
-    var url=location.origin+location.pathname+'#'+await pack(src);
-    showLink(url);addH(html,url);say('สร้างลิงก์แล้ว และบันทึกในประวัติ');
+    if($('online').checked){
+      say('กำลังอัปโหลด...');
+      try{url=base+'#j'+await upload(src)}catch(e){note=' (อัปโหลดไม่ได้ จึงใช้ลิงก์แบบยาวแทน)'}
+    }
+    if(!url)url=base+'#'+await pack(src);
+    showLink(url);addH(html,url);say('สร้างลิงก์แล้ว และบันทึกในประวัติ'+note);
   }catch(e){say('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง')}
-};
-$('short').onclick=async function(){
-  var u=$('link').value;if(!u)return;
-  if(u.length>4900){say('ลิงก์ยาวเกินกว่าบริการย่อลิงก์จะรับได้');return}
-  say('กำลังย่อลิงก์...');
-  try{
-    var r=await fetch('https://is.gd/create.php?format=json&url='+encodeURIComponent(u));
-    var j=await r.json();
-    if(j.shorturl){$('link').value=j.shorturl;$('open').href=j.shorturl;$('info').textContent='ลิงก์ย่อ: '+j.shorturl;say('ย่อลิงก์แล้ว')}
-    else say('ย่อไม่ได้: '+(j.errormessage||'ไม่ทราบสาเหตุ'));
-  }catch(e){say('ย่อไม่ได้ (ไม่มีเน็ตหรือบริการไม่ตอบสนอง)')}
 };
 $('copyLink').onclick=function(){copyText($('link').value,'คัดลอกลิงก์แล้ว')};
 $('copy').onclick=function(){$('code').value?copyText($('code').value,'คัดลอกโค้ดแล้ว'):say('ยังไม่มีโค้ด')};
