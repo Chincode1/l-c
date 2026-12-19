@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>วางโค้ด ได้ลิงก์</title>
+<title>chincode</title>
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--text:#1f1e1b;--muted:#6b6963;--line:#dcdad3;--accent:#c4562b;--accent-text:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1917;--card:#252320;--text:#f0eee8;--muted:#9a978f;--line:#3a3834;--accent:#e0714a;--accent-text:#1a1917}}
@@ -12,20 +12,47 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
 main{max-width:900px;margin:0 auto;padding:16px}
 h1{font-size:1.3rem;margin:4px 0 12px}
+h2{font-size:1rem;margin:0 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
 label{display:block;font-size:.82rem;color:var(--muted);margin:0 0 6px}
-textarea,input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);color:var(--text);font:inherit}
-textarea{height:240px;font:13px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
+input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);color:var(--text);font:inherit}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-button,a.btn{font:inherit;font-size:.92rem;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+button,a.btn{font:inherit;font-size:.9rem;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
 button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+button.danger{color:#d64545}
 #toast{margin-top:10px;font-size:.88rem;color:var(--muted)}
-iframe{width:100%;height:380px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+.chk{display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted);margin-top:8px}
+.chk input{width:auto}
+/* editor ไฮไลต์สี */
+.ed{position:relative;height:260px;background:#14130f;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ed pre,.ed textarea,pre.view{margin:0;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:2;letter-spacing:0}
+.ed pre,.ed textarea{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
+.ed pre{color:#f5f5f5;overflow:hidden;pointer-events:none}
+.ed textarea{background:transparent;color:transparent;caret-color:#fff;resize:none;overflow:auto;outline:0}
+.ed textarea::selection{background:rgba(120,160,255,.35)}
+.ed textarea::placeholder{color:#777}
+pre.view{background:#14130f;color:#f5f5f5;overflow:auto;border-radius:8px;flex:1;min-height:0}
+.c-cm{color:#7c7a70}.c-st{color:#a5e075}.c-tg{color:#ff7b72}.c-kw{color:#d2a8ff}.c-nu{color:#ffb86c}.c-at{color:#79c0ff}
+/* ประวัติ */
+.item{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.item b{display:block;word-break:break-word}
+.item small{color:var(--muted)}
+.item .row{margin-top:8px}
+/* หน้าต่างดู */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:9;padding:12px}
+#modal.on{display:flex}
+#mbox{background:var(--card);border-radius:12px;margin:auto;width:100%;max-width:900px;height:100%;max-height:92vh;display:flex;flex-direction:column;padding:10px;gap:8px}
+#mhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#mtitle{flex:1;font-weight:600;word-break:break-word}
+#mbody{flex:1;min-height:0;display:flex}
+#mbody iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+/* โหมดคนเปิดลิงก์ */
 body.view main{display:none}
 #viewer{display:none;height:100%}
 body.view #viewer{display:block}
-#viewer iframe{height:100%;border:0;border-radius:0}
+#vframe{width:100%;height:100%;border:0;display:block;background:#fff}
 #msg{padding:24px;text-align:center;color:var(--muted)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -40,7 +67,11 @@ body.view #viewer{display:block}
 
   <div class="card">
     <label>โค้ดเว็บ (HTML, CSS, JavaScript)</label>
-    <textarea id="code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea>
+    <div class="ed">
+      <pre id="hl" aria-hidden="true"></pre>
+      <textarea id="code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea>
+    </div>
+    <div class="chk"><input type="checkbox" id="mini" checked><span>ย่อโค้ดก่อนสร้างลิงก์ (ลิงก์จะสั้นลง)</span></div>
     <div class="row">
       <button class="primary" id="make">สร้างลิงก์</button>
       <button id="copy">คัดลอกโค้ด</button>
@@ -56,26 +87,62 @@ body.view #viewer{display:block}
     <div class="row">
       <button class="primary" id="copyLink">คัดลอกลิงก์</button>
       <a class="btn" id="open" target="_blank" rel="noopener">เปิดดู</a>
+      <button id="short">ย่อลิงก์อีก (ต้องมีเน็ต)</button>
     </div>
     <div id="info" style="margin-top:8px;font-size:.85rem;color:var(--muted)"></div>
   </div>
 
   <div class="card" id="prevCard" hidden>
-    <iframe id="out" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ตัวอย่าง"></iframe>
+    <iframe id="out" style="width:100%;height:380px;border:1px solid var(--line);border-radius:8px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ตัวอย่าง"></iframe>
+  </div>
+
+  <div class="card">
+    <h2>ประวัติเว็บที่เคยสร้าง</h2>
+    <div id="hist"></div>
+    <div class="row" id="histBar" hidden><button class="danger" id="clearHist">ล้างประวัติทั้งหมด</button></div>
   </div>
 </main>
 
+<div id="modal">
+  <div id="mbox">
+    <div id="mhead">
+      <span id="mtitle"></span>
+      <button id="mcopy" hidden>คัดลอกโค้ด</button>
+      <button id="muse" hidden>ใส่ในช่องแก้ไข</button>
+      <button id="mclose">ปิด</button>
+    </div>
+    <div id="mbody"></div>
+  </div>
+</div>
+
 <script>
 var $=function(i){return document.getElementById(i)};
-var toast=$('toast');
-function say(m){toast.textContent=m}
+function say(m){$('toast').textContent=m}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+/* ---------- ไฮไลต์สี ---------- */
+var RX=/(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|(https?:\/\/[^\s"'<>)]*)|(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(function|var|let|const|return|if|else|for|while|new|async|await|class|try|catch|throw|switch|case|break|true|false|null|this|document|window)\b|(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s)?|#[0-9a-fA-F]{3,8}\b)|([\w-]+)(?=\s*[:=](?!=))/g;
+function hl(code){
+  var out='',last=0,m;
+  RX.lastIndex=0;
+  while((m=RX.exec(code))){
+    if(!m[0]){RX.lastIndex++;continue}
+    out+=esc(code.slice(last,m.index));
+    var c=m[1]||m[3]?'cm':m[2]?null:m[4]?'st':m[5]?'tg':m[6]?'kw':m[7]?'nu':'at';
+    out+=c?'<span class="c-'+c.slice(0,2)+'">'+esc(m[0])+'</span>':esc(m[0]);
+    last=m.index+m[0].length;
+  }
+  return out+esc(code.slice(last));
+}
+function paint(){$('hl').innerHTML=hl($('code').value)+'\n'}
+function sync(){$('hl').scrollTop=$('code').scrollTop;$('hl').scrollLeft=$('code').scrollLeft}
+$('code').addEventListener('input',paint);
+$('code').addEventListener('scroll',sync);
 
 /* ---------- แพ็ก/แกะโค้ดใส่ลิงก์ ---------- */
 function toB64(bytes){
   var bin='';
-  for(var i=0;i<bytes.length;i+=0x8000){
-    bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
-  }
+  for(var i=0;i<bytes.length;i+=0x8000){bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000))}
   return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function fromB64(s){
@@ -84,6 +151,9 @@ function fromB64(s){
   var bin=atob(s),a=new Uint8Array(bin.length);
   for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
   return a;
+}
+function minify(s){
+  return s.replace(/<!--[\s\S]*?-->/g,'').split('\n').map(function(l){return l.trim()}).filter(Boolean).join('\n');
 }
 async function pack(str){
   var bytes=new TextEncoder().encode(str),pre='r';
@@ -123,6 +193,59 @@ async function route(){
 }
 window.addEventListener('hashchange',route);
 
+/* ---------- ประวัติ (เก็บในเครื่อง) ---------- */
+var KEY='webhist1';
+function loadH(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+function saveH(a){try{localStorage.setItem(KEY,JSON.stringify(a));return true}catch(e){say('บันทึกประวัติไม่ได้ (พื้นที่เต็มหรือเบราว์เซอร์ไม่อนุญาต)');return false}}
+function titleOf(h){var m=h.match(/<title[^>]*>([^<]*)<\/title>/i);return m&&m[1].trim()?m[1].trim():'ไม่มีชื่อ'}
+function addH(code,link){
+  var a=loadH(),f=a.filter(function(x){return x.code!==code});
+  f.unshift({id:Date.now(),title:titleOf(code),code:code,link:link,time:new Date().toLocaleString('th-TH')});
+  saveH(f.slice(0,50));renderH();
+}
+function renderH(){
+  var a=loadH(),el=$('hist');
+  $('histBar').hidden=!a.length;
+  if(!a.length){el.innerHTML='<div style="color:var(--muted);font-size:.9rem">ยังไม่มีประวัติ</div>';return}
+  el.innerHTML=a.map(function(x){
+    return '<div class="item" data-id="'+x.id+'"><b>'+esc(x.title)+'</b><small>'+esc(x.time)+' · '+(x.code.length/1024).toFixed(1)+' KB</small>'+
+    '<div class="row"><button data-a="run">ดูผลลัพธ์</button><button data-a="code">ดูโค้ด</button><button data-a="link">คัดลอกลิงก์</button><button class="danger" data-a="del">ลบ</button></div></div>';
+  }).join('');
+}
+$('hist').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  var id=+b.closest('.item').dataset.id,a=loadH(),x=a.filter(function(i){return i.id===id})[0];
+  if(!x)return;
+  var k=b.dataset.a;
+  if(k==='run')openModal(x.title,'run',x.code);
+  else if(k==='code')openModal(x.title,'code',x.code);
+  else if(k==='link')copyText(x.link,'คัดลอกลิงก์แล้ว');
+  else if(k==='del'){saveH(a.filter(function(i){return i.id!==id}));renderH()}
+});
+$('clearHist').onclick=function(){if(confirm('ล้างประวัติทั้งหมด?')){saveH([]);renderH()}};
+
+/* ---------- หน้าต่างดูผลลัพธ์/โค้ด ---------- */
+var curCode='';
+function openModal(title,mode,code){
+  curCode=code;
+  $('mtitle').textContent=title;
+  var body=$('mbody');body.innerHTML='';
+  $('mcopy').hidden=$('muse').hidden=mode!=='code';
+  if(mode==='run'){
+    var f=document.createElement('iframe');
+    f.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups');
+    f.srcdoc=code;body.appendChild(f);
+  }else{
+    var p=document.createElement('pre');p.className='view';p.innerHTML=hl(code);body.appendChild(p);
+  }
+  $('modal').classList.add('on');
+}
+function closeModal(){$('modal').classList.remove('on');$('mbody').innerHTML=''}
+$('mclose').onclick=closeModal;
+$('modal').addEventListener('click',function(e){if(e.target===this)closeModal()});
+$('mcopy').onclick=function(){copyText(curCode,'คัดลอกโค้ดแล้ว');};
+$('muse').onclick=function(){$('code').value=curCode;paint();closeModal();window.scrollTo(0,0);say('ใส่โค้ดในช่องแก้ไขแล้ว')};
+
 /* ---------- โหมดสร้าง ---------- */
 function copyText(txt,ok){
   var fb=function(){
@@ -132,27 +255,37 @@ function copyText(txt,ok){
   };
   try{navigator.clipboard.writeText(txt).then(function(){say(ok)},fb)}catch(e){fb()}
 }
-
+function showLink(url){
+  $('link').value=url;$('open').href=url;$('linkCard').hidden=false;
+  var kb=(url.length/1024).toFixed(1);
+  $('info').textContent='ความยาวลิงก์ประมาณ '+kb+' KB'+(url.length>30000?' (ยาวมาก แอปแชทบางตัวอาจตัดลิงก์ ถ้าเปิดไม่ขึ้นให้ลองส่งทางอื่น)':'');
+}
 $('make').onclick=async function(){
   var html=$('code').value;
   if(!html.trim()){say('ยังไม่มีโค้ด');return}
   try{
-    var packed=await pack(html);
-    var url=location.origin+location.pathname+'#'+packed;
-    $('link').value=url;
-    $('open').href=url;
-    $('linkCard').hidden=false;
-    var kb=(url.length/1024).toFixed(1);
-    $('info').textContent='ความยาวลิงก์ประมาณ '+kb+' KB'+(url.length>30000?' (ยาวมาก แอปแชทบางตัวอาจตัดลิงก์ ถ้าเปิดไม่ขึ้นให้ลองส่งทางอื่น)':'');
-    say('สร้างลิงก์แล้ว');
+    var src=$('mini').checked?minify(html):html;
+    var url=location.origin+location.pathname+'#'+await pack(src);
+    showLink(url);addH(html,url);say('สร้างลิงก์แล้ว และบันทึกในประวัติ');
   }catch(e){say('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง')}
+};
+$('short').onclick=async function(){
+  var u=$('link').value;if(!u)return;
+  if(u.length>4900){say('ลิงก์ยาวเกินกว่าบริการย่อลิงก์จะรับได้');return}
+  say('กำลังย่อลิงก์...');
+  try{
+    var r=await fetch('https://is.gd/create.php?format=json&url='+encodeURIComponent(u));
+    var j=await r.json();
+    if(j.shorturl){$('link').value=j.shorturl;$('open').href=j.shorturl;$('info').textContent='ลิงก์ย่อ: '+j.shorturl;say('ย่อลิงก์แล้ว')}
+    else say('ย่อไม่ได้: '+(j.errormessage||'ไม่ทราบสาเหตุ'));
+  }catch(e){say('ย่อไม่ได้ (ไม่มีเน็ตหรือบริการไม่ตอบสนอง)')}
 };
 $('copyLink').onclick=function(){copyText($('link').value,'คัดลอกลิงก์แล้ว')};
 $('copy').onclick=function(){$('code').value?copyText($('code').value,'คัดลอกโค้ดแล้ว'):say('ยังไม่มีโค้ด')};
 $('prev').onclick=function(){$('prevCard').hidden=false;$('out').srcdoc=$('code').value};
-$('clear').onclick=function(){$('code').value='';$('out').srcdoc='';$('linkCard').hidden=true;$('prevCard').hidden=true;say('')};
+$('clear').onclick=function(){$('code').value='';paint();$('out').srcdoc='';$('linkCard').hidden=true;$('prevCard').hidden=true;say('')};
 
-route();
+paint();renderH();route();
 </script>
 </body>
 </html>
