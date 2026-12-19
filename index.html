@@ -3,46 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>วางโค้ด สร้างเว็บ</title>
+<title>วางโค้ด ได้ลิงก์</title>
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--text:#1f1e1b;--muted:#6b6963;--line:#dcdad3;--accent:#c4562b;--accent-text:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1917;--card:#252320;--text:#f0eee8;--muted:#9a978f;--line:#3a3834;--accent:#e0714a;--accent-text:#1a1917}}
 *{box-sizing:border-box}
+html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
 main{max-width:900px;margin:0 auto;padding:16px}
 h1{font-size:1.3rem;margin:4px 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
-label{display:block;font-size:.82rem;color:var(--muted);margin:8px 0 4px}
-input,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);color:var(--text);font:inherit}
-textarea{height:220px;font:13px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
+label{display:block;font-size:.82rem;color:var(--muted);margin:0 0 6px}
+textarea,input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);color:var(--text);font:inherit}
+textarea{height:240px;font:13px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.row>div{flex:1;min-width:120px}
-button{font:inherit;font-size:.92rem;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+button,a.btn{font:inherit;font-size:.92rem;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
 button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
-#toast{margin-top:10px;font-size:.9rem;word-break:break-all}
+#toast{margin-top:10px;font-size:.88rem;color:var(--muted)}
 iframe{width:100%;height:380px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+body.view main{display:none}
+#viewer{display:none;height:100%}
+body.view #viewer{display:block}
+#viewer iframe{height:100%;border:0;border-radius:0}
+#msg{padding:24px;text-align:center;color:var(--muted)}
 </style>
 </head>
 <body>
-<main>
-  <h1>วางโค้ด สร้างเว็บ</h1>
 
-  <div class="card">
-    <label>GitHub Token (ใส่ครั้งเดียว เก็บในเครื่องนี้)</label>
-    <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
-    <div class="row">
-      <div><label>ชื่อ GitHub</label><input id="owner" autocapitalize="none"></div>
-      <div><label>ชื่อ repo</label><input id="repo" autocapitalize="none"></div>
-    </div>
-  </div>
+<div id="viewer">
+  <div id="msg">กำลังโหลด...</div>
+  <iframe id="vframe" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="เว็บ" hidden></iframe>
+</div>
+
+<main>
+  <h1>วางโค้ด ได้ลิงก์</h1>
 
   <div class="card">
     <label>โค้ดเว็บ (HTML, CSS, JavaScript)</label>
     <textarea id="code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea>
-    <label>ชื่อลิงก์ (a-z, 0-9, -)</label>
-    <input id="name" maxlength="30" autocapitalize="none" placeholder="เช่น shop1">
     <div class="row">
-      <button class="primary" id="make">สร้างเว็บ</button>
+      <button class="primary" id="make">สร้างลิงก์</button>
       <button id="copy">คัดลอกโค้ด</button>
       <button id="prev">ดูตัวอย่าง</button>
       <button id="clear">ล้าง</button>
@@ -50,7 +50,17 @@ iframe{width:100%;height:380px;border:1px solid var(--line);border-radius:8px;ba
     <div id="toast"></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="linkCard" hidden>
+    <label>ลิงก์เว็บของคุณ</label>
+    <input id="link" readonly>
+    <div class="row">
+      <button class="primary" id="copyLink">คัดลอกลิงก์</button>
+      <a class="btn" id="open" target="_blank" rel="noopener">เปิดดู</a>
+    </div>
+    <div id="info" style="margin-top:8px;font-size:.85rem;color:var(--muted)"></div>
+  </div>
+
+  <div class="card" id="prevCard" hidden>
     <iframe id="out" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ตัวอย่าง"></iframe>
   </div>
 </main>
@@ -58,64 +68,91 @@ iframe{width:100%;height:380px;border:1px solid var(--line);border-radius:8px;ba
 <script>
 var $=function(i){return document.getElementById(i)};
 var toast=$('toast');
+function say(m){toast.textContent=m}
 
-// เดาชื่อ GitHub และ repo จาก URL ของเว็บนี้
-var owner=location.hostname.split('.')[0];
-var seg=location.pathname.split('/')[1];
-var repo=(seg&&seg.indexOf('.')<0)?seg:owner+'.github.io';
-$('owner').value=owner;
-$('repo').value=repo;
-try{$('token').value=localStorage.getItem('gh_token')||''}catch(e){}
-
-function say(html){toast.innerHTML=html}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function b64(s){return btoa(unescape(encodeURIComponent(s)))}
-function copyText(txt,ok){
-  var fb=function(){var t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();
-    var r=false;try{r=document.execCommand('copy')}catch(e){}document.body.removeChild(t);say(r?ok:'คัดลอกไม่ได้')};
-  try{navigator.clipboard.writeText(txt).then(function(){say(ok)},fb)}catch(e){fb()}
+/* ---------- แพ็ก/แกะโค้ดใส่ลิงก์ ---------- */
+function toB64(bytes){
+  var bin='';
+  for(var i=0;i<bytes.length;i+=0x8000){
+    bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  }
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-function siteBase(o,r){
-  return r.toLowerCase()===(o+'.github.io').toLowerCase()
-    ? 'https://'+o+'.github.io/'
-    : 'https://'+o+'.github.io/'+r+'/';
+function fromB64(s){
+  s=s.replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length%4)s+='=';
+  var bin=atob(s),a=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+  return a;
+}
+async function pack(str){
+  var bytes=new TextEncoder().encode(str),pre='r';
+  if(window.CompressionStream){
+    var cs=new CompressionStream('deflate-raw');
+    var w=cs.writable.getWriter();w.write(bytes);w.close();
+    bytes=new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    pre='z';
+  }
+  return pre+toB64(bytes);
+}
+async function unpack(s){
+  var pre=s.charAt(0),bytes=fromB64(s.slice(1));
+  if(pre==='z'){
+    var ds=new DecompressionStream('deflate-raw');
+    var w=ds.writable.getWriter();w.write(bytes);w.close();
+    bytes=new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/* ---------- โหมดคนเปิดลิงก์ ---------- */
+async function route(){
+  var h=location.hash.replace(/^#/,'');
+  if(h.length<2){document.body.classList.remove('view');return}
+  document.body.classList.add('view');
+  try{
+    var html=await unpack(h);
+    var m=html.match(/<title[^>]*>([^<]*)<\/title>/i);
+    if(m&&m[1].trim())document.title=m[1].trim();
+    $('vframe').srcdoc=html;
+    $('vframe').hidden=false;
+    $('msg').hidden=true;
+  }catch(e){
+    $('msg').textContent='ลิงก์นี้ไม่สมบูรณ์ อาจถูกตัดตอนส่ง ลองขอลิงก์ใหม่';
+  }
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- โหมดสร้าง ---------- */
+function copyText(txt,ok){
+  var fb=function(){
+    var t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();
+    var r=false;try{r=document.execCommand('copy')}catch(e){}
+    document.body.removeChild(t);say(r?ok:'คัดลอกไม่ได้ ลองกดค้างที่ข้อความแล้วเลือกคัดลอก');
+  };
+  try{navigator.clipboard.writeText(txt).then(function(){say(ok)},fb)}catch(e){fb()}
 }
 
 $('make').onclick=async function(){
-  var n=$('name').value.trim().toLowerCase(),
-      html=$('code').value,
-      tk=$('token').value.trim(),
-      o=$('owner').value.trim(),
-      r=$('repo').value.trim();
-
+  var html=$('code').value;
   if(!html.trim()){say('ยังไม่มีโค้ด');return}
-  if(!/^[a-z0-9-]{1,30}$/.test(n)){say('ชื่อลิงก์ใช้ได้เฉพาะ a-z, 0-9 และ -');return}
-  if(!tk||!o||!r){say('กรอก token, ชื่อ GitHub และชื่อ repo ให้ครบ');return}
-  try{localStorage.setItem('gh_token',tk)}catch(e){}
-
-  say('กำลังสร้าง...');
-  var api='https://api.github.com/repos/'+o+'/'+r+'/contents/'+n+'/index.html';
-  var h={'Authorization':'Bearer '+tk,'Accept':'application/vnd.github+json'};
   try{
-    var sha;
-    var g=await fetch(api,{headers:h});
-    if(g.ok){sha=(await g.json()).sha}
-    else if(g.status!==404){say('ผิดพลาด ('+g.status+') เช็ก token, ชื่อ GitHub และชื่อ repo');return}
-
-    var body={message:'add '+n,content:b64(html)};
-    if(sha)body.sha=sha;
-    var p=await fetch(api,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify(body)});
-    if(!p.ok){say('สร้างไม่สำเร็จ ('+p.status+') เช็กว่า token มีสิทธิ์ Contents: Read and write');return}
-
-    var link=siteBase(o,r)+n+'/';
-    say('สร้างแล้ว (รอประมาณ 1 นาทีให้เว็บขึ้น)<br><a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a> <button id="cl">คัดลอกลิงก์</button>');
-    $('cl').onclick=function(){copyText(link,'คัดลอกลิงก์แล้ว')};
-  }catch(e){say('เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง')}
+    var packed=await pack(html);
+    var url=location.origin+location.pathname+'#'+packed;
+    $('link').value=url;
+    $('open').href=url;
+    $('linkCard').hidden=false;
+    var kb=(url.length/1024).toFixed(1);
+    $('info').textContent='ความยาวลิงก์ประมาณ '+kb+' KB'+(url.length>30000?' (ยาวมาก แอปแชทบางตัวอาจตัดลิงก์ ถ้าเปิดไม่ขึ้นให้ลองส่งทางอื่น)':'');
+    say('สร้างลิงก์แล้ว');
+  }catch(e){say('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง')}
 };
-
+$('copyLink').onclick=function(){copyText($('link').value,'คัดลอกลิงก์แล้ว')};
 $('copy').onclick=function(){$('code').value?copyText($('code').value,'คัดลอกโค้ดแล้ว'):say('ยังไม่มีโค้ด')};
-$('prev').onclick=function(){$('out').srcdoc=$('code').value};
-$('clear').onclick=function(){$('code').value='';$('name').value='';$('out').srcdoc='';say('')};
+$('prev').onclick=function(){$('prevCard').hidden=false;$('out').srcdoc=$('code').value};
+$('clear').onclick=function(){$('code').value='';$('out').srcdoc='';$('linkCard').hidden=true;$('prevCard').hidden=true;say('')};
+
+route();
 </script>
 </body>
 </html>
