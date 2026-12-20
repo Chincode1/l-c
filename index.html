@@ -177,7 +177,7 @@ const h=location.hostname;
 if(h.endsWith("."+MAIN_HOST)){const s=h.slice(0,-MAIN_HOST.length-1).split(".").pop();if(/^[a-z0-9-]{2,30}$/.test(s)&&s!=="www")return s}
 return"main";
 })();
-const MAIN=SHOP==="main",B=MAIN?"":"shops/"+SHOP+"/";
+const MAIN=false,B=SHOP==="main"?"":"shops/"+SHOP+"/";
 const LS={get:k=>{try{return localStorage.getItem(k+"_"+SHOP)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k+"_"+SHOP,v)}catch(e){}}};
 {const t=LS.get("theme");if(t)document.documentElement.setAttribute("data-theme",t)}
 const OK=!!(window.firebase&&CFG.projectId);
@@ -187,7 +187,7 @@ const R=OK?firebase.firestore():null,D=p=>R.doc(B+p),C=c=>R.collection(B+c);
 let plans=[],rentals=[],shops=[],me=null,site={},products=[],wal={credits:0,orders:[]},tops=[],keys=[],accts=[],wals=[],tab="",busy=false,qs="",curCat="",unW=null,prevC=null,lastTp=0,popShown=false;
 try{me=JSON.parse(LS.get("sess")||"null")}catch(e){}
 const isAdm=()=>me&&me.role==="admin";
-const nm=()=>site.name||(MAIN?"เช่าเว็บร้านค้า":"ร้านค้า");
+const nm=()=>site.name||"ร้านขายเว็บสำเร็จรูป";
 
 function say(m,ok){const t=document.createElement("div");t.className="ts"+(ok?"":" er");t.textContent=m;$("#tw").appendChild(t);setTimeout(()=>t.remove(),3200)}
 const ERR=e=>e&&(e.code=="permission-denied"?"ไม่มีสิทธิ์เขียนฐานข้อมูล (ตรวจ Firestore Rules)":e.message||e.code)||"ผิดพลาด";
@@ -640,7 +640,7 @@ return `<div id="codeToolWrap">
       <button class="b" id="ctMake">สร้างลิงก์</button>
       <button class="b s" id="ctCopy">คัดลอกโค้ด</button>
       <button class="b s" id="ctPrev">ดูตัวอย่าง</button>
-      ${isAdm()&&!MAIN?'<button class="b" style="background:#7c3aed;border-color:#7c3aed" id="ctSellBtn">+ ลงขายเป็นสินค้า (ให้ลูกค้าแต่งเอง)</button>':''}
+      ${isAdm()?'<button class="b" style="background:#7c3aed;border-color:#7c3aed" id="ctSellBtn">+ ลงขายเป็นสินค้า (ให้ลูกค้าแต่งเอง)</button>':''}
       <button class="b s" id="ctClear">ล้าง</button>
     </div>
     <div id="ctToast" class="mu" style="margin-top:10px"></div>
@@ -973,7 +973,7 @@ if(window.__checkCodeHash && await window.__checkCodeHash()) return;
 
 if(!OK){$("#app").innerHTML='<div class="c"><h3>ยังเชื่อมฐานข้อมูลไม่ได้</h3><div class="mu">โหลด Firebase ไม่สำเร็จ ตรวจอินเทอร์เน็ตหรือค่า CFG</div></div>';return}
 try{
-if(!MAIN){
+if(SHOP!=="main"){
 const m=await R.doc("shops_meta/"+SHOP).get(),d=m.exists?m.data():null;
 if(!d||d.off||(d.exp&&d.exp<Date.now())){
 $("#app").innerHTML='<div class="c" style="text-align:center;margin-top:60px"><h3>ร้านนี้ยังไม่เปิดใช้งานหรือหมดอายุ</h3><div class="mu">กรุณาติดต่อเจ้าของร้าน</div></div>';return;
@@ -985,7 +985,7 @@ else{const a=await D("accounts/"+me.u).get();if(!a.exists||a.data().banned)me=nu
 }
 await load();splash();render();liveWallet();
 if(site.pop&&!popShown){popShown=true;setTimeout(()=>{if(!$("#mo").innerHTML)modal(`<div class="msg" style="margin-top:0">${esc(site.pop)}</div><button class="b f" onclick="closeM()">ปิด</button>`)},site.spOn===false?400:((+site.dur||2)*1000+800))}
-if(MAIN&&!(await R.doc("admins/admin").get()).exists)setupUI();
+if(SHOP==="main"&&!(await R.doc("admins/admin").get()).exists)setupUI();
 }catch(e){$("#app").innerHTML='<div class="c" style="color:var(--er)">โหลดไม่สำเร็จ: '+esc(ERR(e))+'<div class="mu">ตรวจค่า CFG ของ Firebase และ Firestore Rules</div></div>'}
 })();
 </script>
