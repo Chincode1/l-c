@@ -69,7 +69,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--ac)}
 input[type=checkbox]{width:18px;height:18px;margin:0;padding:0;accent-color:var(--ac);flex:none}
 input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .cl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;cursor:pointer}
-.b{padding:10px 18px;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:var(--ac2);font:inherit;font-weight:500;letter-spacing:.01em;cursor:pointer;transition:opacity .15s,transform .12s,background .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.b{padding:10px 18px;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:var(--ac2);font:inherit;font-weight:500;letter-spacing:.01em;cursor:pointer;transition:opacity .15s,transform .12s,background .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 .b:hover{opacity:.92}
 .b:active{transform:scale(.98)}
 .b.s{background:transparent;color:var(--tx);border-color:var(--bd)}
@@ -199,6 +199,11 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .rt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
 @media(max-width:780px){.rt-grid{grid-template-columns:1fr}}
 .rt-frame{width:100%;height:460px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
+.asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
+.asset-item:hover{border-color:var(--ac)}
+.asset-item img{width:100%;height:64px;object-fit:cover;border-radius:7px;display:block}
+.asset-item span{display:block;font-size:11px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* แถบล่าง / แชท */
 .spn{width:42px;height:42px;border-radius:50%;border:4px solid color-mix(in srgb,var(--ac) 22%,transparent);border-top-color:var(--ac);animation:spin .8s linear infinite;margin:60px auto}
@@ -299,8 +304,9 @@ const lum = h => {
   return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255);
 };
 const redNote = (txt, title = "หมายเหตุ") => txt ? `<div class="note-red"><b class="nh">${esc(title)}</b>${esc(txt)}</div>` : "";
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u.trim() : "";
 
-let me = null, site = {}, products = [], reviews = [], cart = [];
+let me = null, site = {}, products = [], reviews = [], assets = [], cart = [];
 let wal = { credits: 0, orders: [], editQuota: {}, transferredIn: [] };
 let tops = [], keys = [], accts = [], wals = [], subadmins = [];
 let legacyTplCache = {};
@@ -580,7 +586,7 @@ async function load() {
   const s = await D("settings/site").get().catch(() => ({ exists: false }));
   site = s.exists ? s.data() : {};
   theme();
-  [products, reviews] = await Promise.all([g(C("products")), g(C("reviews"))]);
+  [products, reviews, assets] = await Promise.all([g(C("products")), g(C("reviews")), g(C("assets"))]);
   if (me && !isAdm()) {
     const a = await D("accounts/" + me.u).get().catch(() => ({ exists: false }));
     if (a.exists) {
@@ -685,7 +691,10 @@ function NAV() {
   const pt = tops.filter(t => t.status == "pending").length || "";
   if (isAdm()) {
     const prodItems = [];
-    if (canDo("prod")) prodItems.push(["a_prod", "จัดการสินค้า / สต็อก / ดูตัวอย่าง", "box"]);
+    if (canDo("prod")) {
+      prodItems.push(["a_prod", "จัดการสินค้า / สต็อก / ดูตัวอย่าง", "box"]);
+      prodItems.push(["a_assets", "คลังรูปสำเร็จรูปในร้าน", "tag"]);
+    }
     if (canDo("code")) prodItems.push(["codetool", "วางโค้ด ได้ลิงก์ / ลงขายเว็บ", "code"]);
     prodItems.push(["shop", "ดูหน้าร้านลูกค้า", "shop"]);
     const finItems = [];
@@ -730,7 +739,7 @@ function menuOpen() {
 }
 function goT(k) {
   if (k === "codetool" && !canDo("code")) return say("ไม่มีสิทธิ์เข้าใช้งานเครื่องมือโค้ด");
-  if (k === "a_prod" && !canDo("prod")) return say("ไม่มีสิทธิ์จัดการสินค้า");
+  if (["a_prod", "a_assets"].includes(k) && !canDo("prod")) return say("ไม่มีสิทธิ์จัดการสินค้า");
   if (["a_top", "a_pay", "a_keys"].includes(k) && !canDo("top")) return say("ไม่มีสิทธิ์จัดการการเงิน");
   if (k === "a_gift" && !canDo("gift")) return say("ไม่มีสิทธิ์จัดการเครดิต");
   if (["a_brand", "a_cats", "a_look", "a_card", "a_anim", "a_info"].includes(k) && !canDo("theme")) return say("ไม่มีสิทธิ์ปรับหน้าตาเว็บ");
@@ -749,6 +758,9 @@ function SCH() {
       ["r", "logoSize", "ขนาดโลโก้ (px)", 28, 20, 84, 2],
       ["n", "defaultEditLimit", "จำนวนครั้งที่ลูกค้าปรับแต่งเว็บได้ต่อบิล (ค่าเริ่มต้น)", 1, 1, 50],
       ["a", "editLimitNote", "หมายเหตุสีแดงเรื่องสิทธิ์/จำนวนครั้งปรับแต่งเว็บ"],
+      ["t", "imgHostUrl", "ลิงก์เว็บฝากรูป / แปลงรูปเป็นลิงก์ (เช่น https://imgbb.com)"],
+      ["t", "imgHostLabel", "ข้อความปุ่มกดไปเว็บฝากรูป"],
+      ["a", "imgHostNote", "หมายเหตุสีแดงแนะนำวิธีแปลงรูปเป็นลิงก์"],
       ["f", "logo", "โลโก้", 300, 1],
       ["f", "banner", "แบนเนอร์หน้าแรก", 900],
       ["f", "chatImg", "รูปปุ่มแชทลอย", 200, 1]
@@ -841,7 +853,33 @@ async function saveForm(k) {
   } catch (e) { say(ERR(e)); }
 }
 
-/* ===== จัดการรูปภาพหมวดหมู่ ===== */
+/* ===== คลังรูปสำเร็จรูปในร้าน (Assets) & รูปภาพหมวดหมู่ ===== */
+function assetsMgrUI() {
+  return `<div class="c"><h3>อัปโหลดรูปเข้าคลังสำเร็จรูปในร้าน</h3>
+    <div class="mu">ลูกค้าสามารถเลือกรูปจากคลังนี้ไปใช้ในเทมเพลตเว็บได้เลย</div>
+    <input id="as_name" placeholder="ชื่อรูป (เช่น กรอบหัวใจ, โบว์)">
+    <input id="as_file" type="file" accept="image/*">
+    <label class="cl">ลบพื้นหลังอัตโนมัติ<input type="checkbox" id="as_rm"></label>
+    <button class="b f" onclick="uploadAsset()">เพิ่มลงคลังรูป</button>
+  </div>
+  <div class="c"><h3>รูปในคลัง (${assets.length})</h3>
+    <div class="asset-grid">${assets.map(a => `<div class="asset-item"><img src="${esc(a.url)}"><span>${esc(a.name || "รูป")}</span><button class="b d sm" style="margin-top:4px;padding:3px 7px;font-size:11px" onclick="delAsset('${esc(a.id)}')">ลบ</button></div>`).join("") || '<span class="mu">ยังไม่มีรูปในคลัง</span>'}</div>
+  </div>`;
+}
+window.uploadAsset = async () => {
+  const f = $("#as_file")?.files[0]; if (!f) return say("เลือกรูปก่อน");
+  const name = ($("#as_name")?.value || "").trim() || f.name;
+  const url = await pic(f, 600, !!$("#as_rm")?.checked);
+  const ref = await C("assets").add({ name, url, at: Date.now() });
+  assets.unshift({ id: ref.id, name, url, at: Date.now() });
+  render(); say("เพิ่มรูปลงคลังแล้ว", 1);
+};
+window.delAsset = async id => {
+  await D("assets/" + id).delete();
+  assets = assets.filter(a => a.id !== id);
+  render(); say("ลบรูปแล้ว", 1);
+};
+
 function catMgrUI() {
   const cs = cats();
   const img = site.catImg || {};
@@ -1146,8 +1184,12 @@ function getOrderTemplate(rec) {
   return null;
 }
 
-/* ===== โปรแกรมแก้ไขเทมเพลตแบบ Real-time (เห็นเว็บเปลี่ยนทันทีก่อนสร้างลิงก์) ===== */
+/* ===== โปรแกรมแก้ไขเทมเพลตแบบ Real-time (อัปเดตทันทีเมื่อพิมพ์/อัปโหลด/เลือกรูปในคลัง) ===== */
 let rtState = null;
+function replacePlaceholder(code, key, value) {
+  const safeKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return code.replace(new RegExp("\\{\\{\\s*" + safeKey + "\\s*\\}\\}", "gi"), value);
+}
 window.openRealtimeTplEditor = function (oid, isTransferred) {
   const entry = getOrderRecord(oid);
   if (!entry) return say("ไม่พบรายการสินค้า");
@@ -1169,6 +1211,12 @@ window.openRealtimeTplEditor = function (oid, isTransferred) {
     }
   };
 
+  const hostUrl = safeUrl(site.imgHostUrl);
+  const hostBtn = hostUrl
+    ? `<a class="b s sm" style="margin-top:6px" href="${esc(hostUrl)}" target="_blank" rel="noopener">${esc(site.imgHostLabel || "ไปเว็บฝากรูป / แปลงรูปเป็นลิงก์")}</a>`
+    : "";
+  const hostNote = redNote(site.imgHostNote || (hostUrl ? "หากต้องการใช้รูปจำนวนมาก สามารถกดปุ่มด้านบนเพื่อแปลงรูปเป็นลิงก์แล้วนำมาวางได้" : ""), "หมายเหตุการใส่รูป");
+
   let controls = "";
   if (f.title !== false) controls += `<label class="mu">หัวข้อ / ชื่อ ({{TITLE}})</label><input id="rt_title" oninput="rtSync()">`;
   if (f.text !== false) {
@@ -1178,13 +1226,19 @@ window.openRealtimeTplEditor = function (oid, isTransferred) {
     }
   }
   if (f.img !== false) {
+    controls += `<div class="c" style="padding:12px;margin:10px 0">${hostNote}${hostBtn}</div>`;
     if (f.imgRm) controls += `<label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="rt_rm" checked onchange="rtSync()"></label>`;
     for (let i = 0; i < imgCount; i++) {
       const ph = i === 0 ? "{{IMG}}" : `{{IMG_${i + 1}}}`;
+      const assetPick = assets.length
+        ? `<details style="margin-top:6px"><summary class="mu" style="cursor:pointer">เลือกรูปสำเร็จรูปในร้าน (${assets.length})</summary><div class="asset-grid">${assets.map(a => `<div class="asset-item" onclick="rtPickAsset(${i},'${esc(a.url)}')"><img src="${esc(a.url)}"><span>${esc(a.name || "รูป")}</span></div>`).join("")}</div></details>`
+        : "";
       controls += `<div class="c" style="padding:10px;margin:8px 0">
         <label class="mu">รูปที่ ${i + 1} (${ph})</label>
         <input type="file" accept="image/*" onchange="rtUploadImg(${i},this)">
-        <input id="rt_imgu_${i}" placeholder="หรือวางลิงก์รูป https://..." oninput="rtSync()">
+        <input id="rt_imgu_${i}" placeholder="หรือวางลิงก์รูป https://..." oninput="rtSetImgUrl(${i},this.value)">
+        <div id="rt_img_prev_${i}" class="mu" style="font-size:12px"></div>
+        ${assetPick}
       </div>`;
     }
   }
@@ -1212,33 +1266,57 @@ window.openRealtimeTplEditor = function (oid, isTransferred) {
 };
 window.rtUploadImg = async (idx, inp) => {
   const f = inp.files && inp.files[0]; if (!f || !rtState) return;
-  const rm = !!$("#rt_rm")?.checked;
-  rtState.vals.imgs[idx] = await pic(f, 700, rm);
+  try {
+    const rm = !!$("#rt_rm")?.checked;
+    const dataUrl = await pic(f, 700, rm);
+    rtState.vals.imgs[idx] = dataUrl;
+    const uEl = document.getElementById("rt_imgu_" + idx);
+    if (uEl) uEl.value = "";
+    const prev = document.getElementById("rt_img_prev_" + idx);
+    if (prev) prev.innerHTML = `<img src="${dataUrl}" style="height:48px;border-radius:6px;margin-top:4px"> อัปโหลดแล้ว`;
+    rtSync();
+    say("อัปเดตรูปในตัวอย่างแล้ว", 1);
+  } catch (e) { say(ERR(e)); }
+};
+window.rtSetImgUrl = (idx, val) => {
+  if (!rtState) return;
+  rtState.vals.imgs[idx] = (val || "").trim();
   rtSync();
+};
+window.rtPickAsset = (idx, url) => {
+  if (!rtState) return;
+  rtState.vals.imgs[idx] = url;
+  const uEl = document.getElementById("rt_imgu_" + idx);
+  if (uEl) uEl.value = url;
+  const prev = document.getElementById("rt_img_prev_" + idx);
+  if (prev) prev.innerHTML = `<img src="${esc(url)}" style="height:48px;border-radius:6px;margin-top:4px"> เลือกรูปจากคลังแล้ว`;
+  rtSync();
+  say("เลือกรูปจากคลังแล้ว", 1);
 };
 function composeRealtimeHtml() {
   if (!rtState) return "";
   let code = rtState.baseTpl;
   const v = rtState.vals;
   const title = ($("#rt_title")?.value ?? v.title) || "";
-  code = code.replace(/\{\{TITLE\}\}/g, esc(title));
+  code = replacePlaceholder(code, "TITLE", esc(title));
   v.texts.forEach((t, i) => {
     const el = document.getElementById("rt_txt_" + i);
     const val = el ? el.value : t;
     v.texts[i] = val;
-    if (i === 0) code = code.replace(/\{\{TEXT\}\}/g, esc(val));
-    code = code.replace(new RegExp("\\{\\{TEXT_" + (i + 1) + "\\}\\}", "g"), esc(val));
+    if (i === 0) code = replacePlaceholder(code, "TEXT", esc(val));
+    code = replacePlaceholder(code, "TEXT_" + (i + 1), esc(val));
   });
   v.imgs.forEach((im, i) => {
     const uEl = document.getElementById("rt_imgu_" + i);
     const val = (uEl && uEl.value.trim()) ? uEl.value.trim() : im;
-    if (i === 0) code = code.replace(/\{\{IMG\}\}/g, val);
-    code = code.replace(new RegExp("\\{\\{IMG_" + (i + 1) + "\\}\\}", "g"), val);
+    v.imgs[i] = val;
+    if (i === 0) code = replacePlaceholder(code, "IMG", val);
+    code = replacePlaceholder(code, "IMG_" + (i + 1), val);
   });
-  if ($("#rt_video")) code = code.replace(/\{\{VIDEO\}\}/g, $("#rt_video").value.trim());
-  if ($("#rt_music")) code = code.replace(/\{\{MUSIC\}\}/g, $("#rt_music").value.trim());
-  if ($("#rt_color")) code = code.replace(/\{\{COLOR\}\}/g, $("#rt_color").value || "#0f766e");
-  if ($("#rt_link")) code = code.replace(/\{\{LINK\}\}/g, $("#rt_link").value.trim());
+  if ($("#rt_video")) code = replacePlaceholder(code, "VIDEO", $("#rt_video").value.trim());
+  if ($("#rt_music")) code = replacePlaceholder(code, "MUSIC", $("#rt_music").value.trim());
+  if ($("#rt_color")) code = replacePlaceholder(code, "COLOR", $("#rt_color").value || "#0f766e");
+  if ($("#rt_link")) code = replacePlaceholder(code, "LINK", $("#rt_link").value.trim());
   return code;
 }
 window.rtSync = () => {
@@ -1265,7 +1343,7 @@ window.rtGenerateLink = async () => {
     t.set(wr, d);
   });
   await load();
-  $("#rt_out").innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="mu" style="margin-top:4px">โหมด: ${res.mode === "firestore" ? "Firestore (" + esc(res.id) + ")" : "บีบอัด"}</div><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button>`;
+  $("#rt_out").innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="mu" style="margin-top:4px">โหมด: ${res.mode === "firestore" ? "Firestore (" + esc(res.id) + ")" : "บีบอัด"}</div><div class="ac" style="margin-top:6px"><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s sm" href="${esc(res.url)}" target="_blank" rel="noopener">เปิดดู</a></div>`;
   say("สร้างลิงก์เรียบร้อย (เหลือสิทธิ์ " + (q.left - 1) + " ครั้ง)", 1);
 };
 
@@ -1315,7 +1393,7 @@ function hisUI() {
 function infoUI() {
   const ln = u => /^https:\/\//.test(u || "") ? esc(u) : "";
   return (site.about ? `<div class="c" style="white-space:pre-wrap">${esc(site.about)}</div>` : "") +
-    `<div class="c"><h3>ติดต่อร้าน</h3><div class="ac" style="margin-top:8px">${ln(site.line) ? `<a class="b" style="text-decoration:none;background:#06C755;border-color:#06C755;color:#fff" href="${ln(site.line)}" target="_blank" rel="noopener">LINE</a>` : ""}${ln(site.ig) ? `<a class="b s" style="text-decoration:none" href="${ln(site.ig)}" target="_blank" rel="noopener">Instagram</a>` : ""}${!ln(site.line) && !ln(site.ig) ? '<span class="mu">ร้านยังไม่ได้ใส่ช่องทางติดต่อ</span>' : ""}</div></div>`;
+    `<div class="c"><h3>ติดต่อร้าน</h3><div class="ac" style="margin-top:8px">${ln(site.line) ? `<a class="b" style="background:#06C755;border-color:#06C755;color:#fff" href="${ln(site.line)}" target="_blank" rel="noopener">LINE</a>` : ""}${ln(site.ig) ? `<a class="b s" href="${ln(site.ig)}" target="_blank" rel="noopener">Instagram</a>` : ""}${!ln(site.line) && !ln(site.ig) ? '<span class="mu">ร้านยังไม่ได้ใส่ช่องทางติดต่อ</span>' : ""}</div></div>`;
 }
 
 /* ===== เติมเงิน + หมายเหตุสีแดง + ป๊อปอัปหลังเติมเงิน ===== */
@@ -1330,7 +1408,7 @@ function showTopDonePopup(title) {
   if (site.topDoneOn === false) return;
   const note = site.topDoneNote || "", img = site.topDoneImg || "", lnk = /^https?:\/\//.test(site.topDoneLink || "") ? site.topDoneLink : "", lbl = site.topDoneLinkLabel || "เปิดลิงก์ / แอปอื่น";
   if (!note && !img && !lnk) return;
-  modal(`<h3 style="margin:0 0 8px">${esc(title || "แจ้งทำรายการสำเร็จ")}</h3>${img ? `<img src="${esc(img)}" style="width:100%;height:auto;border-radius:10px;display:block;margin-bottom:10px">` : ""}${redNote(note)}${lnk ? `<a class="b f" style="display:block;text-align:center;text-decoration:none" href="${esc(lnk)}" target="_blank" rel="noopener">${esc(lbl)}</a>` : ""}<button class="b s f" onclick="closeM()">ปิด</button>`);
+  modal(`<h3 style="margin:0 0 8px">${esc(title || "แจ้งทำรายการสำเร็จ")}</h3>${img ? `<img src="${esc(img)}" style="width:100%;height:auto;border-radius:10px;display:block;margin-bottom:10px">` : ""}${redNote(note)}${lnk ? `<a class="b f" style="display:block;text-align:center" href="${esc(lnk)}" target="_blank" rel="noopener">${esc(lbl)}</a>` : ""}<button class="b s f" onclick="closeM()">ปิด</button>`);
 }
 async function sendSlip() {
   const a = +($("#ta").value || 0), f = $("#ts").files[0];
@@ -1367,7 +1445,7 @@ async function redeem() {
   } catch (e) { say(ERR(e)); } finally { busy = false; }
 }
 
-/* ===== เครื่องมือแอดมิน: วางโค้ด ได้ลิงก์สั้น Firestore + ลงขายเป็นสินค้า (ตั้งจำนวนช่องข้อความ/รูปได้) ===== */
+/* ===== เครื่องมือแอดมิน: วางโค้ด ได้ลิงก์สั้น Firestore + ลงขายเป็นสินค้า ===== */
 const RX = /(\/\/[^\n]*|<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(function|var|let|const|return|if|else|for|while|new|async|await|class|try|catch|throw|switch|case|break|true|false|null|this|document|window)\b|(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s)?|#[0-9a-fA-F]{3,8}\b)|([\w-]+)(?=\s*[:=](?!=))/g;
 function hlCode(code) {
   let out = "", last = 0, m; RX.lastIndex = 0;
@@ -1383,7 +1461,7 @@ function hlCode(code) {
 let codeHist = []; try { codeHist = JSON.parse(LS.get("codehist") || "[]"); } catch (e) {}
 function codeToolUI() {
   return `<div class="c"><h3>โค้ดเว็บ (HTML, CSS, JavaScript)</h3>
-    <div class="mu" style="margin-bottom:6px">หลังบ้านลิงก์สั้น: <b>Firebase Firestore (shares/รหัส 6 ตัว)</b> — รองรับ {{TITLE}} {{TEXT}} {{TEXT_2}} {{IMG}} {{IMG_2}} {{VIDEO}} {{MUSIC}} {{COLOR}} {{LINK}}</div>
+    <div class="mu" style="margin-bottom:6px">หลังบ้านลิงก์สั้น: <b>Firebase Firestore (shares/รหัส 6 ตัว)</b> — รองรับ {{TITLE}} {{TEXT}} {{TEXT_1..N}} {{IMG}} {{IMG_1..N}} {{VIDEO}} {{MUSIC}} {{COLOR}} {{LINK}}</div>
     <div class="ed"><pre id="hl"></pre><textarea id="ct_code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea></div>
     <label class="cl">ย่อโค้ดก่อนบันทึก<input type="checkbox" id="ct_mini" checked></label>
     <div class="ac" style="margin-top:8px">
@@ -1452,7 +1530,7 @@ function copyText(txt, ok) {
   try { navigator.clipboard.writeText(txt).then(() => say(ok), fb); } catch (e) { fb(); }
 }
 
-/* ===== แอดมินร้าน / สรุป (รีเซ็ตด้วยรหัสผ่าน) / คลังสินค้า (หลายรูป) / เครดิต & สิทธิ์ / แอดมินรอง ===== */
+/* ===== แอดมินร้าน / สรุป / คลังสินค้า / เครดิต & สิทธิ์ / แอดมินรอง ===== */
 function dashUI() {
   const ap = tops.filter(t => t.status == "approved").reduce((s, t) => s + t.amount, 0);
   const ord = wals.reduce((s, w) => s + (w.orders || []).length, 0);
@@ -1840,7 +1918,7 @@ function render() {
   if (viewProdId) {
     h += productDetailPageUI(viewProdId);
   } else {
-    const PG = { shop: shopUI, top: topUI, his: hisUI, info: infoUI, acct: acctUI, codetool: codeToolUI, a_dash: dashUI, a_prod: prodUI, a_top: adTopUI, a_keys: keysUI, a_gift: giftUI, a_staff: staffUI, a_cats: catMgrUI };
+    const PG = { shop: shopUI, top: topUI, his: hisUI, info: infoUI, acct: acctUI, codetool: codeToolUI, a_dash: dashUI, a_prod: prodUI, a_top: adTopUI, a_keys: keysUI, a_gift: giftUI, a_staff: staffUI, a_cats: catMgrUI, a_assets: assetsMgrUI };
     const FM = { a_pay: "pay", a_brand: "brand", a_look: "look", a_card: "card", a_anim: "anim", a_info: "info" };
     if (tab.startsWith("a_")) { const x = all.find(y => y[0] == tab); h += `<h3 class="ph">${x ? x[1] : ""}</h3>`; }
     if (tab === "codetool") h += `<h3 class="ph">วางโค้ด ได้ลิงก์ / ลงขายเทมเพลต</h3>`;
