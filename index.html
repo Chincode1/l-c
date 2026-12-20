@@ -988,6 +988,127 @@ if(site.pop&&!popShown){popShown=true;setTimeout(()=>{if(!$("#mo").innerHTML)mod
 if(SHOP==="main"&&!(await R.doc("admins/admin").get()).exists)setupUI();
 }catch(e){$("#app").innerHTML='<div class="c" style="color:var(--er)">โหลดไม่สำเร็จ: '+esc(ERR(e))+'<div class="mu">ตรวจค่า CFG ของ Firebase และ Firestore Rules</div></div>'}
 })();
+
+
+
+  <!-- ... existing code ... -->
+.c{border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:14px;background:color-mix(in srgb,var(--bg) 96%,var(--tx) 4%)}.c h3{margin:0 0 6px;font-size:16px;font-weight:600;letter-spacing:-.01em}.ph{font-size:18px;font-weight:600;margin:0 0 14px;letter-spacing:-.01em}
+input,textarea,select{width:100%;padding:12px 14px;margin:6px 0;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx);font:inherit;outline:0;transition:border-color .15s}
+select{background:var(--bg)}input[type=color]{height:44px;padding:4px}input:focus,textarea:focus{border-color:var(--ac)}
+input[type=checkbox]{width:18px;height:18px;margin:0;padding:0;accent-color:var(--ac)}input[type=range]{padding:0;border:0;accent-color:var(--ac)}
+.cl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0}
+.b{padding:11px 20px;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:var(--ac2);font:inherit;font-weight:500;letter-spacing:.01em;cursor:pointer;transition:opacity .15s,transform .12s,background .15s}.b:hover{opacity:.9}.b:active{transform:scale(.98)}
+.b.s{background:transparent;color:var(--tx);border-color:var(--bd)}.b.s:hover{background:color-mix(in srgb,var(--tx) 5%,transparent)}.b.d{background:var(--er);border-color:var(--er);color:#fff}.b.sm{padding:7px 14px;font-size:13px}.b:disabled{opacity:.45}.b.f{width:100%;margin-top:10px}
+.note-box{margin-top:10px;padding:11px 13px;border-radius:10px;border:1px solid var(--bd);background:color-mix(in srgb,var(--tx) 3%,transparent);font-size:13px;line-height:1.55;color:var(--mu);white-space:pre-wrap;word-break:break-word}
+<!-- ... existing code ... -->
+/* ===== เข้าสู่ระบบ ===== */
+function authUI(up){
+const note=site.authNote?`<div class="note-box">${esc(site.authNote)}</div>`:"";
+modal(`<div class="atb"><button class="b sm ${up?"s":""}" onclick="authUI(0)">เข้าสู่ระบบ</button><button class="b sm ${up?"":"s"}" onclick="authUI(1)">สมัครสมาชิก</button></div><input id="au" placeholder="ชื่อผู้ใช้" autocapitalize="none"><input id="ap" type="password" placeholder="รหัสผ่าน (อย่างน้อย 4 ตัว)"><button class="b f" onclick="doAuth(${up})">${up?"สมัครสมาชิก":"เข้าสู่ระบบ"}</button>${note}`);
+}
+<!-- ... existing code ... -->
+/* ===== เมนู 3 ขีด ===== */
+function NAV(){
+const pt=tops.filter(t=>t.status=="pending").length||"",pr=rentals.filter(r=>r.status=="pending").length||"";
+if(MAIN){
+if(isAdm())return[["จัดการเว็บเช่า",[["a_rent","คำสั่งเช่า","doc",pr],["a_plan","แพ็กเกจเช่า","tag"],["a_shops","ร้านที่เช่า","shop"]]],["เครื่องมือเว็บ",[["codetool","วางโค้ด ได้ลิงก์","code"]]],["การเงิน",[["a_pay","บัญชีรับโอนค่าเช่า","card"]]],["หน้าตาเว็บ",[["a_brand","ชื่อ / โลโก้ / แบนเนอร์","star"],["a_look","สี / ฟอนต์","pal"],["a_anim","แอนิเมชัน / ลูกเล่น","wand"]]],["ข้อมูล",[["a_info","ประกาศ / ติดต่อ","info"]]]];
+return[["เช่าเว็บร้านค้า",[["plans","แพ็กเกจเช่า","tag"],["mine","การเช่าของฉัน","doc"]]]];
+}
+if(isAdm())return[["ภาพรวม",[["a_dash","สรุปร้าน","chart"]]],["สินค้า",[["a_prod","จัดการสินค้า","box"]]],["เครื่องมือเว็บ",[["codetool","วางโค้ด ได้ลิงก์","code"]]],["การเงิน",[["a_top","รายการโอน","bolt",pt],["a_keys","คีย์เติมเงิน","key"],["a_pay","บัญชีรับโอน / QR","card"]]],["หน้าตาร้าน",[["a_brand","ชื่อ / โลโก้ / แบนเนอร์","star"],["a_look","สี / ฟอนต์","pal"],["a_card","การ์ดสินค้า","card"],["a_anim","แอนิเมชัน / ลูกเล่น","wand"]]],["ข้อมูลร้าน",[["a_info","ประกาศ / ติดต่อ / หมายเหตุ","info"]]],["หน้าร้าน",[["shop","ดูหน้าร้านลูกค้า","shop"]]]];
+return[["บัญชีของฉัน",[["top","เติมเงิน","bolt"],["his","ประวัติสั่งซื้อ","doc"]]],["ร้านค้า",[["shop","สินค้า","shop"],["info","ข้อมูลร้าน / ติดต่อ","info"]]]];
+}
+<!-- ... existing code ... -->
+/* ===== หน้าหลัก ===== */
+function render(){
+const G=NAV(),all=G.flatMap(x=>x[1]),dflt=isAdm()?all[0][0]:MAIN?"plans":"shop";
+if(tab==="codetool"&&!isAdm())tab=dflt;
+if(!all.some(x=>x[0]===tab)&&!(tab==="codetool"&&isAdm()))tab=dflt;
+const dot=all.some(x=>x[3]);
+<!-- ... existing code ... -->
+info:[["t","notice","ข้อความแถบประกาศวิ่ง"],["a","pop","ป๊อปอัปตอนเข้าเว็บ (ว่าง = ไม่แสดง)"],["a","about","เกี่ยวกับร้าน / กฎ"],["t","line","ลิงก์ LINE (https://...)"],["t","ig","ลิงก์ Instagram (https://...)"],["a","authNote","หมายเหตุหน้าเข้าสู่ระบบ / สมัครสมาชิก"],["a","topNote","หมายเหตุหน้าเติมเงิน"],["a","buyNote","หมายเหตุหน้าสั่งซื้อสินค้า"],["k","topDoneOn","เปิดป๊อปอัปหมายเหตุหลังส่งสลิป / เติมเงิน",1],["a","topDoneNote","ข้อความหมายเหตุหลังส่งสลิป / เติมเงิน"],["t","topDoneLink","ลิงก์ปุ่มกดไปแอปอื่น (https://...)"],["t","topDoneLinkLabel","ข้อความบนปุ่มลิงก์ (เช่น ติดต่อแอดมินทาง LINE)"],["f","topDoneImg","รูปภาพประกอบหลังส่งสลิป / เติมเงิน",600],...(MAIN?[["a","contact","ราคาเช่า / ช่องทางติดต่อ"]]:[["n","welcome","เงินต้อนรับสมาชิกใหม่ (บาท)",0]])]
+<!-- ... existing code ... -->
+function detail(id){
+if(!me){authUI(0);return say("เข้าสู่ระบบก่อนสั่งซื้อ")}
+if(isAdm())return say("ผู้ดูแลสั่งซื้อไม่ได้ ใช้บัญชีลูกค้าแทน");
+const p=products.find(x=>x.id==id);if(!p)return;
+const bn=site.buyNote?`<div class="note-box">${esc(site.buyNote)}</div>`:"";
+modal(`${p.img?`<img class="big" src="${esc(p.img)}">`:""}<h3 style="margin:0">${p.hot?"🔥 ":""}${esc(p.name)}</h3><p class="mu" style="white-space:pre-wrap">${esc(p.desc||"")}</p>${p.stock!=null&&p.stock!==""&&!oos(p)?`<p class="mu">คงเหลือ ${p.stock} ชิ้น</p>`:""}${bn}<div class="r" style="margin-top:12px"><span class="pr" style="font-size:24px">${priceH(p)}</span>${oos(p)?'<button class="b" disabled>สินค้าหมด</button>':`<button class="b" id="bb" onclick="buy('${p.id}')">สั่งซื้อ</button>`}</div>`);
+}
+async function buy(id){
+if(busy)return;busy=true;const b=$("#bb");if(b)b.disabled=true;
+let noMoney=false;
+try{
+let msg="",boughtProd=null;
+await R.runTransaction(async t=>{
+const pr=D("products/"+id),wr=D("wallets/"+me.u);
+const [ps,ws]=await Promise.all([t.get(pr),t.get(wr)]);
+if(!ps.exists)throw Error("ไม่พบสินค้า");
+const p=ps.data(),d=ws.exists?ws.data():{credits:0,orders:[]},price=pp(p);
+if(p.stock!=null&&p.stock!==""&&+p.stock<=0)throw Error("สินค้าหมด");
+if((d.credits||0)<price){noMoney=true;throw Error("ยอดเงินไม่พอ กรุณาเติมเงิน")}
+const ord={name:p.name,price,at:Date.now(),pid:id};
+if(p.tpl){ord.tpl=p.tpl;ord.tplFields=p.tplFields||{};}
+t.set(wr,{...d,credits:d.credits-price,orders:[...(d.orders||[]),ord]});
+if(p.stock!=null&&p.stock!=="")t.update(pr,{stock:+p.stock-1});
+msg=p.message||"ขอบคุณที่ใช้บริการ";
+boughtProd=ord;
+});
+await load();render();
+if(boughtProd && boughtProd.tpl){
+  confetti();
+  openTplCust(boughtProd);
+}else{
+  modal(`<h3 style="margin:0">สั่งซื้อสำเร็จ</h3><div class="msg" style="user-select:all">${esc(msg)}</div><button class="b f" onclick="closeM()">ปิด</button>`);confetti();
+}
+}catch(e){
+  if(noMoney){closeM();tab="top";render();scrollTo(0,0);say("ยอดเงินไม่พอ กรุณาเติมเงินก่อนสั่งซื้อ");}
+  else{if(b)b.disabled=false;say(ERR(e))}
+}
+finally{busy=false}
+}
+function topUI(){
+const tn=site.topNote?`<div class="note-box" style="margin-bottom:14px">${esc(site.topNote)}</div>`:"";
+return `${tn}<div class="c"><h3>เติมเงินด้วยสลิป</h3>${site.qr||site.pay?`${site.qr?`<img src="${esc(site.qr)}" style="max-width:200px;border-radius:10px;display:block;margin-bottom:10px">`:""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay||"")}</div><input id="ta" type="number" min="1" placeholder="จำนวนเงินที่โอน (บาท)"><input id="ts" type="file" accept="image/*"><button class="b f" id="tb" onclick="sendSlip()">แจ้งโอน</button>`:'<div class="mu">ร้านนี้ยังไม่เปิดเติมเงินด้วยสลิป</div>'}</div><div class="c"><h3>ใส่คีย์เติมเงิน</h3><input id="k" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters"><button class="b f" onclick="redeem()">ยืนยัน</button></div>${tops.length?`<div class="c"><h3>ประวัติแจ้งโอน</h3>${tops.map(t=>`<div class="rw"><span>${t.amount} บาท<div class="mu">${fd(t.at)}</div></span>${stChip(t.status)}</div>`).join("")}</div>`:""}`;
+}
+function showTopDonePopup(defaultTitle){
+  if(site.topDoneOn===false)return;
+  const note=site.topDoneNote||"";
+  const img=site.topDoneImg||"";
+  const lnk=/^https?:\/\//.test(site.topDoneLink||"")?site.topDoneLink:"";
+  const lbl=site.topDoneLinkLabel||"เปิดลิงก์ / ติดต่อร้าน";
+  if(!note&&!img&&!lnk)return;
+  modal(`<h3 style="margin:0 0 8px">${esc(defaultTitle||"แจ้งทำรายการสำเร็จ")}</h3>
+    ${img?`<img src="${esc(img)}" style="width:100%;height:auto;border-radius:10px;display:block;margin-bottom:10px">`:""}
+    ${note?`<div class="note-box" style="margin:0 0 10px;color:var(--tx)">${esc(note)}</div>`:""}
+    ${lnk?`<a class="b f" style="display:block;text-align:center;text-decoration:none" href="${esc(lnk)}" target="_blank" rel="noopener">${esc(lbl)}</a>`:""}
+    <button class="b s f" onclick="closeM()">ปิด</button>`);
+}
+<!-- ... existing code ... -->
+async function sendSlip(){
+const a=+($("#ta").value||0),f=$("#ts").files[0];
+if(!(a>0))return say("กรอกจำนวนเงิน");if(!f)return say("แนบสลิป");
+if(busy)return;busy=true;const b=$("#tb");b.disabled=true;
+try{await D("topups/"+rs()).set({u:me.u,amount:a,img:await pic(f,600),at:Date.now(),status:"pending"});await load();render();say("แจ้งโอนแล้ว รอแอดมินตรวจสอบ",1);showTopDonePopup("ส่งสลิปเรียบร้อยแล้ว")}
+catch(e){b.disabled=false;say(ERR(e))}finally{busy=false}
+}
+async function redeem(){
+const c=$("#k").value.trim().toUpperCase();if(!c)return say("กรอกคีย์");
+if(busy)return;busy=true;
+try{
+let val=0;
+await R.runTransaction(async t=>{
+const kr=D("keys/"+c),wr=D("wallets/"+me.u);
+const [k,w]=await Promise.all([t.get(kr),t.get(wr)]);
+if(!k.exists||k.data().used)throw Error("คีย์ไม่ถูกต้องหรือถูกใช้แล้ว");
+val=k.data().credits;
+const x=w.exists?w.data():{credits:0,orders:[]};
+t.update(kr,{used:true,usedBy:me.u,usedAt:Date.now()});
+t.set(wr,{...x,credits:(x.credits||0)+val});
+});
+await load();render();topDone(val);confetti();setTimeout(()=>showTopDonePopup("เติมเงินสำเร็จแล้ว"),2200);
+}catch(e){say(ERR(e))}finally{busy=false}
+}
+<!-- ... existing code ... -->
 </script>
 </body>
 </html>
