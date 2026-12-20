@@ -496,7 +496,7 @@ const cd=(n,v)=>`<div class="c" style="margin:0"><div class="mu">${n}</div><h3 s
 return `<div class="c"><h3>ลิงก์ร้านของคุณ</h3><div class="mu" style="word-break:break-all;user-select:all">${esc(shopLink(SHOP))}</div></div><div class="g" style="grid-template-columns:repeat(2,1fr);gap:12px">${cd("สมาชิก",accts.length)}${cd("สินค้า",products.length)}${cd("ออเดอร์",ord)}${cd("ยอดขาย (บาท)",sold)}${cd("ยอดเติมเงิน (บาท)",ap)}${cd("รอตรวจสลิป",tops.filter(t=>t.status=="pending").length)}${cd("คีย์ที่ยังไม่ใช้",keys.filter(k=>!k.used).length)}${cd("สินค้าหมด",products.filter(oos).length)}</div>`;
 }
 function prodUI(){
-return `<button class="b f" style="margin:0 0 14px" onclick="prodForm('')">+ เพิ่มสินค้า</button><div class="c"><h3>สินค้าทั้งหมด (${products.length})</h3>${products.map(p=>`<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)}${p.stock!=null&&p.stock!==""?` · เหลือ ${p.stock}`:""}<div>${p.hot?'<span class="chip ok">มาแรง</span> ':""}${p.hide?'<span class="chip">ซ่อน</span> ':""}${p.cat?`<span class="chip">${esc(p.cat)}</span>`:""}</div></span><span class="ac"><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b s sm" onclick="togP('${p.id}','hot',${!p.hot})">${p.hot?"เลิกมาแรง":"มาแรง"}</button><button class="b s sm" onclick="togP('${p.id}','hide',${!p.hide})">${p.hide?"แสดง":"ซ่อน"}</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`).join("")||'<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
+return `<button class="b f" style="margin:0 0 14px" onclick="prodForm('')">+ เพิ่มสินค้า</button><div class="c"><h3>สินค้าทั้งหมด (${products.length})</h3>${products.map(p=>`<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)}${p.stock!=null&&p.stock!==""?` · <b style="color:${+p.stock<=0?'var(--er)':'var(--ok)'}">สต็อก: ${p.stock}</b>`:` · <span class="mu">สต็อก: ไม่จำกัด</span>`}<div>${p.tpl?'<span class="chip" style="background:#7c3aed;color:#fff;border-color:#7c3aed">✨ แต่งเว็บได้</span> ':""}${p.hot?'<span class="chip ok">มาแรง</span> ':""}${p.hide?'<span class="chip">ซ่อน</span> ':""}${p.cat?`<span class="chip">${esc(p.cat)}</span>`:""}</div></span><span class="ac"><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b s sm" onclick="togP('${p.id}','hot',${!p.hot})">${p.hot?"เลิกมาแรง":"มาแรง"}</button><button class="b s sm" onclick="togP('${p.id}','hide',${!p.hide})">${p.hide?"แสดง":"ซ่อน"}</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`).join("")||'<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
 }
 function prodForm(id){
 const p=products.find(x=>x.id==id)||{};
@@ -854,17 +854,20 @@ window.initCodeTool=function(){
 
 window.openTplSellModal=function(code){
   modal(`<h3 style="margin:0 0 6px">ลงขายโค้ดเป็นสินค้าเว็บสำเร็จรูป</h3>
-    <div class="mu" style="margin-bottom:8px">ใส่ตัวแปรไว้ในโค้ดของคุณ เช่น <code>{{TITLE}}</code>, <code>{{TEXT}}</code>, <code>{{IMG}}</code>, <code>{{COLOR}}</code>, <code>{{LINK}}</code> เพื่อให้ระบบแทนที่ข้อความของลูกค้า</div>
+    <div class="mu" style="margin-bottom:8px">ใส่ตัวแปรไว้ในโค้ดของคุณ เช่น <code>{{TITLE}}</code>, <code>{{TEXT}}</code>, <code>{{IMG}}</code>, <code>{{VIDEO}}</code>, <code>{{MUSIC}}</code>, <code>{{COLOR}}</code>, <code>{{LINK}}</code> เพื่อให้ระบบแปลงเป็นช่องให้ลูกค้ากรอก</div>
     <input id="tsName" placeholder="ชื่อสินค้า (เช่น การ์ดอวยพรวันเกิด)">
     <input id="tsPrice" type="number" placeholder="ราคา (บาท)">
+    <input id="tsStock" type="number" placeholder="สต็อก (จำนวนที่ขาย, ว่าง = ไม่จำกัด)">
     <input id="tsCat" list="cl_ts" placeholder="หมวดหมู่ (เช่น เว็บสำเร็จรูป)"><datalist id="cl_ts">${cats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
     <div class="c" style="margin:10px 0;padding:12px">
       <b style="font-size:14px">ติ๊กเลือกช่องที่อนุญาตให้ลูกค้าปรับแต่งได้:</b>
       <label class="cl"><span>หัวข้อ / ชื่อ (<code>{{TITLE}}</code>)</span><input type="checkbox" id="tf_title" checked></label>
       <label class="cl"><span>ข้อความ / คำอวยพร (<code>{{TEXT}}</code>)</span><input type="checkbox" id="tf_text" checked></label>
-      <label class="cl"><span>รูปภาพ (<code>{{IMG}}</code>)</span><input type="checkbox" id="tf_img" checked></label>
+      <label class="cl"><span>รูปภาพ + ลบพื้นหลังได้ (<code>{{IMG}}</code>)</span><input type="checkbox" id="tf_img" checked></label>
+      <label class="cl"><span>วิดีโอ .mp4 (<code>{{VIDEO}}</code>)</span><input type="checkbox" id="tf_video"></label>
+      <label class="cl"><span>เพลง / เสียง .mp3 (<code>{{MUSIC}}</code>)</span><input type="checkbox" id="tf_music"></label>
       <label class="cl"><span>สีธีมหลัก (<code>{{COLOR}}</code>)</span><input type="checkbox" id="tf_color"></label>
-      <label class="cl"><span>ลิงก์ / เพลง (<code>{{LINK}}</code>)</span><input type="checkbox" id="tf_link"></label>
+      <label class="cl"><span>ลิงก์เพิ่มเติม (<code>{{LINK}}</code>)</span><input type="checkbox" id="tf_link"></label>
     </div>
     <label class="mu">รูปปกสินค้า (แสดงในหน้าร้าน)</label>
     <input id="tsImg" type="file" accept="image/*">
@@ -874,12 +877,14 @@ window.openTplSellModal=function(code){
 };
 
 window.saveTplProd=async function(){
-  const name=$("#tsName").value.trim(),price=+$("#tsPrice").value;
+  const name=$("#tsName").value.trim(),price=+$("#tsPrice").value,sk=($("#tsStock")?.value||"").trim();
   if(!name||!(price>0))return say("กรอกชื่อสินค้าและราคา");
   const fields={
     title:$("#tf_title").checked,
     text:$("#tf_text").checked,
     img:$("#tf_img").checked,
+    video:$("#tf_video").checked,
+    music:$("#tf_music").checked,
     color:$("#tf_color").checked,
     link:$("#tf_link").checked
   };
@@ -888,9 +893,9 @@ window.saveTplProd=async function(){
     const f=$("#tsImg").files[0];
     if(f)img=await pic(f,600);
     await C("products").add({
-      name,price,sale:0,stock:null,
+      name,price,sale:0,stock:sk===""?null:Math.max(0,+sk),
       cat:$("#tsCat").value.trim()||"เว็บสำเร็จรูป",
-      hot:true,desc:$("#tsDesc").value.trim()||"ซื้อแล้วสามารถปรับแต่งข้อความ/รูปภาพ และสร้างลิงก์ส่งให้คนพิเศษได้ทันที",
+      hot:true,desc:$("#tsDesc").value.trim()||"ซื้อแล้วสามารถปรับแต่งข้อความ/รูปภาพ/เพลง/วิดีโอ และสร้างลิงก์ส่งให้คนพิเศษได้ทันที",
       message:"ปรับแต่งเว็บของคุณได้ที่หน้า ประวัติสั่งซื้อ",
       img,tpl:window.__pendingTplCode||"",tplFields:fields,at:Date.now()
     });
@@ -910,9 +915,11 @@ window.openTplCust=function(ord){
     <div class="mu" style="margin-bottom:8px">กรอกข้อมูลที่คุณต้องการ แล้วกด "สร้างลิงก์เว็บของฉัน" เพื่อเอาไปส่งต่อได้เลยครับ</div>
     ${f.title?`<label class="mu">หัวข้อ / ชื่อ</label><input id="cu_title" placeholder="เช่น สุขสันต์วันเกิดนะ">`:""}
     ${f.text?`<label class="mu">ข้อความ / คำอวยพร</label><textarea id="cu_text" placeholder="พิมพ์ข้อความของคุณ..."></textarea>`:""}
-    ${f.img?`<label class="mu">รูปภาพ (ใส่ลิงก์รูป https://... หรืออัปโหลดไฟล์)</label><input id="cu_img_url" placeholder="https://..."><input id="cu_img_file" type="file" accept="image/*">`:""}
+    ${f.img?`<label class="mu">รูปภาพ (ใส่ลิงก์รูป https://... หรืออัปโหลดไฟล์)</label><input id="cu_img_url" placeholder="https://..."><input id="cu_img_file" type="file" accept="image/*"><label class="cl"><span>ลบพื้นหลังรูปภาพอัตโนมัติ</span><input type="checkbox" id="cu_img_rm"></label>`:""}
+    ${f.video?`<label class="mu">วิดีโอ (ลิงก์ .mp4 https://...)</label><input id="cu_video" placeholder="https://.../video.mp4">`:""}
+    ${f.music?`<label class="mu">เพลง / เสียง (ลิงก์ .mp3 https://...)</label><input id="cu_music" placeholder="https://.../music.mp3">`:""}
     ${f.color?`<label class="mu">สีธีมหลัก</label><input id="cu_color" type="color" value="#e91e63">`:""}
-    ${f.link?`<label class="mu">ลิงก์ / เพลง (https://...)</label><input id="cu_link" placeholder="https://...">`:""}
+    ${f.link?`<label class="mu">ลิงก์เพิ่มเติม (https://...)</label><input id="cu_link" placeholder="https://...">`:""}
     <div class="ac" style="margin-top:12px">
       <button class="b f" onclick="buildCustWeb()">สร้างลิงก์เว็บของฉัน</button>
     </div>
@@ -926,13 +933,16 @@ window.buildCustWeb=async function(){
   const f=ord.tplFields||{};
   if(f.title){const v=($("#cu_title")?.value||"");code=code.replaceAll("{{TITLE}}",v)}
   if(f.text){const v=($("#cu_text")?.value||"").replace(/\n/g,"<br>");code=code.replaceAll("{{TEXT}}",v)}
+  if(f.video){const v=($("#cu_video")?.value||"").trim();code=code.replaceAll("{{VIDEO}}",v)}
+  if(f.music){const v=($("#cu_music")?.value||"").trim();code=code.replaceAll("{{MUSIC}}",v)}
   if(f.color){const v=($("#cu_color")?.value||"#e91e63");code=code.replaceAll("{{COLOR}}",v)}
   if(f.link){const v=($("#cu_link")?.value||"");code=code.replaceAll("{{LINK}}",v)}
   if(f.img){
     let imgVal=($("#cu_img_url")?.value||"").trim();
     const fileEl=document.getElementById("cu_img_file");
+    const rmBg=document.getElementById("cu_img_rm")?.checked||false;
     if(fileEl&&fileEl.files[0]){
-      try{imgVal=await pic(fileEl.files[0],500)}catch(e){}
+      try{imgVal=await pic(fileEl.files[0],500,rmBg)}catch(e){}
     }
     code=code.replaceAll("{{IMG}}",imgVal);
   }
