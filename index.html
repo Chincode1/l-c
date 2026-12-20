@@ -333,7 +333,7 @@ const isAdm = () => isMainAdm() || isSubAdm();
 const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
-
+const isTplProduct = p => !!(p && (p.tpl || p.isTpl || p.customizable || (p.tplFields && Object.keys(p.tplFields).length)));
 function say(m, ok) {
   const t = document.createElement("div");
   t.className = "ts" + (ok ? "" : " er");
@@ -1119,7 +1119,8 @@ async function buy(id) {
       const p = ps.data(), d = compactWalletDoc(ws.exists ? ws.data() : {}), price = pp(p);
       if (p.stock != null && p.stock !== "" && +p.stock <= 0) throw Error("สินค้าหมด");
       if (d.credits < price) { noMoney = true; throw Error("ยอดเงินไม่พอ"); }
-      const ord = { id: rs(), name: p.name, price, at: Date.now(), pid: id, isTpl: !!p.tpl, editsUsed: 0, extraQuota: 0 };
+      const tplFlag = isTplProduct(p);
+      const ord = { id: rs(), name: p.name, price, at: Date.now(), pid: id, isTpl: tplFlag, editsUsed: 0, extraQuota: 0 };
       const compactOrders = [...d.orders, ord].slice(-200);
       t.set(wr, { credits: d.credits - price, orders: compactOrders, editQuota: d.editQuota, transferredIn: d.transferredIn });
       if (p.stock != null && p.stock !== "") t.update(pr, { stock: +p.stock - 1 });
@@ -1127,13 +1128,15 @@ async function buy(id) {
       bought = ord;
       if (p.tpl) legacyTplCache[ord.id] = { tpl: p.tpl, tplFields: p.tplFields || {} };
     });
-    closeM(); await load(); confetti();
+    closeM(); await load();
     if (bought && bought.isTpl) {
       viewProdId = "";
+      activeImgIdx = 0;
       openRealtimeTplEditor(bought.id, false);
     } else {
+      confetti();
       render();
-      modal(`<h3 style="margin:0">สั่งซื้อสำเร็จ</h3><div class="msg" style="user-select:all">${esc(msg)}</div><button class="b f" onclick="closeM()">ปิด</button>`);
+      say("สั่งซื้อสำเร็จ: " + msg, 1);
     }
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
@@ -1169,19 +1172,22 @@ window.payCartWithCredits = async total => {
         const { pr, pd, qty, unit } = entry;
         if (pd.stock != null && pd.stock !== "") t.update(pr, { stock: +pd.stock - qty });
         for (let q = 0; q < qty; q++) {
-          const ord = { id: rs(), name: pd.name, price: unit, at: Date.now(), pid: pr.id, isTpl: !!pd.tpl, editsUsed: 0, extraQuota: 0 };
+          const tplFlag = isTplProduct(pd);
+          const ord = { id: rs(), name: pd.name, price: unit, at: Date.now(), pid: pr.id, isTpl: tplFlag, editsUsed: 0, extraQuota: 0 };
           newOrders.push(ord); bought.push(ord);
           if (pd.tpl) legacyTplCache[ord.id] = { tpl: pd.tpl, tplFields: pd.tplFields || {} };
         }
       }
       t.set(wr, { credits: d.credits - sum, orders: newOrders.slice(-200), editQuota: d.editQuota, transferredIn: d.transferredIn });
     });
-    cart = []; saveCart(); closeM(); await load(); confetti();
+    cart = []; saveCart(); closeM(); await load();
     const firstTpl = bought.find(x => x.isTpl);
     if (firstTpl) {
       viewProdId = "";
+      activeImgIdx = 0;
       openRealtimeTplEditor(firstTpl.id, false);
     } else {
+      confetti();
       render();
       say("สั่งซื้อสำเร็จ", 1);
     }
