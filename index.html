@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ig: _.achin3</title>
+<title>ร้านค้า & วางโค้ดได้ลิงก์</title>
 <script>
 /* ตัวแสดง error บนหน้าจอ */
 window.showErr=function(m){
@@ -106,7 +106,6 @@ input[type=checkbox]{width:20px;height:20px;margin:0;padding:0}input[type=range]
 @keyframes tpb{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(540deg)}}
 
 /* ===== สไตล์สำหรับเว็บที่ 1: วางโค้ด ได้ลิงก์ ===== */
-#codeToolWrap{--c-bg:var(--bg);--c-card:var(--bg);--c-text:var(--tx);--c-muted:var(--mu);--c-line:var(--bd);--c-accent:#c4562b;--c-accent-text:#fff}
 #codeToolWrap .ed{position:relative;height:280px;background:#14130f;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin:8px 0}
 #codeToolWrap .ed pre,#codeToolWrap .ed textarea,pre.view-code{margin:0;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:2;letter-spacing:0}
 #codeToolWrap .ed pre,#codeToolWrap .ed textarea{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
@@ -128,7 +127,6 @@ pre.view-code{background:#14130f;color:#f5f5f5;overflow:auto;border-radius:8px;f
 #ctMtitle{flex:1;font-weight:600;word-break:break-word}
 #ctMbody{flex:1;min-height:0;display:flex}
 #ctMbody iframe{width:100%;height:100%;border:1px solid var(--bd);border-radius:8px;background:#fff}
-/* โหมดคนเปิดลิงก์โค้ดเต็มจอ */
 body.code-viewer-mode > .w,
 body.code-viewer-mode > #bn,
 body.code-viewer-mode > #cb,
@@ -142,13 +140,11 @@ body.code-viewer-mode #codeViewer{display:block}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.rv{opacity:1}}
 </style></head><body>
 
-<!-- โหมดเปิดดูเว็บจากลิงก์โค้ด (#...) -->
 <div id="codeViewer">
   <div id="cvMsg">กำลังโหลด...</div>
   <iframe id="cvFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="เว็บ" hidden></iframe>
 </div>
 
-<!-- หน้าต่าง Modal ของเครื่องมือวางโค้ด -->
 <div id="ctModal">
   <div id="ctMbox">
     <div id="ctMhead">
@@ -200,7 +196,6 @@ const modal=h=>$("#mo").innerHTML=`<div class="ov" onclick="if(event.target==thi
 const ICO={menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',shop:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',doc:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',pal:'<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="10" r="1"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',wand:'<path d="M5 19L19 5M14 4v3M20 8h-3M4 9h3M7 4v3"/>',tag:'<path d="M3 12V3h9l9 9-9 9z"/><circle cx="8" cy="8" r="1"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',code:'<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>'};
 const ico=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">${ICO[n]||""}</svg>`;
 
-/* ลบพื้นหลังรูป */
 function cut(c,tol){
 const x=c.getContext("2d"),w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,r0=d[0],g0=d[1],b0=d[2];
 const near=i=>Math.abs(d[i]-r0)+Math.abs(d[i+1]-g0)+Math.abs(d[i+2]-b0)<=tol,seen=new Uint8Array(w*h),st=[];
@@ -459,7 +454,14 @@ if(boughtProd && boughtProd.tpl){
 }catch(e){if(b)b.disabled=false;say(ERR(e))}
 finally{busy=false}
 }
-const hisUI=()=>`<div class="c"><h3>ประวัติสั่งซื้อ</h3>${(wal.orders||[]).slice().reverse().map((o,idx)=>`<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}</div></div><span class="ac"><b>${o.price} บาท</b>${o.tpl?`<button class="b sm" onclick="openTplCustByAt(${o.at})">ปรับแต่งเว็บ</button>`:""}</span></div>`).join("")||'<span class="mu">ยังไม่มี</span>'}</div>`;
+function topUI(){
+return `<div class="c"><h3>เติมเงินด้วยสลิป</h3>${site.qr||site.pay?`${site.qr?`<img src="${esc(site.qr)}" style="max-width:200px;border-radius:10px;display:block;margin-bottom:10px">`:""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay||"")}</div><input id="ta" type="number" min="1" placeholder="จำนวนเงินที่โอน (บาท)"><input id="ts" type="file" accept="image/*"><button class="b f" id="tb" onclick="sendSlip()">แจ้งโอน</button>`:'<div class="mu">ร้านนี้ยังไม่เปิดเติมเงินด้วยสลิป</div>'}</div><div class="c"><h3>ใส่คีย์เติมเงิน</h3><input id="k" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters"><button class="b f" onclick="redeem()">ยืนยัน</button></div>${tops.length?`<div class="c"><h3>ประวัติแจ้งโอน</h3>${tops.map(t=>`<div class="rw"><span>${t.amount} บาท<div class="mu">${fd(t.at)}</div></span>${stChip(t.status)}</div>`).join("")}</div>`:""}`;
+}
+const hisUI=()=>`<div class="c"><h3>ประวัติสั่งซื้อ</h3>${(wal.orders||[]).slice().reverse().map(o=>`<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}</div></div><span class="ac"><b>${o.price} บาท</b>${o.tpl?`<button class="b sm" onclick="openTplCustByAt(${o.at})">ปรับแต่งเว็บ</button>`:""}</span></div>`).join("")||'<span class="mu">ยังไม่มี</span>'}</div>`;
+function infoUI(){
+const ln=u=>/^https:\/\//.test(u||"")?esc(u):"";
+return (site.about?`<div class="c" style="white-space:pre-wrap">${esc(site.about)}</div>`:"")+`<div class="c"><h3>ติดต่อร้าน</h3><div class="ac" style="margin-top:8px">${ln(site.line)?`<a class="b" style="text-decoration:none;background:#06C755;border-color:#06C755;color:#fff" href="${ln(site.line)}" target="_blank" rel="noopener">LINE</a>`:""}${ln(site.ig)?`<a class="b s" style="text-decoration:none" href="${ln(site.ig)}" target="_blank" rel="noopener">Instagram</a>`:""}${!ln(site.line)&&!ln(site.ig)?'<span class="mu">ร้านยังไม่ได้ใส่ช่องทางติดต่อ</span>':""}</div></div>`;
+}
 const SN={pending:["รอตรวจสอบ",""],approved:["อนุมัติแล้ว","ok"],rejected:["ไม่อนุมัติ","er"],done:["เปิดร้านแล้ว","ok"]};
 const stChip=s=>`<span class="chip ${(SN[s]||["",""])[1]}">${(SN[s]||[s,""])[0]}</span>`;
 async function sendSlip(){
@@ -643,7 +645,6 @@ return `<div id="codeToolWrap">
     </div>
     <div id="ctToast" class="mu" style="margin-top:10px"></div>
   </div>
-
   <div class="c" id="ctLinkCard" hidden>
     <label class="mu">ลิงก์เว็บของคุณ</label>
     <input id="ctLink" readonly>
@@ -653,11 +654,9 @@ return `<div id="codeToolWrap">
     </div>
     <div id="ctInfo" class="mu" style="margin-top:8px;font-size:13px"></div>
   </div>
-
   <div class="c" id="ctPrevCard" hidden>
     <iframe id="ctOut" style="width:100%;height:380px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ตัวอย่าง"></iframe>
   </div>
-
   <div class="c">
     <h3>ประวัติเว็บที่เคยสร้าง</h3>
     <div id="ctHist"></div>
@@ -666,7 +665,6 @@ return `<div id="codeToolWrap">
 </div>`;
 }
 
-/* ลอจิกทั้งหมดของเว็บที่ 1 (วางโค้ด ได้ลิงก์) */
 (function(){
 var RX=/(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|(https?:\/\/[^\s"'<>)]*)|(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(function|var|let|const|return|if|else|for|while|new|async|await|class|try|catch|throw|switch|case|break|true|false|null|this|document|window)\b|(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s)?|#[0-9a-fA-F]{3,8}\b)|([\w-]+)(?=\s*[:=](?!=))/g;
 var BLOB='https://jsonblob.com/api/jsonBlob';
@@ -727,7 +725,6 @@ async function upload(src){
   return id;
 }
 
-/* โหมดคนเปิดลิงก์ (#...) */
 async function routeCodeViewer(){
   var h=location.hash.replace(/^#/,'');
   if(h.length<2){document.body.classList.remove('code-viewer-mode');return false}
@@ -855,7 +852,6 @@ window.initCodeTool=function(){
   renderH();
 };
 
-/* ===== ระบบแอดมิน: ลงขายโค้ดเป็นสินค้า Template ===== */
 window.openTplSellModal=function(code){
   modal(`<h3 style="margin:0 0 6px">ลงขายโค้ดเป็นสินค้าเว็บสำเร็จรูป</h3>
     <div class="mu" style="margin-bottom:8px">ใส่ตัวแปรไว้ในโค้ดของคุณ เช่น <code>{{TITLE}}</code>, <code>{{TEXT}}</code>, <code>{{IMG}}</code>, <code>{{COLOR}}</code>, <code>{{LINK}}</code> เพื่อให้ระบบแทนที่ข้อความของลูกค้า</div>
@@ -902,7 +898,6 @@ window.saveTplProd=async function(){
   }catch(e){say(ERR(e))}
 };
 
-/* ===== ระบบลูกค้า: ปรับแต่งเทมเพลตที่ซื้อแล้ว + สร้างลิงก์ ===== */
 window.openTplCustByAt=function(at){
   const o=(wal.orders||[]).find(x=>x.at===at);
   if(o&&o.tpl)openTplCust(o);
@@ -964,7 +959,6 @@ window.buildCustWeb=async function(){
 
 /* ===== เริ่มทำงาน ===== */
 (async()=>{
-/* ถ้าเปิดมาพร้อม hash (#...) ให้เข้าโหมดเปิดดูเว็บจากโค้ดทันที */
 if(window.__checkCodeHash && await window.__checkCodeHash()) return;
 
 if(!OK){$("#app").innerHTML='<div class="c"><h3>ยังเชื่อมฐานข้อมูลไม่ได้</h3><div class="mu">โหลด Firebase ไม่สำเร็จ ตรวจอินเทอร์เน็ตหรือค่า CFG</div></div>';return}
