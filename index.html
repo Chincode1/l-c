@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ร้านค้า & วางโค้ดได้ลิงก์</title>
+<title>ig: _.achin3</title>
 <script>
 /* ตัวแสดง error บนหน้าจอ */
 window.showErr=function(m){
@@ -412,7 +412,7 @@ const oos=p=>p.stock!=null&&p.stock!==""&&+p.stock<=0;
 const priceH=p=>pp(p)<+p.price?`<s>${p.price}</s><span class="sl">${pp(p)}</span> <small>บาท</small>`:`${p.price} <small>บาท</small>`;
 function card(p){
 const sale=pp(p)<+p.price,pc=sale?Math.round((1-pp(p)/p.price)*100):0;
-return `<div class="p${p.hot?" hot":""}" ${p.id?`onclick="detail('${p.id}')"`:""}><div class="im">${p.img?`<img src="${esc(p.img)}" loading="lazy">`:""}${p.hot?'<span class="bdg hotb">🔥 มาแรง</span>':""}${sale?`<span class="bdg sb">-${pc}%</span>`:""}${oos(p)?'<span class="bdg ob">สินค้าหมด</span>':""}</div><div class="t"><b>${esc(p.name)}</b><span class="pr">${priceH(p)}</span></div></div>`;
+return `<div class="p${p.hot?" hot":""}" ${p.id?`onclick="detail('${p.id}')"`:""}><div class="im">${p.img?`<img src="${esc(p.img)}" loading="lazy">`:""}${p.tpl?'<span class="bdg" style="top:8px;left:8px;background:#7c3aed">✨ แต่งเว็บได้</span>':p.hot?'<span class="bdg hotb">🔥 มาแรง</span>':""}${sale?`<span class="bdg sb">-${pc}%</span>`:""}${oos(p)?'<span class="bdg ob">สินค้าหมด</span>':""}</div><div class="t"><b>${esc(p.name)}</b><span class="pr">${priceH(p)}</span></div></div>`;
 }
 const cardPrev=()=>`<div class="mu" style="margin:18px 0 8px">ตัวอย่างการ์ด (เปลี่ยนแล้วเห็นทันที)</div><div id="cpv" class="g s-${site.cs||"plain"}">${card({name:"สินค้ามาแรง",price:100,sale:79,hot:1})}${card({name:"สินค้าทั่วไป",price:59})}</div>`;
 const cats=()=>[...new Set(products.map(p=>p.cat).filter(Boolean))];
@@ -434,7 +434,7 @@ modal(`${p.img?`<img class="big" src="${esc(p.img)}">`:""}<h3 style="margin:0">$
 async function buy(id){
 if(busy)return;busy=true;const b=$("#bb");if(b)b.disabled=true;
 try{
-let msg="";
+let msg="",boughtProd=null;
 await R.runTransaction(async t=>{
 const pr=D("products/"+id),wr=D("wallets/"+me.u);
 const [ps,ws]=await Promise.all([t.get(pr),t.get(wr)]);
@@ -442,24 +442,24 @@ if(!ps.exists)throw Error("ไม่พบสินค้า");
 const p=ps.data(),d=ws.exists?ws.data():{credits:0,orders:[]},price=pp(p);
 if(p.stock!=null&&p.stock!==""&&+p.stock<=0)throw Error("สินค้าหมด");
 if((d.credits||0)<price)throw Error("ยอดเงินไม่พอ กรุณาเติมเงิน");
-t.set(wr,{...d,credits:d.credits-price,orders:[...(d.orders||[]),{name:p.name,price,at:Date.now()}]});
+const ord={name:p.name,price,at:Date.now(),pid:id};
+if(p.tpl){ord.tpl=p.tpl;ord.tplFields=p.tplFields||{};}
+t.set(wr,{...d,credits:d.credits-price,orders:[...(d.orders||[]),ord]});
 if(p.stock!=null&&p.stock!=="")t.update(pr,{stock:+p.stock-1});
 msg=p.message||"ขอบคุณที่ใช้บริการ";
+boughtProd=ord;
 });
 await load();render();
-modal(`<h3 style="margin:0">สั่งซื้อสำเร็จ</h3><div class="msg" style="user-select:all">${esc(msg)}</div><button class="b f" onclick="closeM()">ปิด</button>`);confetti();
+if(boughtProd && boughtProd.tpl){
+  confetti();
+  openTplCust(boughtProd);
+}else{
+  modal(`<h3 style="margin:0">สั่งซื้อสำเร็จ</h3><div class="msg" style="user-select:all">${esc(msg)}</div><button class="b f" onclick="closeM()">ปิด</button>`);confetti();
+}
 }catch(e){if(b)b.disabled=false;say(ERR(e))}
 finally{busy=false}
 }
-const hisUI=()=>`<div class="c"><h3>ประวัติสั่งซื้อ</h3>${(wal.orders||[]).slice().reverse().map(o=>`<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}</div></div><b>${o.price} บาท</b></div>`).join("")||'<span class="mu">ยังไม่มี</span>'}</div>`;
-function infoUI(){
-const ln=u=>/^https:\/\//.test(u||"")?esc(u):"";
-return (site.about?`<div class="c" style="white-space:pre-wrap">${esc(site.about)}</div>`:"")+`<div class="c"><h3>ติดต่อร้าน</h3><div class="ac" style="margin-top:8px">${ln(site.line)?`<a class="b" style="text-decoration:none;background:#06C755;border-color:#06C755;color:#fff" href="${ln(site.line)}" target="_blank" rel="noopener">LINE</a>`:""}${ln(site.ig)?`<a class="b s" style="text-decoration:none" href="${ln(site.ig)}" target="_blank" rel="noopener">Instagram</a>`:""}${!ln(site.line)&&!ln(site.ig)?'<span class="mu">ร้านยังไม่ได้ใส่ช่องทางติดต่อ</span>':""}</div></div>`;
-}
-
-/* ===== เติมเงิน ===== */
-function topUI(){
-return `<div class="c"><h3>เติมเงินด้วยสลิป</h3>${site.qr||site.pay?`${site.qr?`<img src="${esc(site.qr)}" style="max-width:200px;border-radius:10px;display:block;margin-bottom:10px">`:""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay||"")}</div><input id="ta" type="number" min="1" placeholder="จำนวนเงินที่โอน (บาท)"><input id="ts" type="file" accept="image/*"><button class="b f" id="tb" onclick="sendSlip()">แจ้งโอน</button>`:'<div class="mu">ร้านนี้ยังไม่เปิดเติมเงินด้วยสลิป</div>'}</div><div class="c"><h3>ใส่คีย์เติมเงิน</h3><input id="k" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters"><button class="b f" onclick="redeem()">ยืนยัน</button></div>${tops.length?`<div class="c"><h3>ประวัติแจ้งโอน</h3>${tops.map(t=>`<div class="rw"><span>${t.amount} บาท<div class="mu">${fd(t.at)}</div></span>${stChip(t.status)}</div>`).join("")}</div>`:""}`;
+const hisUI=()=>`<div class="c"><h3>ประวัติสั่งซื้อ</h3>${(wal.orders||[]).slice().reverse().map((o,idx)=>`<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}</div></div><span class="ac"><b>${o.price} บาท</b>${o.tpl?`<button class="b sm" onclick="openTplCustByAt(${o.at})">ปรับแต่งเว็บ</button>`:""}</span></div>`).join("")||'<span class="mu">ยังไม่มี</span>'}</div>`;
 }
 const SN={pending:["รอตรวจสอบ",""],approved:["อนุมัติแล้ว","ok"],rejected:["ไม่อนุมัติ","er"],done:["เปิดร้านแล้ว","ok"]};
 const stChip=s=>`<span class="chip ${(SN[s]||["",""])[1]}">${(SN[s]||[s,""])[0]}</span>`;
@@ -639,6 +639,7 @@ return `<div id="codeToolWrap">
       <button class="b" id="ctMake">สร้างลิงก์</button>
       <button class="b s" id="ctCopy">คัดลอกโค้ด</button>
       <button class="b s" id="ctPrev">ดูตัวอย่าง</button>
+      ${isAdm()&&!MAIN?'<button class="b" style="background:#7c3aed;border-color:#7c3aed" id="ctSellBtn">+ ลงขายเป็นสินค้า (ให้ลูกค้าแต่งเอง)</button>':''}
       <button class="b s" id="ctClear">ล้าง</button>
     </div>
     <div id="ctToast" class="mu" style="margin-top:10px"></div>
@@ -846,7 +847,119 @@ window.initCodeTool=function(){
   document.getElementById('ctCopy').onclick=function(){ta.value?copyText(ta.value,'คัดลอกโค้ดแล้ว'):ctSay('ยังไม่มีโค้ด')};
   document.getElementById('ctPrev').onclick=function(){document.getElementById('ctPrevCard').hidden=false;document.getElementById('ctOut').srcdoc=ta.value};
   document.getElementById('ctClear').onclick=function(){ta.value='';paint();document.getElementById('ctOut').srcdoc='';document.getElementById('ctLinkCard').hidden=true;document.getElementById('ctPrevCard').hidden=true;ctSay('')};
+  var sellBtn=document.getElementById('ctSellBtn');
+  if(sellBtn)sellBtn.onclick=function(){
+    var html=ta.value;
+    if(!html.trim()){ctSay('กรุณาวางโค้ดเทมเพลตก่อนครับ');return}
+    openTplSellModal(html);
+  };
   renderH();
+};
+
+/* ===== ระบบแอดมิน: ลงขายโค้ดเป็นสินค้า Template ===== */
+window.openTplSellModal=function(code){
+  modal(`<h3 style="margin:0 0 6px">ลงขายโค้ดเป็นสินค้าเว็บสำเร็จรูป</h3>
+    <div class="mu" style="margin-bottom:8px">ใส่ตัวแปรไว้ในโค้ดของคุณ เช่น <code>{{TITLE}}</code>, <code>{{TEXT}}</code>, <code>{{IMG}}</code>, <code>{{COLOR}}</code>, <code>{{LINK}}</code> เพื่อให้ระบบแทนที่ข้อความของลูกค้า</div>
+    <input id="tsName" placeholder="ชื่อสินค้า (เช่น การ์ดอวยพรวันเกิด)">
+    <input id="tsPrice" type="number" placeholder="ราคา (บาท)">
+    <input id="tsCat" list="cl_ts" placeholder="หมวดหมู่ (เช่น เว็บสำเร็จรูป)"><datalist id="cl_ts">${cats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+    <div class="c" style="margin:10px 0;padding:12px">
+      <b style="font-size:14px">ติ๊กเลือกช่องที่อนุญาตให้ลูกค้าปรับแต่งได้:</b>
+      <label class="cl"><span>หัวข้อ / ชื่อ (<code>{{TITLE}}</code>)</span><input type="checkbox" id="tf_title" checked></label>
+      <label class="cl"><span>ข้อความ / คำอวยพร (<code>{{TEXT}}</code>)</span><input type="checkbox" id="tf_text" checked></label>
+      <label class="cl"><span>รูปภาพ (<code>{{IMG}}</code>)</span><input type="checkbox" id="tf_img" checked></label>
+      <label class="cl"><span>สีธีมหลัก (<code>{{COLOR}}</code>)</span><input type="checkbox" id="tf_color"></label>
+      <label class="cl"><span>ลิงก์ / เพลง (<code>{{LINK}}</code>)</span><input type="checkbox" id="tf_link"></label>
+    </div>
+    <label class="mu">รูปปกสินค้า (แสดงในหน้าร้าน)</label>
+    <input id="tsImg" type="file" accept="image/*">
+    <textarea id="tsDesc" placeholder="คำอธิบายสินค้า"></textarea>
+    <button class="b f" onclick="saveTplProd()">บันทึกและลงขายเลย</button>`);
+  window.__pendingTplCode=code;
+};
+
+window.saveTplProd=async function(){
+  const name=$("#tsName").value.trim(),price=+$("#tsPrice").value;
+  if(!name||!(price>0))return say("กรอกชื่อสินค้าและราคา");
+  const fields={
+    title:$("#tf_title").checked,
+    text:$("#tf_text").checked,
+    img:$("#tf_img").checked,
+    color:$("#tf_color").checked,
+    link:$("#tf_link").checked
+  };
+  try{
+    let img="";
+    const f=$("#tsImg").files[0];
+    if(f)img=await pic(f,600);
+    await C("products").add({
+      name,price,sale:0,stock:null,
+      cat:$("#tsCat").value.trim()||"เว็บสำเร็จรูป",
+      hot:true,desc:$("#tsDesc").value.trim()||"ซื้อแล้วสามารถปรับแต่งข้อความ/รูปภาพ และสร้างลิงก์ส่งให้คนพิเศษได้ทันที",
+      message:"ปรับแต่งเว็บของคุณได้ที่หน้า ประวัติสั่งซื้อ",
+      img,tpl:window.__pendingTplCode||"",tplFields:fields,at:Date.now()
+    });
+    closeM();await load();tab="a_prod";render();say("ลงขายเทมเพลตสำเร็จแล้ว!",1);
+  }catch(e){say(ERR(e))}
+};
+
+/* ===== ระบบลูกค้า: ปรับแต่งเทมเพลตที่ซื้อแล้ว + สร้างลิงก์ ===== */
+window.openTplCustByAt=function(at){
+  const o=(wal.orders||[]).find(x=>x.at===at);
+  if(o&&o.tpl)openTplCust(o);
+};
+
+window.openTplCust=function(ord){
+  const f=ord.tplFields||{};
+  window.__custOrd=ord;
+  modal(`<h3 style="margin:0 0 6px">✨ ปรับแต่งเว็บ: ${esc(ord.name)}</h3>
+    <div class="mu" style="margin-bottom:8px">กรอกข้อมูลที่คุณต้องการ แล้วกด "สร้างลิงก์เว็บของฉัน" เพื่อเอาไปส่งต่อได้เลยครับ</div>
+    ${f.title?`<label class="mu">หัวข้อ / ชื่อ</label><input id="cu_title" placeholder="เช่น สุขสันต์วันเกิดนะ">`:""}
+    ${f.text?`<label class="mu">ข้อความ / คำอวยพร</label><textarea id="cu_text" placeholder="พิมพ์ข้อความของคุณ..."></textarea>`:""}
+    ${f.img?`<label class="mu">รูปภาพ (ใส่ลิงก์รูป https://... หรืออัปโหลดไฟล์)</label><input id="cu_img_url" placeholder="https://..."><input id="cu_img_file" type="file" accept="image/*">`:""}
+    ${f.color?`<label class="mu">สีธีมหลัก</label><input id="cu_color" type="color" value="#e91e63">`:""}
+    ${f.link?`<label class="mu">ลิงก์ / เพลง (https://...)</label><input id="cu_link" placeholder="https://...">`:""}
+    <div class="ac" style="margin-top:12px">
+      <button class="b f" onclick="buildCustWeb()">สร้างลิงก์เว็บของฉัน</button>
+    </div>
+    <div id="cuResult" style="margin-top:12px"></div>`);
+};
+
+window.buildCustWeb=async function(){
+  const ord=window.__custOrd;
+  if(!ord||!ord.tpl)return;
+  let code=ord.tpl;
+  const f=ord.tplFields||{};
+  if(f.title){const v=($("#cu_title")?.value||"");code=code.replaceAll("{{TITLE}}",v)}
+  if(f.text){const v=($("#cu_text")?.value||"").replace(/\n/g,"<br>");code=code.replaceAll("{{TEXT}}",v)}
+  if(f.color){const v=($("#cu_color")?.value||"#e91e63");code=code.replaceAll("{{COLOR}}",v)}
+  if(f.link){const v=($("#cu_link")?.value||"");code=code.replaceAll("{{LINK}}",v)}
+  if(f.img){
+    let imgVal=($("#cu_img_url")?.value||"").trim();
+    const fileEl=document.getElementById("cu_img_file");
+    if(fileEl&&fileEl.files[0]){
+      try{imgVal=await pic(fileEl.files[0],500)}catch(e){}
+    }
+    code=code.replaceAll("{{IMG}}",imgVal);
+  }
+  const res=$("#cuResult");
+  res.innerHTML=`<div class="mu">กำลังสร้างลิงก์...</div>`;
+  try{
+    const base=location.origin+location.pathname;
+    let url="";
+    try{url=base+'#j'+await upload(minify(code))}catch(e){url=base+'#'+await pack(minify(code))}
+    res.innerHTML=`<div class="msg" style="margin:6px 0;border:1px solid var(--ok)">
+      <b>สร้างลิงก์สำเร็จแล้ว!</b>
+      <input id="cuLinkOut" value="${esc(url)}" readonly style="margin-top:6px">
+      <div class="ac" style="margin-top:8px">
+        <button class="b sm" onclick="copyText(document.getElementById('cuLinkOut').value,'คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button>
+        <a class="b s sm" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">เปิดดูเว็บ</a>
+      </div>
+    </div>`;
+    say("สร้างลิงก์เว็บของคุณเรียบร้อยแล้ว!",1);
+  }catch(e){
+    res.innerHTML=`<div class="er">สร้างลิงก์ไม่สำเร็จ กรุณาลองใหม่</div>`;
+  }
 };
 })();
 
