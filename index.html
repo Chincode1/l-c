@@ -321,15 +321,55 @@ const isAdm = () => isMainAdm() || isSubAdm();
 const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
-const getProdDemoUrl = p => safeUrl((p && (p.demoUrl || p.previewUrl || p.demo || p.sampleUrl)) || "");
-const isTplProduct = p => {
+
+const DEFAULT_SMART_TPL = `<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:"Noto Sans Thai",system-ui,sans-serif;background:linear-gradient(135deg,#0f172a,{{COLOR}});color:#fff}
+.card{width:100%;max-width:460px;background:rgba(15,23,42,.72);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);border-radius:24px;padding:28px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.hero{width:100%;max-height:240px;object-fit:cover;border-radius:16px;margin-bottom:18px;display:block}
+h1{margin:0 0 10px;font-size:28px}
+p{margin:0 0 12px;line-height:1.7;white-space:pre-wrap;color:rgba(255,255,255,.92)}
+.btn{display:inline-block;margin-top:10px;padding:12px 22px;border-radius:999px;background:#fff;color:#0f172a;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="hero" src="{{IMG}}" alt="{{TITLE}}" onerror="this.style.display='none'">
+  <h1>{{TITLE}}</h1>
+  <p>{{TEXT}}</p>
+  <a class="btn" href="{{LINK}}" target="_blank" rel="noopener">เปิดลิงก์</a>
+</div>
+</body>
+</html>`;
+
+function getProdTplCode(p) {
+  if (!p) return "";
+  return String(p.tpl || p.html || p.code || p.template || p.previewHtml || "").trim();
+}
+function getRawPreviewSource(p) {
+  if (!p) return "";
+  return String(p.demoUrl || p.previewUrl || p.demo || p.demoLink || p.previewLink || p.url || "").trim();
+}
+function getProdDemoUrl(p) {
+  const raw = getRawPreviewSource(p);
+  if (!raw) return "";
+  if (/^\s*<(?:!doctype|html|body|div|section|style|canvas|svg)/i.test(raw)) return "";
+  return safeUrl(raw);
+}
+function isTplProduct(p) {
   if (!p) return false;
-  if (p.tpl || p.isTpl || p.customizable || getProdDemoUrl(p)) return true;
+  if (getProdTplCode(p)) return true;
+  if (p.isTpl || p.customizable) return true;
   if (p.tplFields && typeof p.tplFields === "object" && Object.keys(p.tplFields).length) return true;
   const txt = `${p.name || ""} ${p.desc || ""} ${p.cat || ""}`.toLowerCase();
-  return /เทมเพลต|ปรับแต่ง|เรียลไทม์|template|custom/.test(txt);
-};
-const DEFAULT_SMART_TPL = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{TITLE}}</title><style>body{margin:0;font-family:"Noto Sans Thai",sans-serif;background:linear-gradient(160deg,#fdf2f8,#f0fdfa);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}.card{max-width:460px;width:100%;background:#fff;border-radius:24px;padding:28px;box-shadow:0 16px 40px rgba(0,0,0,.08);text-align:center}h1{margin:0 0 10px;color:{{COLOR}};font-size:26px}p{margin:0 0 16px;color:#334155;white-space:pre-wrap}img{max-width:100%;max-height:280px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 14px}</style></head><body><div class="card"><h1>{{TITLE}}</h1><p>{{TEXT}}</p><img src="{{IMG}}" alt=""><a href="{{LINK}}" target="_blank" rel="noopener">เปิดลิงก์</a></div></body></html>`;
+  return /เทมเพลต|แต่งเว็บ|ปรับแต่ง|เรียลไทม์|template|custom/.test(txt);
+}
 
 function say(m, ok) {
   const t = document.createElement("div");
@@ -956,13 +996,17 @@ window.pickProdImg = idx => { activeImgIdx = idx; render(); };
 window.previewProd = id => {
   const p = products.find(x => x.id === id); if (!p) return;
   const demoUrl = getProdDemoUrl(p);
-  if (p.tpl) {
-    modal(`<h3 style="margin:0 0 8px">ตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(p.tpl)}"></iframe>`, "wide");
-  } else if (demoUrl) {
-    modal(`<h3 style="margin:0 0 8px">ตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc(demoUrl)}"></iframe><a class="b f" href="${esc(demoUrl)}" target="_blank" rel="noopener">เปิดหน้าต่างใหม่</a>`, "wide");
+  const tplCode = getProdTplCode(p);
+  const rawSrc = getRawPreviewSource(p);
+  if (demoUrl) {
+    modal(`<h3 style="margin:0 0 8px">ดูตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:460px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc(demoUrl)}"></iframe><div class="ac" style="margin-top:10px"><a class="b s sm" href="${esc(demoUrl)}" target="_blank" rel="noopener">เปิดในแท็บใหม่</a><button class="b sm" onclick="closeM()">ปิด</button></div>`, "wide");
+  } else if (tplCode) {
+    modal(`<h3 style="margin:0 0 8px">ดูตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:460px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(tplCode)}"></iframe>`, "wide");
+  } else if (/^\s*<(?:!doctype|html|body|div|section|style|canvas|svg)/i.test(rawSrc)) {
+    modal(`<h3 style="margin:0 0 8px">ดูตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:460px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(rawSrc)}"></iframe>`, "wide");
   } else {
     const imgs = prodImgs(p);
-    modal(`${imgs[0] ? `<img class="big" src="${esc(imgs[0])}">` : ""}<h3 style="margin:0">${esc(p.name)}</h3><div class="msg">${esc(p.desc || "ไม่มีคำอธิบาย")}</div>`);
+    modal(`${imgs[0] ? `<img class="big" src="${esc(imgs[0])}">` : ""}<h3 style="margin:0">${esc(p.name)}</h3><div class="msg">${esc(p.desc || "ยังไม่มีโค้ดหรือลิงก์ตัวอย่างสำหรับสินค้านี้")}</div>`);
   }
 };
 
@@ -994,10 +1038,12 @@ function productDetailPageUI(id) {
       ${me ? `<div class="ac" style="margin-top:8px"><input id="rep_${esc(r.id)}" placeholder="ตอบกลับรีวิวนี้..." style="flex:1;margin:0;padding:8px 11px;font-size:13px"><button class="b s sm" onclick="sendReviewReply('${esc(id)}','${esc(r.id)}')">ตอบกลับ</button></div>` : ""}
     </div>`;
   }).join("") || '<div class="mu">ยังไม่มีรีวิวสำหรับสินค้านี้</div>';
-  const prevBtn = `<button class="b s" type="button" onclick="previewProd('${esc(p.id)}')">ดูตัวอย่างสินค้า</button>`;
+
+  const hasPreview = !!(getProdDemoUrl(p) || getProdTplCode(p) || isTplProduct(p) || /^\s*<(?:!doctype|html|body|div|section|style|canvas|svg)/i.test(getRawPreviewSource(p)));
+  const prevBtn = hasPreview ? `<button class="b s" onclick="previewProd('${p.id}')">ดูตัวอย่างสินค้า</button>` : "";
   const actionBtns = isAdm()
     ? `${prevBtn}<button class="b" onclick="goT('a_prod');prodForm('${p.id}')">แก้ไขสินค้า</button>`
-    : (oos(p) ? `${prevBtn}<button class="b" disabled>สินค้าหมด</button>` : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
+    : (oos(p) ? `<button class="b" disabled>สินค้าหมด</button>${prevBtn}` : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
 
   return `<div class="r" style="margin-bottom:12px">
       <button class="b s sm" onclick="closeProductPage()">← กลับหน้าร้าน</button>
@@ -1112,7 +1158,8 @@ async function buy(id) {
       t.set(wr, { credits: d.credits - price, orders: compactOrders, editQuota: d.editQuota, transferredIn: d.transferredIn });
       if (p.stock != null && p.stock !== "") t.update(pr, { stock: +p.stock - 1 });
       bought = ord;
-      legacyTplCache[ord.id] = { tpl: p.tpl || DEFAULT_SMART_TPL, tplFields: p.tplFields || {} };
+      const code = getProdTplCode(p);
+      if (code) legacyTplCache[ord.id] = { tpl: code, tplFields: p.tplFields || {} };
     });
     closeM(); await load();
     if (bought && bought.isTpl) {
@@ -1159,7 +1206,8 @@ window.payCartWithCredits = async total => {
           const tplFlag = isTplProduct(pd);
           const ord = { id: rs(), name: pd.name, price: unit, at: Date.now(), pid: pr.id, isTpl: tplFlag, editsUsed: 0, extraQuota: 0 };
           newOrders.push(ord); bought.push(ord);
-          legacyTplCache[ord.id] = { tpl: pd.tpl || DEFAULT_SMART_TPL, tplFields: pd.tplFields || {} };
+          const code = getProdTplCode(pd);
+          if (code) legacyTplCache[ord.id] = { tpl: code, tplFields: pd.tplFields || {} };
         }
       }
       t.set(wr, { credits: d.credits - sum, orders: newOrders.slice(-200), editQuota: d.editQuota, transferredIn: d.transferredIn });
@@ -1197,15 +1245,59 @@ function getOrderQuota(entry) {
   const max = base + extra, used = +(entry.rec.editsUsed || 0);
   return { used, max, left: Math.max(0, max - used) };
 }
+function detectTplCountsAndMeta(tplCode, rawFields) {
+  const f = (rawFields && typeof rawFields === "object") ? rawFields : {};
+  const meta = (f.meta && typeof f.meta === "object") ? f.meta : {};
+  const mText = Array.isArray(meta.texts) ? meta.texts : [];
+  const mImg = Array.isArray(meta.imgs) ? meta.imgs : [];
+
+  let maxTextIdx = 0;
+  const textMatches = [...String(tplCode || "").matchAll(/\{\{\s*TEXT_(\d+)\s*\}\}/gi)];
+  for (const m of textMatches) maxTextIdx = Math.max(maxTextIdx, +m[1] || 0);
+  const textCount = Math.max(1, +(f.textCount || 1), maxTextIdx, mText.length);
+
+  let maxImgIdx = 0;
+  const imgMatches = [...String(tplCode || "").matchAll(/\{\{\s*IMG_(\d+)\s*\}\}/gi)];
+  for (const m of imgMatches) maxImgIdx = Math.max(maxImgIdx, +m[1] || 0);
+  const imgCount = Math.max(1, +(f.imgCount || 1), maxImgIdx, mImg.length);
+
+  const hasTitleTag = /\{\{\s*TITLE\s*\}\}/i.test(tplCode || "");
+  const hasTextTag = /\{\{\s*TEXT(?:_\d+)?\s*\}\}/i.test(tplCode || "");
+  const hasImgTag = /\{\{\s*IMG(?:_\d+)?\s*\}\}/i.test(tplCode || "");
+
+  return {
+    title: f.title !== false ? (f.title === true || hasTitleTag || Object.keys(f).length === 0) : false,
+    text: f.text !== false ? (f.text === true || hasTextTag || Object.keys(f).length === 0) : false,
+    img: f.img !== false ? (f.img === true || hasImgTag || Object.keys(f).length === 0) : false,
+    textCount,
+    imgCount,
+    imgRm: f.imgRm !== false,
+    video: !!(f.video || /\{\{\s*VIDEO\s*\}\}/i.test(tplCode || "")),
+    music: !!(f.music || /\{\{\s*MUSIC\s*\}\}/i.test(tplCode || "")),
+    color: !!(f.color || /\{\{\s*COLOR\s*\}\}/i.test(tplCode || "")),
+    link: !!(f.link || /\{\{\s*LINK\s*\}\}/i.test(tplCode || "")),
+    meta: {
+      titleLabel: meta.titleLabel || f.titleLabel || "",
+      titleNote: meta.titleNote || f.titleNote || "",
+      titleExample: meta.titleExample || f.titleExample || "",
+      texts: mText,
+      imgs: mImg,
+      videoLabel: meta.videoLabel || "", videoNote: meta.videoNote || "", videoExample: meta.videoExample || "",
+      musicLabel: meta.musicLabel || "", musicNote: meta.musicNote || "", musicExample: meta.musicExample || "",
+      colorLabel: meta.colorLabel || "", colorNote: meta.colorNote || "",
+      linkLabel: meta.linkLabel || "", linkNote: meta.linkNote || "", linkExample: meta.linkExample || ""
+    }
+  };
+}
 function getOrderTemplate(rec) {
   const prod = products.find(p => p.id === rec.pid);
-  if (prod && prod.tpl) return { tpl: prod.tpl, tplFields: prod.tplFields || {} };
-  if (legacyTplCache[rec.id]) return legacyTplCache[rec.id];
-  if (prod && getProdDemoUrl(prod)) {
-    const u = getProdDemoUrl(prod);
-    return { tpl: `<!doctype html><meta charset="utf-8"><title>{{TITLE}}</title><style>body{margin:0;font-family:sans-serif;padding:24px;text-align:center}iframe{width:100%;height:75vh;border:0;border-radius:12px}</style><h1>{{TITLE}}</h1><p>{{TEXT}}</p><iframe src="${esc(u)}"></iframe>`, tplFields: prod.tplFields || {} };
+  const code = prod ? getProdTplCode(prod) : "";
+  if (prod && code) return { tpl: code, tplFields: detectTplCountsAndMeta(code, prod.tplFields) };
+  if (legacyTplCache[rec.id]) {
+    const c = legacyTplCache[rec.id];
+    return { tpl: c.tpl, tplFields: detectTplCountsAndMeta(c.tpl, c.tplFields) };
   }
-  return { tpl: DEFAULT_SMART_TPL, tplFields: (prod && prod.tplFields) || {} };
+  return { tpl: DEFAULT_SMART_TPL, tplFields: detectTplCountsAndMeta(DEFAULT_SMART_TPL, prod?.tplFields) };
 }
 
 let rtState = null;
@@ -1245,9 +1337,9 @@ function realtimeTplPageUI() {
     rtState = {
       oid, isTransferred: activeEditorTransferred, baseTpl: tplData.tpl, fields: f, title: rec.name,
       vals: {
-        title: "",
-        texts: Array.from({ length: textCount }, () => ""),
-        imgs: Array.from({ length: imgCount }, () => ""),
+        title: rec.name || "",
+        texts: Array.from({ length: textCount }, (_, i) => (mText[i]?.defaultVal || "")),
+        imgs: Array.from({ length: imgCount }, (_, i) => (mImg[i]?.defaultVal || "")),
         imgRm: !!f.imgRm,
         video: "", music: "", color: "#0f766e", link: ""
       }
@@ -1382,7 +1474,7 @@ function composeRealtimeHtml() {
   const v = rtState.vals;
   const title = $("#rt_title") ? $("#rt_title").value : v.title;
   v.title = title;
-  code = replacePlaceholder(code, "TITLE", esc(title));
+  code = replacePlaceholder(code, "TITLE", esc(title || rtState.title || ""));
   v.texts.forEach((t, i) => {
     const el = document.getElementById("rt_txt_" + i);
     const val = el ? el.value : t;
@@ -1694,7 +1786,7 @@ window.saveSellTpl = async () => {
     video: $("#tf_video").checked, music: $("#tf_music").checked,
     color: $("#tf_color").checked, link: $("#tf_link").checked, meta
   };
-  await C("products").add({ name, price, sale: 0, stock: stock === "" ? null : Math.max(0, +stock), cat: $("#sp_cat").value.trim(), hot: false, frame: "none", desc: "เว็บสำเร็จรูป ปรับแต่งเรียลไทม์ได้", message: "ปรับแต่งเว็บได้ในหน้าประวัติสั่งซื้อ", img: "", imgs: [], tpl: window.__pendingTpl, tplFields, at: Date.now() });
+  await C("products").add({ name, price, sale: 0, stock: stock === "" ? null : Math.max(0, +stock), cat: $("#sp_cat").value.trim(), hot: false, frame: "none", desc: "เว็บสำเร็จรูป ปรับแต่งเรียลไทม์ได้", img: "", imgs: [], tpl: window.__pendingTpl, tplFields, at: Date.now() });
   closeM(); await load(); tab = "a_prod"; render(); say("ลงขายเทมเพลตแล้ว", 1);
 };
 function copyText(txt, ok) {
@@ -1737,12 +1829,14 @@ let editProdImgs = [];
 function prodForm(id) {
   const p = products.find(x => x.id == id) || {};
   editProdImgs = [...prodImgs(p)];
+  const curTpl = getProdTplCode(p);
   modal(`<h3 style="margin:0 0 6px">${id ? "แก้ไขสินค้า" : "เพิ่มสินค้า"}</h3>
     <input id="en" placeholder="ชื่อสินค้า" value="${esc(p.name || "")}">
     <input id="eq" type="number" placeholder="ราคา (บาท)" value="${p.price || ""}">
     <input id="es" type="number" placeholder="ราคาลด (บาท)" value="${p.sale || ""}">
     <input id="ek" type="number" placeholder="สต็อก (ว่าง = ไม่จำกัด)" value="${p.stock ?? ""}">
     <input id="ec" placeholder="หมวดหมู่" value="${esc(p.cat || "")}">
+    <input id="edemo" placeholder="ลิงก์ตัวอย่างเว็บ (https://... ถ้ามี)" value="${esc(p.demoUrl || p.previewUrl || "")}">
     <select id="efr"><option value="none" ${!p.frame || p.frame == "none" ? "selected" : ""}>กรอบสินค้า: ไม่มี</option><option value="color" ${p.frame == "color" ? "selected" : ""}>กรอบสีหลัก</option><option value="rainbow" ${p.frame == "rainbow" ? "selected" : ""}>กรอบรุ้ง</option><option value="neon" ${p.frame == "neon" ? "selected" : ""}>กรอบไฟนีออน</option></select>
     <label class="cl">มาแรง<input type="checkbox" id="eh" ${p.hot ? "checked" : ""}></label>
     <label class="cl">แต่งเว็บได้ (เปิดโหมดเทมเพลต)<input type="checkbox" id="etpl_on" ${isTplProduct(p) ? "checked" : ""}></label>
@@ -1751,7 +1845,7 @@ function prodForm(id) {
     <input id="ei" type="file" accept="image/*" multiple>
     <div id="prod_img_thumbs" class="thumbs">${renderProdFormThumbs()}</div>
     <textarea id="ed" placeholder="คำอธิบาย">${esc(p.desc || "")}</textarea>
-    <textarea id="em" placeholder="ข้อความหลังซื้อ">${esc(p.message || "")}</textarea>
+    <textarea id="etpl_code" placeholder="โค้ด HTML เทมเพลต (ถ้ามี)" style="min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(curTpl)}</textarea>
     <button class="b f" onclick="saveProd('${id}')">บันทึก</button>`, "wide");
 }
 function renderProdFormThumbs() {
@@ -1766,19 +1860,23 @@ async function saveProd(id) {
   if (!name || !(price > 0)) return say("กรอกชื่อและราคา");
   const existing = products.find(x => x.id == id) || {};
   const tplOn = $("#etpl_on").checked;
+  const tplCodeRaw = ($("#etpl_code")?.value || "").trim();
+  const demoUrl = ($("#edemo")?.value || "").trim();
   let imgs = [...editProdImgs];
   const files = [...($("#ei").files || [])];
   if (files.length) {
     const uploaded = await Promise.all(files.slice(0, 8).map(f => pic(f, 700)));
     imgs = [...uploaded, ...imgs].slice(0, 8);
   }
+  const tplFinal = tplOn ? (tplCodeRaw || existing.tpl || DEFAULT_SMART_TPL) : tplCodeRaw;
   const d = {
     name, price, sale, stock: sk === "" ? null : Math.max(0, +sk), cat: $("#ec").value.trim(),
+    demoUrl, previewUrl: demoUrl,
     frame: $("#efr").value, hot: $("#eh").checked, hide: $("#ehide").checked,
-    desc: $("#ed").value.trim(), message: $("#em").value.trim() || "ขอบคุณ",
+    desc: $("#ed").value.trim(),
     img: imgs[0] || "", imgs,
-    tpl: tplOn ? (existing.tpl || DEFAULT_SMART_TPL) : "",
-    tplFields: tplOn ? (existing.tplFields || { title: true, text: true, textCount: 1, img: true, imgCount: 1, imgRm: true, meta: {} }) : {}
+    tpl: tplFinal,
+    tplFields: tplOn ? detectTplCountsAndMeta(tplFinal, existing.tplFields) : (existing.tplFields || {})
   };
   if (id) { await D("products/" + id).update(d); Object.assign(existing, d); }
   else { const ref = await C("products").add({ ...d, at: Date.now() }); products.unshift({ id: ref.id, ...d, at: Date.now() }); }
