@@ -177,11 +177,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .ed textarea{background:transparent;color:transparent;caret-color:#fff;resize:none;overflow:auto;outline:0}
 .c-cm{color:#7c7a70}.c-st{color:#a5e075}.c-tg{color:#ff7b72}.c-kw{color:#d2a8ff}.c-nu{color:#ffb86c}.c-at{color:#79c0ff}
 
-/* Splash Screen */
-#splash{position:fixed;inset:0;z-index:160;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;transition:opacity .35s ease}
-#splash.hide{opacity:0;pointer-events:none}
-#splash img{max-width:140px;max-height:140px;object-fit:contain;border-radius:16px;animation:pop .5s ease}
-
 /* แถบล่าง / ตะกร้า / แชท */
 .spn{width:42px;height:42px;border-radius:50%;border:4px solid color-mix(in srgb,var(--ac) 22%,transparent);border-top-color:var(--ac);animation:spin .8s linear infinite;margin:60px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -229,7 +224,7 @@ body.hv{background:transparent}
 #tpo .am{font-size:38px;font-weight:600;color:var(--ok)}
 
 /* โหมดคนเปิดลิงก์ */
-body.view #tw,body.view .w,body.view #mo,body.view #bn,body.view #cb,body.view #fx,body.view #splash{display:none!important}
+body.view #tw,body.view .w,body.view #mo,body.view #bn,body.view #cb,body.view #fx{display:none!important}
 #viewer{display:none;position:fixed;inset:0;z-index:200;background:#fff}
 body.view #viewer{display:block}
 #vframe{width:100%;height:100%;border:0;display:block;background:#fff}
@@ -240,10 +235,6 @@ body.view #viewer{display:block}
 <div id="viewer">
   <div id="vmsg">กำลังโหลด...</div>
   <iframe id="vframe" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="เว็บ" hidden></iframe>
-</div>
-<div id="splash" hidden>
-  <div id="sp_body"></div>
-  <button class="b s sm" onclick="dismissSplash()">ข้าม</button>
 </div>
 <div id="tw"></div>
 <div class="w"><div id="app" class="mu"><div class="spn"></div></div></div>
@@ -288,7 +279,7 @@ const redNote = (txt, title = "หมายเหตุ") => txt ? `<div class="
 
 let me = null, site = {}, products = [], reviews = [], cart = [];
 let wal = { credits: 0, orders: [] }, tops = [], keys = [], accts = [], wals = [], subadmins = [];
-let tab = "", busy = false, qs = "", curCat = "", unW = null, prevC = null, lastTp = 0, popShown = false, splashDone = false;
+let tab = "", busy = false, qs = "", curCat = "", unW = null, prevC = null, lastTp = 0, popShown = false;
 
 try { me = JSON.parse(LS.get("sess") || "null"); } catch (e) {}
 try { cart = JSON.parse(LS.get("cart") || "[]"); } catch (e) {}
@@ -467,7 +458,7 @@ async function routeHash() {
 }
 window.addEventListener("hashchange", routeHash);
 
-/* ===== ธีม & Splash ===== */
+/* ===== ธีม ===== */
 const FONTS = ["Noto Sans Thai", "Prompt", "Kanit", "Sarabun"];
 const vr = (bg, tx, ac) => `--bg:${bg};--tx:${tx};--ac:${ac};--ac2:${lum(ac) > .45 ? "#111" : "#fff"};--mu:color-mix(in srgb,${tx} 50%,${bg});--bd:color-mix(in srgb,${tx} 12%,${bg})`;
 function theme(t = site) {
@@ -491,20 +482,6 @@ function toggleTheme() {
   document.documentElement.setAttribute("data-theme", n);
   LS.set("theme", n);
 }
-function showSplash() {
-  if (splashDone || site.spOn === false) return;
-  splashDone = true;
-  const el = $("#splash"); if (!el) return;
-  $("#sp_body").innerHTML = `${site.logo ? `<img src="${esc(site.logo)}">` : ""}<div style="font-size:22px;font-weight:600">${esc(nm())}</div>${site.tag ? `<div class="mu">${esc(site.tag)}</div>` : ""}`;
-  el.hidden = false;
-  const ms = Math.max(800, Math.min(5000, (+site.dur || 1.5) * 1000));
-  setTimeout(dismissSplash, ms);
-}
-window.dismissSplash = () => {
-  const el = $("#splash"); if (!el || el.hidden) return;
-  el.classList.add("hide");
-  setTimeout(() => { el.hidden = true; el.classList.remove("hide"); }, 350);
-};
 
 /* ===== ป้ายติ๊กถูก & กรอบโปรไฟล์ ===== */
 function badgeHtml(role, badge) {
@@ -645,7 +622,7 @@ function NAV() {
     if (canDo("gift")) finItems.push(["a_gift", "แจกเครดิต / ต้อนรับ", "star"]);
     const lookItems = [];
     if (canDo("theme")) {
-      lookItems.push(["a_brand", "ชื่อ / โลโก้ / ตำแหน่งโลโก้", "star"], ["a_look", "สี / ฟอนต์ / วิดีโอพื้นหลัง", "pal"], ["a_card", "การ์ดสินค้า", "card"], ["a_anim", "แอนิเมชัน / ลูกเล่น", "wand"], ["a_info", "ประกาศ / ติดต่อ / หมายเหตุแดง", "info"]);
+      lookItems.push(["a_brand", "ชื่อ / โลโก้ / ตำแหน่งโลโก้", "star"], ["a_look", "สี / ฟอนต์ / วิดีโอพื้นหลัง", "pal"], ["a_card", "การ์ดสินค้า", "card"], ["a_anim", "เอฟเฟกต์ / ลูกเล่น", "wand"], ["a_info", "ประกาศ / ติดต่อ / หมายเหตุแดง", "info"]);
     }
     if (canDo("staff")) lookItems.push(["a_staff", "เครื่องหมาย / กรอบ / แอดมินรอง", "user"]);
     const out = [["ภาพรวม", [["a_dash", "สรุปร้าน", "chart"]], "chart"], ["สินค้าและเทมเพลต", prodItems, "box"]];
@@ -685,7 +662,6 @@ function SCH() {
   return {
     brand: [
       ["t", "name", "ชื่อร้าน"],
-      ["t", "tag", "สโลแกน (แสดงตอนเปิดเว็บ)"],
       ["s", "logoAlign", "ตำแหน่งโลโก้หน้าแรก", [["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]]],
       ["r", "logoSize", "ขนาดโลโก้ (px)", 28, 20, 72, 2],
       ["f", "logo", "โลโก้", 300, 1],
@@ -711,8 +687,6 @@ function SCH() {
       ["s", "sort", "เรียงสินค้า", [["new", "ล่าสุดก่อน"], ["hot", "มาแรงก่อน"], ["lo", "ราคาต่ำ → สูง"], ["hi", "ราคาสูง → ต่ำ"]]]
     ],
     anim: [
-      ["k", "spOn", "แอนิเมชันตอนเข้าเว็บ", 1],
-      ["r", "dur", "ระยะเวลา (วินาที)", 1.5, 1, 5, .5],
       ["s", "fxs", "เอฟเฟกต์ตกลงมา", [["", "ปิด"], ["❄️", "หิมะ"], ["🌸", "ซากุระ"], ["✨", "ประกาย"], ["🍂", "ใบไม้"], ["💖", "หัวใจ"]]],
       ["k", "fxt", "ประกายเวลาแตะหน้าจอ", 0],
       ["k", "cf", "พลุกระดาษตอนสำเร็จ", 1]
@@ -1420,7 +1394,7 @@ function render() {
       else if (isSubAdm()) { const s = await D("subadmins/" + me.u).get(); if (!s.exists || s.data().disabled) me = null; else me.perms = s.data().perms || []; }
       else { const a = await D("accounts/" + me.u).get(); if (!a.exists || a.data().banned) me = null; }
     }
-    await load(); render(); liveWallet(); showSplash();
+    await load(); render(); liveWallet();
     if (site.pop && !popShown) {
       popShown = true;
       setTimeout(() => { if (!$("#mo").innerHTML) modal(`<div class="msg" style="margin-top:0">${esc(site.pop)}</div><button class="b f" onclick="closeM()">ปิด</button>`); }, 600);
