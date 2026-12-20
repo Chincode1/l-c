@@ -322,7 +322,15 @@ const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.p
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
 const getProdDemoUrl = p => safeUrl((p && (p.demoUrl || p.previewUrl || p.demo || p.sampleUrl)) || "");
-const isTplProduct = p => !!(p && (p.tpl || p.isTpl || p.customizable || getProdDemoUrl(p) || (p.tplFields && Object.keys(p.tplFields).length)));
+const isTplProduct = p => {
+  if (!p) return false;
+  if (p.tpl || p.isTpl || p.customizable || getProdDemoUrl(p)) return true;
+  if (p.tplFields && typeof p.tplFields === "object" && Object.keys(p.tplFields).length) return true;
+  const txt = `${p.name || ""} ${p.desc || ""} ${p.cat || ""}`.toLowerCase();
+  return /เทมเพลต|ปรับแต่ง|เรียลไทม์|template|custom/.test(txt);
+};
+const DEFAULT_SMART_TPL = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{TITLE}}</title><style>body{margin:0;font-family:"Noto Sans Thai",sans-serif;background:linear-gradient(160deg,#fdf2f8,#f0fdfa);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}.card{max-width:460px;width:100%;background:#fff;border-radius:24px;padding:28px;box-shadow:0 16px 40px rgba(0,0,0,.08);text-align:center}h1{margin:0 0 10px;color:{{COLOR}};font-size:26px}p{margin:0 0 16px;color:#334155;white-space:pre-wrap}img{max-width:100%;max-height:280px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 14px}</style></head><body><div class="card"><h1>{{TITLE}}</h1><p>{{TEXT}}</p><img src="{{IMG}}" alt=""><a href="{{LINK}}" target="_blank" rel="noopener">เปิดลิงก์</a></div></body></html>`;
+
 function say(m, ok) {
   const t = document.createElement("div");
   t.className = "ts" + (ok ? "" : " er");
@@ -920,7 +928,7 @@ function card(p) {
   const sale = pp(p) < +p.price, pc = sale ? Math.round((1 - pp(p) / p.price) * 100) : 0;
   const pf = p.frame && p.frame !== "none" ? " pf-" + p.frame : "";
   const imgs = prodImgs(p);
-  return `<div class="p${pf}" ${p.id ? `onclick="openProductPage('${p.id}')"` : ""}><div class="im">${imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy">` : ""}${p.hot ? '<span class="bdg hotb">มาแรง</span>' : ""}${sale ? `<span class="bdg sb">-${pc}%</span>` : ""}${oos(p) ? '<span class="bdg ob">หมด</span>' : ""}${p.tpl ? '<span class="bdg tb">แต่งเว็บได้</span>' : ""}</div><div class="t"><b>${esc(p.name)}</b><span class="pr">${priceH(p)}</span></div></div>`;
+  return `<div class="p${pf}" ${p.id ? `onclick="openProductPage('${p.id}')"` : ""}><div class="im">${imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy">` : ""}${p.hot ? '<span class="bdg hotb">มาแรง</span>' : ""}${sale ? `<span class="bdg sb">-${pc}%</span>` : ""}${oos(p) ? '<span class="bdg ob">หมด</span>' : ""}${isTplProduct(p) ? '<span class="bdg tb">แต่งเว็บได้</span>' : ""}</div><div class="t"><b>${esc(p.name)}</b><span class="pr">${priceH(p)}</span></div></div>`;
 }
 const cats = () => [...new Set(products.map(p => p.cat).filter(Boolean))];
 function plist() {
@@ -986,11 +994,10 @@ function productDetailPageUI(id) {
       ${me ? `<div class="ac" style="margin-top:8px"><input id="rep_${esc(r.id)}" placeholder="ตอบกลับรีวิวนี้..." style="flex:1;margin:0;padding:8px 11px;font-size:13px"><button class="b s sm" onclick="sendReviewReply('${esc(id)}','${esc(r.id)}')">ตอบกลับ</button></div>` : ""}
     </div>`;
   }).join("") || '<div class="mu">ยังไม่มีรีวิวสำหรับสินค้านี้</div>';
-  const canPreview = !!(p.tpl || getProdDemoUrl(p));
-  const prevBtn = canPreview ? `<button class="b s" type="button" onclick="previewProd('${esc(p.id)}')">ดูตัวอย่างสินค้า</button>` : "";
+  const prevBtn = `<button class="b s" type="button" onclick="previewProd('${esc(p.id)}')">ดูตัวอย่างสินค้า</button>`;
   const actionBtns = isAdm()
     ? `${prevBtn}<button class="b" onclick="goT('a_prod');prodForm('${p.id}')">แก้ไขสินค้า</button>`
-    : (oos(p) ? '<button class="b" disabled>สินค้าหมด</button>' : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
+    : (oos(p) ? `${prevBtn}<button class="b" disabled>สินค้าหมด</button>` : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
 
   return `<div class="r" style="margin-bottom:12px">
       <button class="b s sm" onclick="closeProductPage()">← กลับหน้าร้าน</button>
@@ -1006,7 +1013,7 @@ function productDetailPageUI(id) {
       <div class="ac" style="margin:8px 0">
         ${p.cat ? `<span class="chip">${esc(p.cat)}</span>` : ""}
         ${p.hot ? '<span class="chip ok">มาแรง</span>' : ""}
-        ${p.tpl ? '<span class="chip ok">แต่งเว็บได้</span>' : ""}
+        ${isTplProduct(p) ? '<span class="chip ok">แต่งเว็บได้</span>' : ""}
         ${p.stock != null && p.stock !== "" ? `<span class="chip">คงเหลือ ${oos(p) ? 0 : p.stock} ชิ้น</span>` : '<span class="chip">ไม่จำกัดสต็อก</span>'}
       </div>
       <p class="mu" style="white-space:pre-wrap">${esc(p.desc || "ไม่มีคำอธิบายเพิ่มเติม")}</p>
@@ -1105,7 +1112,7 @@ async function buy(id) {
       t.set(wr, { credits: d.credits - price, orders: compactOrders, editQuota: d.editQuota, transferredIn: d.transferredIn });
       if (p.stock != null && p.stock !== "") t.update(pr, { stock: +p.stock - 1 });
       bought = ord;
-      if (p.tpl) legacyTplCache[ord.id] = { tpl: p.tpl, tplFields: p.tplFields || {} };
+      legacyTplCache[ord.id] = { tpl: p.tpl || DEFAULT_SMART_TPL, tplFields: p.tplFields || {} };
     });
     closeM(); await load();
     if (bought && bought.isTpl) {
@@ -1152,7 +1159,7 @@ window.payCartWithCredits = async total => {
           const tplFlag = isTplProduct(pd);
           const ord = { id: rs(), name: pd.name, price: unit, at: Date.now(), pid: pr.id, isTpl: tplFlag, editsUsed: 0, extraQuota: 0 };
           newOrders.push(ord); bought.push(ord);
-          if (pd.tpl) legacyTplCache[ord.id] = { tpl: pd.tpl, tplFields: pd.tplFields || {} };
+          legacyTplCache[ord.id] = { tpl: pd.tpl || DEFAULT_SMART_TPL, tplFields: pd.tplFields || {} };
         }
       }
       t.set(wr, { credits: d.credits - sum, orders: newOrders.slice(-200), editQuota: d.editQuota, transferredIn: d.transferredIn });
@@ -1198,7 +1205,7 @@ function getOrderTemplate(rec) {
     const u = getProdDemoUrl(prod);
     return { tpl: `<!doctype html><meta charset="utf-8"><title>{{TITLE}}</title><style>body{margin:0;font-family:sans-serif;padding:24px;text-align:center}iframe{width:100%;height:75vh;border:0;border-radius:12px}</style><h1>{{TITLE}}</h1><p>{{TEXT}}</p><iframe src="${esc(u)}"></iframe>`, tplFields: prod.tplFields || {} };
   }
-  return null;
+  return { tpl: DEFAULT_SMART_TPL, tplFields: (prod && prod.tplFields) || {} };
 }
 
 let rtState = null;
@@ -1226,7 +1233,6 @@ function realtimeTplPageUI() {
   if (!entry) return `<div class="c">ไม่พบรายการสินค้า <button class="b sm" onclick="closeRealtimeTplEditor()">กลับ</button></div>`;
   const rec = entry.rec;
   const tplData = getOrderTemplate(rec);
-  if (!tplData || !tplData.tpl) return `<div class="c">ไม่พบโค้ดเทมเพลต <button class="b sm" onclick="closeRealtimeTplEditor()">กลับ</button></div>`;
   const q = getOrderQuota(entry);
   const f = tplData.tplFields || {};
   const textCount = Math.max(1, +(f.textCount || 1));
@@ -1725,7 +1731,7 @@ window.confirmResetDash = async () => {
 };
 
 function prodUI() {
-  return `<div class="ac" style="margin-bottom:14px"><button class="b" style="flex:1" onclick="prodForm('')">+ เพิ่มสินค้า</button><button class="b s" onclick="goT('shop')">ดูหน้าร้านจริง</button></div><div class="c"><h3>สินค้าที่ลงขายทั้งหมด (${products.length})</h3>${products.map(p => `<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)} · <b>สต็อก: ${p.stock == null || p.stock === "" ? "ไม่จำกัด" : p.stock}</b><div>${p.tpl ? '<span class="chip ok">แต่งเว็บได้</span> ' : ""}${p.hot ? '<span class="chip ok">มาแรง</span> ' : ""}${p.hide ? '<span class="chip">ซ่อน</span> ' : ""}${p.frame && p.frame !== "none" ? `<span class="chip">กรอบ ${esc(p.frame)}</span>` : ""}</div></span><span class="ac"><button class="b s sm" onclick="openProductPage('${p.id}')">ดูสินค้า</button><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
+  return `<div class="ac" style="margin-bottom:14px"><button class="b" style="flex:1" onclick="prodForm('')">+ เพิ่มสินค้า</button><button class="b s" onclick="goT('shop')">ดูหน้าร้านจริง</button></div><div class="c"><h3>สินค้าที่ลงขายทั้งหมด (${products.length})</h3>${products.map(p => `<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)} · <b>สต็อก: ${p.stock == null || p.stock === "" ? "ไม่จำกัด" : p.stock}</b><div>${isTplProduct(p) ? '<span class="chip ok">แต่งเว็บได้</span> ' : ""}${p.hot ? '<span class="chip ok">มาแรง</span> ' : ""}${p.hide ? '<span class="chip">ซ่อน</span> ' : ""}${p.frame && p.frame !== "none" ? `<span class="chip">กรอบ ${esc(p.frame)}</span>` : ""}</div></span><span class="ac"><button class="b s sm" onclick="openProductPage('${p.id}')">ดูสินค้า</button><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
 }
 let editProdImgs = [];
 function prodForm(id) {
@@ -1739,7 +1745,7 @@ function prodForm(id) {
     <input id="ec" placeholder="หมวดหมู่" value="${esc(p.cat || "")}">
     <select id="efr"><option value="none" ${!p.frame || p.frame == "none" ? "selected" : ""}>กรอบสินค้า: ไม่มี</option><option value="color" ${p.frame == "color" ? "selected" : ""}>กรอบสีหลัก</option><option value="rainbow" ${p.frame == "rainbow" ? "selected" : ""}>กรอบรุ้ง</option><option value="neon" ${p.frame == "neon" ? "selected" : ""}>กรอบไฟนีออน</option></select>
     <label class="cl">มาแรง<input type="checkbox" id="eh" ${p.hot ? "checked" : ""}></label>
-    <label class="cl">แต่งเว็บได้ (เปิดโหมดเทมเพลต)<input type="checkbox" id="etpl_on" ${p.tpl ? "checked" : ""}></label>
+    <label class="cl">แต่งเว็บได้ (เปิดโหมดเทมเพลต)<input type="checkbox" id="etpl_on" ${isTplProduct(p) ? "checked" : ""}></label>
     <label class="cl">ซ่อนสินค้า<input type="checkbox" id="ehide" ${p.hide ? "checked" : ""}></label>
     <label class="mu">รูปภาพสินค้า (เลือกได้หลายรูป)</label>
     <input id="ei" type="file" accept="image/*" multiple>
@@ -1771,7 +1777,7 @@ async function saveProd(id) {
     frame: $("#efr").value, hot: $("#eh").checked, hide: $("#ehide").checked,
     desc: $("#ed").value.trim(), message: $("#em").value.trim() || "ขอบคุณ",
     img: imgs[0] || "", imgs,
-    tpl: tplOn ? (existing.tpl || "<!doctype html><title>{{TITLE}}</title><h1>{{TITLE}}</h1><p>{{TEXT}}</p>") : "",
+    tpl: tplOn ? (existing.tpl || DEFAULT_SMART_TPL) : "",
     tplFields: tplOn ? (existing.tplFields || { title: true, text: true, textCount: 1, img: true, imgCount: 1, imgRm: true, meta: {} }) : {}
   };
   if (id) { await D("products/" + id).update(d); Object.assign(existing, d); }
@@ -1811,7 +1817,7 @@ async function genKeys() {
 let gQ = "";
 function giftUI() {
   const q = gQ.toLowerCase(), L = accts.filter(a => !q || a.id.toLowerCase().includes(q)).slice(0, 50);
-  const tplProds = products.filter(p => p.tpl);
+  const tplProds = products.filter(isTplProduct);
   return `<div class="c"><h3>เครดิตต้อนรับสมาชิกใหม่</h3><input type="number" min="0" value="${+site.welcome || 0}" onchange="cuSet('welcome',+this.value||0)" placeholder="จำนวนเครดิต (บาท)"><input value="${esc(site.welcomeMsg || "")}" onchange="cuSet('welcomeMsg',this.value.trim())" placeholder="หัวข้อต้อนรับ"></div>
   <div class="c"><h3>จัดการเครดิตลูกค้า (ให้ / ดึงกลับ / รีเซ็ต)</h3>
     <input placeholder="ค้นหาชื่อผู้ใช้" oninput="gQ=this.value;render()">
