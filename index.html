@@ -37,6 +37,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans Thai",system-ui,sans-serif}
 body.gl{background:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--ac) 32%,transparent),transparent 45%),radial-gradient(circle at 88% 45%,color-mix(in srgb,#8b5cf6 24%,transparent),transparent 45%),var(--bg);background-attachment:fixed}
 .w{max-width:780px;margin:0 auto;padding:0 18px calc(108px + env(safe-area-inset-bottom,0px))}
+body.wide-mode .w{max-width:1180px}
 
 /* Header: ปุ่ม 3 ขีดชิดซ้ายสุดเสมอ โลโก้ปรับซ้าย/กลาง/ขวาอิสระ ตะกร้าชิดขวาบนสุด */
 header{display:flex;align-items:center;gap:8px;padding:14px 0;border-bottom:1px solid var(--bd);margin-bottom:18px}
@@ -83,7 +84,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .note-red{margin-top:10px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--er) 45%,transparent);background:color-mix(in srgb,var(--er) 7%,transparent);color:var(--er);font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
 .note-red b.nh{display:block;font-size:13px;font-weight:600;margin-bottom:3px;letter-spacing:.02em}
 
-/* คำแนะนำฟิลด์เทมเพลตที่แอดมินตั้งไว้ */
+/* คำแนะนำฟิลด์เทมเพลต */
 .fld-heading{font-size:14.5px;font-weight:600;margin:4px 0 2px}
 .fld-note{font-size:12.5px;color:var(--mu);margin:0 0 6px;white-space:pre-wrap}
 .tpl-meta-box{border:1px dashed var(--bd);border-radius:12px;padding:12px;margin:8px 0;background:color-mix(in srgb,var(--bg) 90%,var(--tx) 10%)}
@@ -94,11 +95,12 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:55}
 .md{background:var(--bg);border:1px solid var(--bd);border-radius:16px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:20px;animation:pop .22s ease}
 .md.wide{max-width:680px}
-.md.rt{max-width:1020px;width:96vw;max-height:94vh}
 .big{width:100%;max-height:380px;object-fit:cover;border-radius:14px;margin-bottom:10px;background:var(--bd);display:block}
 .thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
-.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid transparent;cursor:pointer;flex:none;background:var(--bd)}
+.thumb-box{position:relative;flex:none}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid transparent;cursor:pointer;display:block;background:var(--bd)}
 .thumbs img.on{border-color:var(--ac)}
+.thumb-del{position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;border:0;background:var(--er);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .msg{padding:12px;border-radius:10px;background:var(--bd);white-space:pre-wrap;word-break:break-word;margin:10px 0}
 .atb{display:flex;gap:6px;margin-bottom:14px}
 .atb button{flex:1}
@@ -194,21 +196,25 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .vb-crown{background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff}
 
 /* Editor วางโค้ด */
-.ed{position:relative;height:240px;background:#14130f;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin:6px 0}
+.ed{position:relative;height:260px;background:#14130f;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin:6px 0}
+.ed.fs{height:72vh}
 .ed pre,.ed textarea{margin:0;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:2;letter-spacing:0;position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
 .ed pre{color:#f5f5f5;overflow:hidden;pointer-events:none}
 .ed textarea{background:transparent;color:transparent;caret-color:#fff;resize:none;overflow:auto;outline:0}
 .c-cm{color:#7c7a70}.c-st{color:#a5e075}.c-tg{color:#ff7b72}.c-kw{color:#d2a8ff}.c-nu{color:#ffb86c}.c-at{color:#79c0ff}
+.code-stage.is-fs{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:16px;margin:0;border-radius:0}
 
 /* Real-time template editor layout */
 .rt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
 @media(max-width:780px){.rt-grid{grid-template-columns:1fr}}
-.rt-frame{width:100%;height:480px;border:1px solid var(--bd);border-radius:12px;background:#fff}
-.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
+.rt-frame{width:100%;height:520px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
 .asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
 .asset-item:hover{border-color:var(--ac)}
 .asset-item img{width:100%;height:64px;object-fit:cover;border-radius:7px;display:block}
 .asset-item span{display:block;font-size:11px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.img-preview-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.img-preview-row img{height:52px;width:52px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)}
 
 /* แถบล่าง / แชท */
 .spn{width:42px;height:42px;border-radius:50%;border:4px solid color-mix(in srgb,var(--ac) 22%,transparent);border-top-color:var(--ac);animation:spin .8s linear infinite;margin:60px auto}
@@ -315,7 +321,8 @@ let me = null, site = {}, products = [], reviews = [], assets = [], cart = [];
 let wal = { credits: 0, orders: [], editQuota: {}, transferredIn: [] };
 let tops = [], keys = [], accts = [], wals = [], subadmins = [];
 let legacyTplCache = {};
-let tab = "", viewProdId = "", activeImgIdx = 0, busy = false, qs = "", curCat = "", unW = null, prevC = null, lastTp = 0, popShown = false;
+let tab = "", viewProdId = "", activeImgIdx = 0, activeEditorOrderId = null, activeEditorTransferred = false;
+let codeFullscreen = false, busy = false, qs = "", curCat = "", unW = null, prevC = null, lastTp = 0, popShown = false;
 
 try { me = JSON.parse(LS.get("sess") || "null"); } catch (e) {}
 try { cart = JSON.parse(LS.get("cart") || "[]"); } catch (e) {}
@@ -361,7 +368,8 @@ const ICO = {
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>',
-  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L22 7H6"/>'
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L22 7H6"/>',
+  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">${ICO[n] || ""}</svg>`;
 
@@ -684,7 +692,7 @@ async function doAuth(up) {
 function logout() {
   if (unW) { unW(); unW = null; }
   me = null; wal = { credits: 0, orders: [], editQuota: {}, transferredIn: [] };
-  cart = []; saveCart(); viewProdId = "";
+  cart = []; saveCart(); viewProdId = ""; activeEditorOrderId = null; codeFullscreen = false;
   LS.set("sess", ""); tab = ""; closeM(); chatClose(); render();
 }
 
@@ -749,11 +757,11 @@ function goT(k) {
   if (["a_brand", "a_cats", "a_look", "a_card", "a_anim", "a_info"].includes(k) && !canDo("theme")) return say("ไม่มีสิทธิ์ปรับหน้าตาเว็บ");
   if (k === "a_staff" && !canDo("staff")) return say("ไม่มีสิทธิ์จัดการเครื่องหมายและแอดมินรอง");
   if (!me && ["top", "his", "acct"].includes(k)) { authUI(0); return say("เข้าสู่ระบบก่อน"); }
-  viewProdId = ""; activeImgIdx = 0;
+  viewProdId = ""; activeImgIdx = 0; activeEditorOrderId = null; codeFullscreen = false;
   tab = k; closeM(); render(); scrollTo(0, 0);
 }
 
-/* ===== ฟอร์มตั้งค่า ===== */
+/* ===== ฟอร์มตั้งค่า + ปุ่มลบรูปทุกจุด ===== */
 function SCH() {
   return {
     brand: [
@@ -827,9 +835,19 @@ function fld(t, k, l, a, mn, mx, st) {
     const x = v ?? a;
     return `<label class="mu">${l}: <b id="${id}v">${x}</b></label><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st || 1}" value="${x}" oninput="document.getElementById('${id}v').textContent=this.value">`;
   }
-  if (t == "f") return `<label class="mu">${l}${v ? " (มีอยู่แล้ว)" : ""}</label>${v ? `<img src="${esc(v)}" style="max-height:60px;display:block;margin:4px 0">` : ""}<input type="file" id="${id}" accept="image/*">${mn ? `<label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="${id}_rm" checked></label>` : ""}`;
+  if (t == "f") {
+    return `<label class="mu">${l}${v ? " (มีอยู่แล้ว)" : ""}</label>` +
+      (v ? `<div class="img-preview-row"><img src="${esc(v)}"><button type="button" class="b d sm" onclick="clearSiteImg('${esc(k)}')">ลบรูป</button></div>` : "") +
+      `<input type="file" id="${id}" accept="image/*">` +
+      (mn ? `<label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="${id}_rm" checked></label>` : "");
+  }
   return "";
 }
+window.clearSiteImg = async k => {
+  site = { ...site, [k]: "" };
+  await D("settings/site").set({ [k]: "" }, { merge: true });
+  render(); say("ลบรูปแล้ว", 1);
+};
 const form = k => `<div class="c">${SCH()[k].map(f => fld(f[0], f[1], f[2], f[3], f[4], f[5], f[6])).join("")}</div><button class="b f" onclick="saveForm('${k}')">บันทึก</button>`;
 function readForm(k) {
   const d = {};
@@ -944,7 +962,7 @@ function shopUI() {
 }
 const setCat = c => { curCat = c; render(); };
 
-window.openProductPage = id => { viewProdId = id; activeImgIdx = 0; render(); scrollTo(0, 0); };
+window.openProductPage = id => { viewProdId = id; activeImgIdx = 0; activeEditorOrderId = null; render(); scrollTo(0, 0); };
 window.closeProductPage = () => { viewProdId = ""; activeImgIdx = 0; render(); scrollTo(0, 0); };
 window.pickProdImg = idx => { activeImgIdx = idx; render(); };
 
@@ -998,7 +1016,7 @@ function productDetailPageUI(id) {
     </div>
     <div class="c">
       ${mainImg ? `<img class="big" src="${esc(mainImg)}">` : ""}
-      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<img src="${esc(u)}" class="${i === activeImgIdx ? "on" : ""}" onclick="pickProdImg(${i})">`).join("")}</div>` : ""}
+      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<div class="thumb-box"><img src="${esc(u)}" class="${i === activeImgIdx ? "on" : ""}" onclick="pickProdImg(${i})"></div>`).join("")}</div>` : ""}
       <div class="r" style="flex-wrap:wrap">
         <h2 style="margin:0;font-size:21px">${esc(p.name)}</h2>
         <span class="pr" style="font-size:24px">${priceH(p)}</span>
@@ -1083,7 +1101,7 @@ window.chgCart = (id, d) => {
 };
 
 function goTopUpInsufficient() {
-  closeM(); viewProdId = ""; tab = "top"; render(); scrollTo(0, 0);
+  closeM(); viewProdId = ""; activeEditorOrderId = null; tab = "top"; render(); scrollTo(0, 0);
   say("เครดิตไม่พอ ระบบพาไปหน้าเติมเงิน");
 }
 
@@ -1109,9 +1127,14 @@ async function buy(id) {
       bought = ord;
       if (p.tpl) legacyTplCache[ord.id] = { tpl: p.tpl, tplFields: p.tplFields || {} };
     });
-    closeM(); await load(); render(); confetti();
-    if (bought && bought.isTpl) openRealtimeTplEditor(bought.id, false);
-    else modal(`<h3 style="margin:0">สั่งซื้อสำเร็จ</h3><div class="msg" style="user-select:all">${esc(msg)}</div><button class="b f" onclick="closeM()">ปิด</button>`);
+    closeM(); await load(); confetti();
+    if (bought && bought.isTpl) {
+      viewProdId = "";
+      openRealtimeTplEditor(bought.id, false);
+    } else {
+      render();
+      modal(`<h3 style="margin:0">สั่งซื้อสำเร็จ</h3><div class="msg" style="user-select:all">${esc(msg)}</div><button class="b f" onclick="closeM()">ปิด</button>`);
+    }
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
     else { if (b) b.disabled = false; say(ERR(e)); }
@@ -1153,9 +1176,15 @@ window.payCartWithCredits = async total => {
       }
       t.set(wr, { credits: d.credits - sum, orders: newOrders.slice(-200), editQuota: d.editQuota, transferredIn: d.transferredIn });
     });
-    cart = []; saveCart(); closeM(); await load(); render(); confetti();
+    cart = []; saveCart(); closeM(); await load(); confetti();
     const firstTpl = bought.find(x => x.isTpl);
-    if (firstTpl) openRealtimeTplEditor(firstTpl.id, false); else say("สั่งซื้อสำเร็จ", 1);
+    if (firstTpl) {
+      viewProdId = "";
+      openRealtimeTplEditor(firstTpl.id, false);
+    } else {
+      render();
+      say("สั่งซื้อสำเร็จ", 1);
+    }
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
     else say(ERR(e));
@@ -1188,18 +1217,33 @@ function getOrderTemplate(rec) {
   return null;
 }
 
-/* ===== โปรแกรมแก้ไขเทมเพลตแบบ Real-time (พร้อมหัวข้อ/หมายเหตุ/ตัวอย่างที่แอดมินตั้งไว้) ===== */
+/* ===== หน้าแก้ไขเทมเพลตแบบ Real-time เต็มหน้า (เปิดทันทีหลังซื้อ) ===== */
 let rtState = null;
 function replacePlaceholder(code, key, value) {
   const safeKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return code.replace(new RegExp("\\{\\{\\s*" + safeKey + "\\s*\\}\\}", "gi"), value);
 }
 window.openRealtimeTplEditor = function (oid, isTransferred) {
+  activeEditorOrderId = oid;
+  activeEditorTransferred = !!isTransferred;
+  viewProdId = "";
+  render();
+  scrollTo(0, 0);
+};
+window.closeRealtimeTplEditor = function () {
+  activeEditorOrderId = null;
+  rtState = null;
+  tab = "his";
+  render();
+  scrollTo(0, 0);
+};
+function realtimeTplPageUI() {
+  const oid = activeEditorOrderId;
   const entry = getOrderRecord(oid);
-  if (!entry) return say("ไม่พบรายการสินค้า");
+  if (!entry) return `<div class="c">ไม่พบรายการสินค้า <button class="b sm" onclick="closeRealtimeTplEditor()">กลับ</button></div>`;
   const rec = entry.rec;
   const tplData = getOrderTemplate(rec);
-  if (!tplData || !tplData.tpl) return say("ไม่พบโค้ดเทมเพลตของสินค้านี้");
+  if (!tplData || !tplData.tpl) return `<div class="c">ไม่พบโค้ดเทมเพลต <button class="b sm" onclick="closeRealtimeTplEditor()">กลับ</button></div>`;
   const q = getOrderQuota(entry);
   const f = tplData.tplFields || {};
   const textCount = Math.max(1, +(f.textCount || 1));
@@ -1208,22 +1252,24 @@ window.openRealtimeTplEditor = function (oid, isTransferred) {
   const mText = Array.isArray(meta.texts) ? meta.texts : [];
   const mImg = Array.isArray(meta.imgs) ? meta.imgs : [];
 
-  rtState = {
-    oid, isTransferred: !!isTransferred, baseTpl: tplData.tpl, fields: f, title: rec.name,
-    vals: {
-      title: "",
-      texts: Array.from({ length: textCount }, () => ""),
-      imgs: Array.from({ length: imgCount }, () => ""),
-      imgRm: !!f.imgRm,
-      video: "", music: "", color: "#0f766e", link: ""
-    }
-  };
+  if (!rtState || rtState.oid !== oid) {
+    rtState = {
+      oid, isTransferred: activeEditorTransferred, baseTpl: tplData.tpl, fields: f, title: rec.name,
+      vals: {
+        title: "",
+        texts: Array.from({ length: textCount }, () => ""),
+        imgs: Array.from({ length: imgCount }, () => ""),
+        imgRm: !!f.imgRm,
+        video: "", music: "", color: "#0f766e", link: ""
+      }
+    };
+  }
 
   const hostUrl = safeUrl(site.imgHostUrl);
   const hostBtn = hostUrl
     ? `<a class="b s sm" style="margin-top:6px" href="${esc(hostUrl)}" target="_blank" rel="noopener">${esc(site.imgHostLabel || "ไปเว็บฝากรูป / แปลงรูปเป็นลิงก์")}</a>`
     : "";
-  const hostNote = redNote(site.imgHostNote || (hostUrl ? "หากต้องการใช้รูปจำนวนมาก สามารถกดปุ่มด้านบนเพื่อแปลงรูปเป็นลิงก์แล้วนำมาวางได้" : ""), "หมายเหตุการใส่รูป");
+  const hostNote = redNote(site.imgHostNote || (hostUrl ? "กดปุ่มด้านบนเพื่อแปลงรูปเป็นลิงก์แล้วนำมาวางได้" : ""), "หมายเหตุการใส่รูป");
 
   const fieldHead = (defaultTitle, customTitle, defaultNote, customNote, tag) => {
     const t = (customTitle || "").trim() || defaultTitle;
@@ -1234,7 +1280,7 @@ window.openRealtimeTplEditor = function (oid, isTransferred) {
   let controls = "";
   if (f.title !== false) {
     controls += fieldHead("หัวข้อ / ชื่อหลัก", meta.titleLabel, "", meta.titleNote, "{{TITLE}}");
-    controls += `<input id="rt_title" placeholder="${esc(meta.titleExample || "เช่น สุขสันต์วันเกิด / ชื่อเรื่อง")}" oninput="rtSync()">`;
+    controls += `<input id="rt_title" value="${esc(rtState.vals.title)}" placeholder="${esc(meta.titleExample || "เช่น ชื่อเรื่อง")}" oninput="rtSync()">`;
   }
   if (f.text !== false) {
     for (let i = 0; i < textCount; i++) {
@@ -1242,62 +1288,64 @@ window.openRealtimeTplEditor = function (oid, isTransferred) {
       const tm = mText[i] || {};
       controls += `<div class="tpl-meta-box">
         ${fieldHead(`ข้อความที่ ${i + 1}`, tm.label, "", tm.note, ph)}
-        <textarea id="rt_txt_${i}" placeholder="${esc(tm.example || "เช่น ข้อความอวยพร หรือรายละเอียดในส่วนนี้")}" oninput="rtSync()"></textarea>
+        <textarea id="rt_txt_${i}" placeholder="${esc(tm.example || "ข้อความ")}" oninput="rtSync()">${esc(rtState.vals.texts[i] || "")}</textarea>
       </div>`;
     }
   }
   if (f.img !== false) {
     controls += `<div class="c" style="padding:12px;margin:10px 0">${hostNote}${hostBtn}</div>`;
-    if (f.imgRm) controls += `<label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="rt_rm" checked onchange="rtSync()"></label>`;
+    if (f.imgRm) controls += `<label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="rt_rm" ${rtState.vals.imgRm ? "checked" : ""} onchange="rtSync()"></label>`;
     for (let i = 0; i < imgCount; i++) {
       const ph = i === 0 ? "{{IMG}}" : `{{IMG_${i + 1}}}`;
       const im = mImg[i] || {};
+      const curImg = rtState.vals.imgs[i] || "";
       const assetPick = assets.length
         ? `<details style="margin-top:6px"><summary class="mu" style="cursor:pointer">เลือกรูปสำเร็จรูปในร้าน (${assets.length})</summary><div class="asset-grid">${assets.map(a => `<div class="asset-item" onclick="rtPickAsset(${i},'${esc(a.url)}')"><img src="${esc(a.url)}"><span>${esc(a.name || "รูป")}</span></div>`).join("")}</div></details>`
         : "";
       controls += `<div class="tpl-meta-box">
         ${fieldHead(`รูปที่ ${i + 1}`, im.label, "", im.note, ph)}
         <input type="file" accept="image/*" onchange="rtUploadImg(${i},this)">
-        <input id="rt_imgu_${i}" placeholder="${esc(im.example || "หรือวางลิงก์รูป https://...")}" oninput="rtSetImgUrl(${i},this.value)">
-        <div id="rt_img_prev_${i}" class="mu" style="font-size:12px"></div>
+        <input id="rt_imgu_${i}" value="${esc(safeUrl(curImg) ? curImg : "")}" placeholder="${esc(im.example || "หรือวางลิงก์รูป https://...")}" oninput="rtSetImgUrl(${i},this.value)">
+        <div id="rt_img_prev_${i}" class="img-preview-row">${curImg ? `<img src="${esc(curImg)}"><button type="button" class="b d sm" onclick="rtClearImg(${i})">ลบรูป</button>` : ""}</div>
         ${assetPick}
       </div>`;
     }
   }
   if (f.video) {
     controls += fieldHead("ลิงก์วิดีโอ", meta.videoLabel, "", meta.videoNote, "{{VIDEO}}");
-    controls += `<input id="rt_video" placeholder="${esc(meta.videoExample || "https://... (.mp4 หรือลิงก์วิดีโอ)")}" oninput="rtSync()">`;
+    controls += `<input id="rt_video" value="${esc(rtState.vals.video)}" placeholder="${esc(meta.videoExample || "https://...")}" oninput="rtSync()">`;
   }
   if (f.music) {
     controls += fieldHead("ลิงก์เพลง", meta.musicLabel, "", meta.musicNote, "{{MUSIC}}");
-    controls += `<input id="rt_music" placeholder="${esc(meta.musicExample || "https://... (.mp3)")}" oninput="rtSync()">`;
+    controls += `<input id="rt_music" value="${esc(rtState.vals.music)}" placeholder="${esc(meta.musicExample || "https://...")}" oninput="rtSync()">`;
   }
   if (f.color) {
     controls += fieldHead("สีธีมหลัก", meta.colorLabel, "", meta.colorNote, "{{COLOR}}");
-    controls += `<input type="color" id="rt_color" value="#0f766e" oninput="rtSync()">`;
+    controls += `<input type="color" id="rt_color" value="${esc(hx(rtState.vals.color, "#0f766e"))}" oninput="rtSync()">`;
   }
   if (f.link) {
     controls += fieldHead("ลิงก์แนบ", meta.linkLabel, "", meta.linkNote, "{{LINK}}");
-    controls += `<input id="rt_link" placeholder="${esc(meta.linkExample || "https://...")}" oninput="rtSync()">`;
+    controls += `<input id="rt_link" value="${esc(rtState.vals.link)}" placeholder="${esc(meta.linkExample || "https://...")}" oninput="rtSync()">`;
   }
 
-  modal(`<div class="r" style="margin-bottom:8px">
-    <h3 style="margin:0">แต่งเว็บเรียลไทม์: ${esc(rec.name)}</h3>
+  return `<div class="r" style="margin-bottom:12px">
+    <button class="b s sm" onclick="closeRealtimeTplEditor()">← กลับประวัติสั่งซื้อ</button>
     <span class="chip ${q.left > 0 ? "ok" : "er"}">ใช้สิทธิ์แล้ว ${q.used}/${q.max} ครั้ง</span>
   </div>
   ${redNote(site.editLimitNote || `ปรับแต่งได้สูงสุด ${q.max} ครั้งต่อรายการ (เหลือ ${q.left} ครั้ง)`)}
   <div class="rt-grid" style="margin-top:12px">
-    <div>${controls}
+    <div class="c" style="margin:0">
+      <h3>${esc(rec.name)}</h3>
+      ${controls}
       <button class="b f" id="rt_gen_btn" ${q.left <= 0 ? "disabled" : ""} onclick="rtGenerateLink()">สร้างลิงก์เว็บ (หักสิทธิ์ 1 ครั้ง)</button>
       <div id="rt_out" style="margin-top:8px"></div>
     </div>
-    <div>
-      <div class="mu" style="margin-bottom:4px">ตัวอย่างเว็บแบบเรียลไทม์</div>
+    <div class="c" style="margin:0">
+      <h3>ตัวอย่างเว็บแบบเรียลไทม์</h3>
       <iframe id="rt_frame" class="rt-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
     </div>
-  </div>`, "rt");
-  rtSync();
-};
+  </div>`;
+}
 window.rtUploadImg = async (idx, inp) => {
   const f = inp.files && inp.files[0]; if (!f || !rtState) return;
   try {
@@ -1307,14 +1355,26 @@ window.rtUploadImg = async (idx, inp) => {
     const uEl = document.getElementById("rt_imgu_" + idx);
     if (uEl) uEl.value = "";
     const prev = document.getElementById("rt_img_prev_" + idx);
-    if (prev) prev.innerHTML = `<img src="${dataUrl}" style="height:48px;border-radius:6px;margin-top:4px"> อัปโหลดแล้ว`;
+    if (prev) prev.innerHTML = `<img src="${dataUrl}"><button type="button" class="b d sm" onclick="rtClearImg(${idx})">ลบรูป</button>`;
     rtSync();
-    say("อัปเดตรูปในตัวอย่างแล้ว", 1);
+    say("อัปเดตรูปแล้ว", 1);
   } catch (e) { say(ERR(e)); }
+};
+window.rtClearImg = idx => {
+  if (!rtState) return;
+  rtState.vals.imgs[idx] = "";
+  const uEl = document.getElementById("rt_imgu_" + idx);
+  if (uEl) uEl.value = "";
+  const prev = document.getElementById("rt_img_prev_" + idx);
+  if (prev) prev.innerHTML = "";
+  rtSync();
+  say("ลบรูปแล้ว", 1);
 };
 window.rtSetImgUrl = (idx, val) => {
   if (!rtState) return;
   rtState.vals.imgs[idx] = (val || "").trim();
+  const prev = document.getElementById("rt_img_prev_" + idx);
+  if (prev) prev.innerHTML = rtState.vals.imgs[idx] ? `<img src="${esc(rtState.vals.imgs[idx])}"><button type="button" class="b d sm" onclick="rtClearImg(${idx})">ลบรูป</button>` : "";
   rtSync();
 };
 window.rtPickAsset = (idx, url) => {
@@ -1323,7 +1383,7 @@ window.rtPickAsset = (idx, url) => {
   const uEl = document.getElementById("rt_imgu_" + idx);
   if (uEl) uEl.value = url;
   const prev = document.getElementById("rt_img_prev_" + idx);
-  if (prev) prev.innerHTML = `<img src="${esc(url)}" style="height:48px;border-radius:6px;margin-top:4px"> เลือกรูปจากคลังแล้ว`;
+  if (prev) prev.innerHTML = `<img src="${esc(url)}"><button type="button" class="b d sm" onclick="rtClearImg(${idx})">ลบรูป</button>`;
   rtSync();
   say("เลือกรูปจากคลังแล้ว", 1);
 };
@@ -1331,7 +1391,8 @@ function composeRealtimeHtml() {
   if (!rtState) return "";
   let code = rtState.baseTpl;
   const v = rtState.vals;
-  const title = ($("#rt_title")?.value ?? v.title) || "";
+  const title = $("#rt_title") ? $("#rt_title").value : v.title;
+  v.title = title;
   code = replacePlaceholder(code, "TITLE", esc(title));
   v.texts.forEach((t, i) => {
     const el = document.getElementById("rt_txt_" + i);
@@ -1347,10 +1408,10 @@ function composeRealtimeHtml() {
     if (i === 0) code = replacePlaceholder(code, "IMG", val);
     code = replacePlaceholder(code, "IMG_" + (i + 1), val);
   });
-  if ($("#rt_video")) code = replacePlaceholder(code, "VIDEO", $("#rt_video").value.trim());
-  if ($("#rt_music")) code = replacePlaceholder(code, "MUSIC", $("#rt_music").value.trim());
-  if ($("#rt_color")) code = replacePlaceholder(code, "COLOR", $("#rt_color").value || "#0f766e");
-  if ($("#rt_link")) code = replacePlaceholder(code, "LINK", $("#rt_link").value.trim());
+  if ($("#rt_video")) { v.video = $("#rt_video").value.trim(); code = replacePlaceholder(code, "VIDEO", v.video); }
+  if ($("#rt_music")) { v.music = $("#rt_music").value.trim(); code = replacePlaceholder(code, "MUSIC", v.music); }
+  if ($("#rt_color")) { v.color = $("#rt_color").value || "#0f766e"; code = replacePlaceholder(code, "COLOR", v.color); }
+  if ($("#rt_link")) { v.link = $("#rt_link").value.trim(); code = replacePlaceholder(code, "LINK", v.link); }
   return code;
 }
 window.rtSync = () => {
@@ -1378,7 +1439,7 @@ window.rtGenerateLink = async () => {
   });
   await load();
   $("#rt_out").innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="mu" style="margin-top:4px">โหมด: ${res.mode === "firestore" ? "Firestore (" + esc(res.id) + ")" : "บีบอัด"}</div><div class="ac" style="margin-top:6px"><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s sm" href="${esc(res.url)}" target="_blank" rel="noopener">เปิดดู</a></div>`;
-  say("สร้างลิงก์เรียบร้อย (เหลือสิทธิ์ " + (q.left - 1) + " ครั้ง)", 1);
+  say("สร้างลิงก์เรียบร้อย", 1);
 };
 
 /* โอน/ให้สิทธิ์ปรับแต่งเว็บให้ผู้ใช้อื่น */
@@ -1479,7 +1540,7 @@ async function redeem() {
   } catch (e) { say(ERR(e)); } finally { busy = false; }
 }
 
-/* ===== เครื่องมือแอดมิน: วางโค้ด ได้ลิงก์สั้น Firestore + ลงขายเป็นสินค้า (พร้อมตั้งหัวข้อ/หมายเหตุ/ตัวอย่างต่อฟิลด์) ===== */
+/* ===== เครื่องมือแอดมิน: วางโค้ด (เต็มจอ + เปลี่ยนชื่อ/ลบประวัติลิงก์) ===== */
 const RX = /(\/\/[^\n]*|<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(function|var|let|const|return|if|else|for|while|new|async|await|class|try|catch|throw|switch|case|break|true|false|null|this|document|window)\b|(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s)?|#[0-9a-fA-F]{3,8}\b)|([\w-]+)(?=\s*[:=](?!=))/g;
 function hlCode(code) {
   let out = "", last = 0, m; RX.lastIndex = 0;
@@ -1493,10 +1554,16 @@ function hlCode(code) {
   return out + esc(code.slice(last));
 }
 let codeHist = []; try { codeHist = JSON.parse(LS.get("codehist") || "[]"); } catch (e) {}
+const saveCodeHist = () => LS.set("codehist", JSON.stringify(codeHist));
+
 function codeToolUI() {
-  return `<div class="c"><h3>โค้ดเว็บ (HTML, CSS, JavaScript)</h3>
+  return `<div class="c code-stage ${codeFullscreen ? "is-fs" : ""}">
+    <div class="r" style="margin-bottom:6px">
+      <h3 style="margin:0">โค้ดเว็บ (HTML, CSS, JavaScript)</h3>
+      <button class="b s sm" onclick="toggleCodeFullscreen()">${ico("expand")} ${codeFullscreen ? "ออกจากเต็มจอ" : "เต็มจอ"}</button>
+    </div>
     <div class="mu" style="margin-bottom:6px">หลังบ้านลิงก์สั้น: <b>Firebase Firestore (shares/รหัส 6 ตัว)</b> — รองรับ {{TITLE}} {{TEXT}} {{TEXT_1..N}} {{IMG}} {{IMG_1..N}} {{VIDEO}} {{MUSIC}} {{COLOR}} {{LINK}}</div>
-    <div class="ed"><pre id="hl"></pre><textarea id="ct_code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea></div>
+    <div class="ed ${codeFullscreen ? "fs" : ""}"><pre id="hl"></pre><textarea id="ct_code" spellcheck="false" placeholder="วางโค้ดตรงนี้..."></textarea></div>
     <label class="cl">ย่อโค้ดก่อนบันทึก<input type="checkbox" id="ct_mini" checked></label>
     <div class="ac" style="margin-top:8px">
       <button class="b" onclick="ctMakeLink()">สร้างลิงก์สั้น</button>
@@ -1506,8 +1573,24 @@ function codeToolUI() {
     </div>
     <div id="ct_linkbox" style="margin-top:10px"></div>
   </div>
-  <div class="c"><h3>ประวัติลิงก์ที่สร้าง</h3><div id="ct_hist">${codeHist.map((x, i) => `<div class="rw"><div><b>${esc(x.title)}</b><div class="mu">${esc(x.time)}</div></div><span class="ac"><button class="b sm" onclick="copyText('${esc(x.link)}','คัดลอกลิงก์แล้ว')">คัดลอก</button><button class="b s sm" onclick="ctLoad(${i})">โหลด</button></span></div>`).join("") || '<span class="mu">ยังไม่มีประวัติ</span>'}</div></div>`;
+  <div class="c"><h3>ประวัติลิงก์ที่สร้าง</h3><div id="ct_hist">${codeHist.map((x, i) => `<div class="rw">
+    <div><b>${esc(x.title)}</b><div class="mu">${esc(x.time)}</div></div>
+    <span class="ac">
+      <button class="b sm" onclick="copyText('${esc(x.link)}','คัดลอกลิงก์แล้ว')">คัดลอก</button>
+      <button class="b s sm" onclick="ctLoad(${i})">โหลด</button>
+      <button class="b s sm" onclick="ctRename(${i})">แก้ชื่อ</button>
+      <button class="b d sm" onclick="ctDelete(${i})">ลบ</button>
+    </span>
+  </div>`).join("") || '<span class="mu">ยังไม่มีประวัติ</span>'}</div></div>`;
 }
+window.toggleCodeFullscreen = () => {
+  const curCode = $("#ct_code")?.value;
+  codeFullscreen = !codeFullscreen;
+  render();
+  if (typeof curCode === "string") {
+    const el = $("#ct_code"); if (el) { el.value = curCode; ctPaint(); }
+  }
+};
 window.ctPaint = () => { const t = $("#ct_code"), h = $("#hl"); if (!t || !h) return; h.innerHTML = hlCode(t.value) + "\n"; h.scrollTop = t.scrollTop; h.scrollLeft = t.scrollLeft; };
 window.ctPrev = () => { const v = $("#ct_code")?.value || ""; modal(`<h3 style="margin:0 0 8px">ตัวอย่างเว็บ</h3><iframe style="width:100%;height:400px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(v)}"></iframe>`, "wide"); };
 window.ctMakeLink = async () => {
@@ -1515,12 +1598,39 @@ window.ctMakeLink = async () => {
   const src = $("#ct_mini")?.checked ? minifyCode(raw) : raw;
   const title = (raw.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "เว็บไม่มีชื่อ";
   const res = await createShortLink(src, title);
-  codeHist = [{ title, code: raw, link: res.url, time: new Date().toLocaleString("th-TH") }, ...codeHist].slice(0, 30);
-  LS.set("codehist", JSON.stringify(codeHist));
-  $("#ct_linkbox").innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="mu" style="margin-top:4px">โหมด: ${res.mode === "firestore" ? "Firestore (รหัส " + esc(res.id) + ")" : "ลิงก์บีบอัดสำรอง"}</div><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button>`;
-  render(); say("สร้างลิงก์สั้นแล้ว", 1);
+  codeHist = [{ id: res.id || "", title, code: raw, link: res.url, time: new Date().toLocaleString("th-TH") }, ...codeHist].slice(0, 50);
+  saveCodeHist();
+  render();
+  const lb = $("#ct_linkbox");
+  if (lb) lb.innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="mu" style="margin-top:4px">โหมด: ${res.mode === "firestore" ? "Firestore (รหัส " + esc(res.id) + ")" : "ลิงก์บีบอัดสำรอง"}</div><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button>`;
+  say("สร้างลิงก์สั้นแล้ว", 1);
 };
-window.ctLoad = i => { const x = codeHist[i]; if (!x) return; tab = "codetool"; render(); setTimeout(() => { $("#ct_code").value = x.code; ctPaint(); }, 50); };
+window.ctLoad = i => {
+  const x = codeHist[i]; if (!x) return;
+  tab = "codetool"; viewProdId = ""; render();
+  setTimeout(() => { const el = $("#ct_code"); if (el) { el.value = x.code; ctPaint(); } }, 50);
+};
+window.ctRename = i => {
+  const x = codeHist[i]; if (!x) return;
+  modal(`<h3 style="margin:0 0 8px">แก้ไขชื่อลิงก์</h3>
+    <input id="rn_title" value="${esc(x.title || "")}" placeholder="ชื่อใหม่">
+    <button class="b f" onclick="confirmCtRename(${i})">บันทึกชื่อ</button>`);
+};
+window.confirmCtRename = async i => {
+  const x = codeHist[i]; if (!x) return;
+  const nextTitle = ($("#rn_title")?.value || "").trim() || "เว็บไม่มีชื่อ";
+  x.title = nextTitle;
+  saveCodeHist();
+  if (OK && x.id) { try { await D("shares/" + x.id).set({ title: nextTitle }, { merge: true }); } catch (e) {} }
+  closeM(); render(); say("แก้ไขชื่อแล้ว", 1);
+};
+window.ctDelete = async i => {
+  const x = codeHist[i]; if (!x) return;
+  if (OK && x.id) { try { await D("shares/" + x.id).delete(); } catch (e) {} }
+  codeHist.splice(i, 1);
+  saveCodeHist();
+  render(); say("ลบประวัติลิงก์แล้ว", 1);
+};
 
 window.openSellTpl = () => {
   const code = $("#ct_code")?.value || ""; if (!code.trim()) return say("วางโค้ดก่อนลงขาย");
@@ -1536,15 +1646,15 @@ function renderSellTplModal(textCount, imgCount) {
   const prevCat = $("#sp_cat")?.value || "";
   const tMeta = Array.from({ length: textCount }, (_, i) => `<div class="tpl-meta-box">
     <div class="fld-heading">ข้อความที่ ${i + 1} (${i === 0 ? "{{TEXT}}" : `{{TEXT_${i + 1}}}`})</div>
-    <input id="tml_${i}" placeholder="หัวข้อใหญ่ (เช่น ข้อความอวยพรบนการ์ด)">
-    <input id="tmn_${i}" placeholder="หมายเหตุแนะนำลูกค้า (เช่น บอกว่าอยู่ส่วนไหน)">
-    <input id="tme_${i}" placeholder="ตัวอย่างในช่องกรอก (เช่น สุขสันต์วันเกิดนะ)">
+    <input id="tml_${i}" placeholder="หัวข้อใหญ่">
+    <input id="tmn_${i}" placeholder="หมายเหตุแนะนำลูกค้า">
+    <input id="tme_${i}" placeholder="ตัวอย่างในช่องกรอก">
   </div>`).join("");
   const iMeta = Array.from({ length: imgCount }, (_, i) => `<div class="tpl-meta-box">
     <div class="fld-heading">รูปที่ ${i + 1} (${i === 0 ? "{{IMG}}" : `{{IMG_${i + 1}}}`})</div>
-    <input id="iml_${i}" placeholder="หัวข้อใหญ่ (เช่น รูปหลักหน้าแรก)">
-    <input id="imn_${i}" placeholder="หมายเหตุแนะนำลูกค้า (เช่น แนะนำอัตราส่วน 1:1)">
-    <input id="ime_${i}" placeholder="ตัวอย่างลิงก์ (เช่น https://...)">
+    <input id="iml_${i}" placeholder="หัวข้อใหญ่">
+    <input id="imn_${i}" placeholder="หมายเหตุแนะนำลูกค้า">
+    <input id="ime_${i}" placeholder="ตัวอย่างลิงก์ https://...">
   </div>`).join("");
 
   modal(`<h3 style="margin:0 0 8px">ลงขายเทมเพลตเว็บ</h3>
@@ -1554,7 +1664,7 @@ function renderSellTplModal(textCount, imgCount) {
     <input id="sp_cat" placeholder="หมวดหมู่" value="${esc(prevCat)}">
     <div class="mu" style="margin-top:8px"><b>ติ๊กเลือกช่องที่อนุญาตให้ลูกค้าปรับแต่ง:</b></div>
     <label class="cl">หัวข้อ / ชื่อ ({{TITLE}})<input type="checkbox" id="tf_title" checked></label>
-    <input id="m_title_l" placeholder="หัวข้อใหญ่ {{TITLE}} (เช่น ชื่อเว็บ)">
+    <input id="m_title_l" placeholder="หัวข้อใหญ่ {{TITLE}}">
     <input id="m_title_n" placeholder="หมายเหตุแนะนำ {{TITLE}}">
     <input id="m_title_e" placeholder="ตัวอย่าง {{TITLE}}">
     <label class="cl">ข้อความ ({{TEXT}})<input type="checkbox" id="tf_text" checked></label>
@@ -1638,9 +1748,10 @@ window.confirmResetDash = async () => {
 function prodUI() {
   return `<div class="ac" style="margin-bottom:14px"><button class="b" style="flex:1" onclick="prodForm('')">+ เพิ่มสินค้า</button><button class="b s" onclick="goT('shop')">ดูหน้าร้านจริง</button></div><div class="c"><h3>สินค้าที่ลงขายทั้งหมด (${products.length})</h3>${products.map(p => `<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)} · <b>สต็อก: ${p.stock == null || p.stock === "" ? "ไม่จำกัด" : p.stock}</b><div>${p.tpl ? '<span class="chip ok">แต่งเว็บได้</span> ' : ""}${p.hot ? '<span class="chip ok">มาแรง</span> ' : ""}${p.hide ? '<span class="chip">ซ่อน</span> ' : ""}${p.frame && p.frame !== "none" ? `<span class="chip">กรอบ ${esc(p.frame)}</span>` : ""}</div></span><span class="ac"><button class="b s sm" onclick="openProductPage('${p.id}')">ดูสินค้า</button><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
 }
+let editProdImgs = [];
 function prodForm(id) {
   const p = products.find(x => x.id == id) || {};
-  const imgs = prodImgs(p);
+  editProdImgs = [...prodImgs(p)];
   modal(`<h3 style="margin:0 0 6px">${id ? "แก้ไขสินค้า" : "เพิ่มสินค้า"}</h3>
     <input id="en" placeholder="ชื่อสินค้า" value="${esc(p.name || "")}">
     <input id="eq" type="number" placeholder="ราคา (บาท)" value="${p.price || ""}">
@@ -1653,17 +1764,24 @@ function prodForm(id) {
     <label class="cl">ซ่อนสินค้า<input type="checkbox" id="ehide" ${p.hide ? "checked" : ""}></label>
     <label class="mu">รูปภาพสินค้า (เลือกได้หลายรูป)</label>
     <input id="ei" type="file" accept="image/*" multiple>
-    ${imgs.length ? `<div class="thumbs">${imgs.map(u => `<img src="${esc(u)}">`).join("")}</div>` : ""}
+    <div id="prod_img_thumbs" class="thumbs">${renderProdFormThumbs()}</div>
     <textarea id="ed" placeholder="คำอธิบาย">${esc(p.desc || "")}</textarea>
     <textarea id="em" placeholder="ข้อความหลังซื้อ">${esc(p.message || "")}</textarea>
-    <button class="b f" onclick="saveProd('${id}')">บันทึก</button>`);
+    <button class="b f" onclick="saveProd('${id}')">บันทึก</button>`, "wide");
 }
+function renderProdFormThumbs() {
+  return editProdImgs.map((u, i) => `<div class="thumb-box"><img src="${esc(u)}"><button type="button" class="thumb-del" onclick="removeProdFormImg(${i})">✕</button></div>`).join("");
+}
+window.removeProdFormImg = i => {
+  editProdImgs.splice(i, 1);
+  const el = $("#prod_img_thumbs"); if (el) el.innerHTML = renderProdFormThumbs();
+};
 async function saveProd(id) {
   const price = +$("#eq").value, name = $("#en").value.trim(), sk = $("#ek").value.trim(), sale = +$("#es").value || 0;
   if (!name || !(price > 0)) return say("กรอกชื่อและราคา");
   const existing = products.find(x => x.id == id) || {};
   const tplOn = $("#etpl_on").checked;
-  let imgs = prodImgs(existing);
+  let imgs = [...editProdImgs];
   const files = [...($("#ei").files || [])];
   if (files.length) {
     const uploaded = await Promise.all(files.slice(0, 8).map(f => pic(f, 700)));
@@ -1814,15 +1932,20 @@ window.saveMemberBadge = async () => {
   await load(); render(); say("อัปเดตเครื่องหมายสมาชิกแล้ว", 1);
 };
 
-/* ===== บัญชี / โปรไฟล์ ===== */
+/* ===== บัญชี / โปรไฟล์ + ปุ่มลบรูปโปรไฟล์ ===== */
 function acctUI() {
   const a = isAdm();
   const bVal = me.badge || (isMainAdm() ? "admin" : "none");
   const fVal = me.frame || "none";
   const fcVal = hx(me.frameColor, "#0f766e");
   const admStyleBox = a ? `<label class="mu">เครื่องหมายโปรไฟล์</label><select id="p_badge"><option value="admin" ${bVal == "admin" ? "selected" : ""}>แอดมิน</option><option value="crown" ${bVal == "crown" ? "selected" : ""}>👑 เจ้าของ</option><option value="tick" ${bVal == "tick" ? "selected" : ""}>✓ ตรวจแล้ว</option><option value="vip" ${bVal == "vip" ? "selected" : ""}>VIP</option><option value="custom" ${bVal == "custom" ? "selected" : ""}>กำหนดเอง</option><option value="none" ${bVal == "none" ? "selected" : ""}>ไม่แสดง</option></select><input id="p_bl" placeholder="ข้อความเครื่องหมายกำหนดเอง" value="${esc(me.badgeLabel || "")}"><label class="mu">กรอบโปรไฟล์</label><select id="p_frame"><option value="none" ${fVal == "none" ? "selected" : ""}>ไม่มี</option><option value="color" ${fVal == "color" ? "selected" : ""}>สีเดี่ยว</option><option value="rainbow" ${fVal == "rainbow" ? "selected" : ""}>สีรุ้ง</option><option value="neon" ${fVal == "neon" ? "selected" : ""}>นีออน</option></select><label class="mu">สีกรอบโปรไฟล์</label><input id="p_fc" type="color" value="${esc(fcVal)}">` : "";
-  return `<div class="c"><h3>${a ? "โปรไฟล์ผู้ดูแล" : "โปรไฟล์"}</h3><div style="text-align:center">${avBox(me, 84, fVal, fcVal)}</div><div class="mu" style="text-align:center">ชื่อผู้ใช้: ${esc(me.u)}${badgeHtml(me.role, me.badge, me.badgeLabel)}</div><input id="pn" placeholder="ชื่อที่แสดง" value="${esc(me.dn || "")}">${admStyleBox}<label class="mu">รูปโปรไฟล์</label><input id="pf" type="file" accept="image/*"><label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="pr"></label><button class="b f" onclick="saveProfile()">บันทึกโปรไฟล์</button></div><div class="c"><h3>เปลี่ยนรหัสผ่าน</h3><input id="po" type="password" placeholder="รหัสผ่านเดิม"><input id="pw2" type="password" placeholder="รหัสผ่านใหม่"><button class="b f" onclick="changePw()">เปลี่ยนรหัสผ่าน</button></div>`;
+  return `<div class="c"><h3>${a ? "โปรไฟล์ผู้ดูแล" : "โปรไฟล์"}</h3><div style="text-align:center">${avBox(me, 84, fVal, fcVal)}</div><div class="mu" style="text-align:center">ชื่อผู้ใช้: ${esc(me.u)}${badgeHtml(me.role, me.badge, me.badgeLabel)}</div>${me.av ? `<div style="text-align:center;margin-top:6px"><button type="button" class="b d sm" onclick="clearAvatar()">ลบรูปโปรไฟล์</button></div>` : ""}<input id="pn" placeholder="ชื่อที่แสดง" value="${esc(me.dn || "")}">${admStyleBox}<label class="mu">รูปโปรไฟล์</label><input id="pf" type="file" accept="image/*"><label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="pr"></label><button class="b f" onclick="saveProfile()">บันทึกโปรไฟล์</button></div><div class="c"><h3>เปลี่ยนรหัสผ่าน</h3><input id="po" type="password" placeholder="รหัสผ่านเดิม"><input id="pw2" type="password" placeholder="รหัสผ่านใหม่"><button class="b f" onclick="changePw()">เปลี่ยนรหัสผ่าน</button></div>`;
 }
+window.clearAvatar = async () => {
+  const ref = isMainAdm() ? D("admins/admin") : isSubAdm() ? D("subadmins/" + me.u) : D("accounts/" + me.u);
+  await ref.set({ av: "" }, { merge: true });
+  me.av = ""; LS.set("sess", JSON.stringify(me)); render(); say("ลบรูปโปรไฟล์แล้ว", 1);
+};
 window.saveProfile = async () => {
   const u = { dn: $("#pn").value.trim() };
   if (isAdm()) {
@@ -1984,6 +2107,8 @@ function render() {
   const logoSz = +site.logoSize || 28;
   const brandName = nm();
   const cartQty = cart.reduce((s, x) => s + (+x.qty || 0), 0);
+  document.body.classList.toggle("wide-mode", !!(activeEditorOrderId || (tab === "codetool" && codeFullscreen)));
+
   let h = `<header style="--logosz:${logoSz}px">
     <div class="hdr-menu"><button class="ib" onclick="menuOpen()" aria-label="เมนู">${ico("menu")}${dot ? '<i class="dt"></i>' : ""}</button></div>
     <div class="hdr-brand ${pos}"><span class="lg">${site.logo ? `<img src="${esc(site.logo)}">` : ""}${brandName ? esc(brandName) : ""}</span></div>
@@ -1993,9 +2118,11 @@ function render() {
       ${me ? "" : `<button class="b sm" onclick="authUI(0)">เข้าสู่ระบบ</button>`}
     </div>
   </header>`;
-  if (site.notice) h += `<div class="nb"><span>${esc(site.notice)}</span></div>`;
+  if (site.notice && !activeEditorOrderId) h += `<div class="nb"><span>${esc(site.notice)}</span></div>`;
 
-  if (viewProdId) {
+  if (activeEditorOrderId) {
+    h += realtimeTplPageUI();
+  } else if (viewProdId) {
     h += productDetailPageUI(viewProdId);
   } else {
     const PG = { shop: shopUI, top: topUI, his: hisUI, info: infoUI, acct: acctUI, codetool: codeToolUI, a_dash: dashUI, a_prod: prodUI, a_top: adTopUI, a_keys: keysUI, a_gift: giftUI, a_staff: staffUI, a_cats: catMgrUI, a_assets: assetsMgrUI };
@@ -2007,7 +2134,8 @@ function render() {
   }
 
   $("#app").innerHTML = h;
-  if (tab === "codetool" && !viewProdId) {
+  if (activeEditorOrderId) rtSync();
+  if (tab === "codetool" && !viewProdId && !activeEditorOrderId) {
     $("#ct_code")?.addEventListener("input", ctPaint);
     $("#ct_code")?.addEventListener("scroll", ctPaint);
     ctPaint();
