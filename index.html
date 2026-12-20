@@ -321,7 +321,8 @@ const isAdm = () => isMainAdm() || isSubAdm();
 const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
-const isTplProduct = p => !!(p && (p.tpl || p.isTpl || p.customizable || (p.tplFields && Object.keys(p.tplFields).length)));
+const getProdDemoUrl = p => safeUrl((p && (p.demoUrl || p.previewUrl || p.demo || p.sampleUrl)) || "");
+const isTplProduct = p => !!(p && (p.tpl || p.isTpl || p.customizable || getProdDemoUrl(p) || (p.tplFields && Object.keys(p.tplFields).length)));
 function say(m, ok) {
   const t = document.createElement("div");
   t.className = "ts" + (ok ? "" : " er");
@@ -946,8 +947,11 @@ window.pickProdImg = idx => { activeImgIdx = idx; render(); };
 
 window.previewProd = id => {
   const p = products.find(x => x.id === id); if (!p) return;
+  const demoUrl = getProdDemoUrl(p);
   if (p.tpl) {
     modal(`<h3 style="margin:0 0 8px">ตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(p.tpl)}"></iframe>`, "wide");
+  } else if (demoUrl) {
+    modal(`<h3 style="margin:0 0 8px">ตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc(demoUrl)}"></iframe><a class="b f" href="${esc(demoUrl)}" target="_blank" rel="noopener">เปิดหน้าต่างใหม่</a>`, "wide");
   } else {
     const imgs = prodImgs(p);
     modal(`${imgs[0] ? `<img class="big" src="${esc(imgs[0])}">` : ""}<h3 style="margin:0">${esc(p.name)}</h3><div class="msg">${esc(p.desc || "ไม่มีคำอธิบาย")}</div>`);
@@ -982,8 +986,8 @@ function productDetailPageUI(id) {
       ${me ? `<div class="ac" style="margin-top:8px"><input id="rep_${esc(r.id)}" placeholder="ตอบกลับรีวิวนี้..." style="flex:1;margin:0;padding:8px 11px;font-size:13px"><button class="b s sm" onclick="sendReviewReply('${esc(id)}','${esc(r.id)}')">ตอบกลับ</button></div>` : ""}
     </div>`;
   }).join("") || '<div class="mu">ยังไม่มีรีวิวสำหรับสินค้านี้</div>';
-
-  const prevBtn = p.tpl ? `<button class="b s" type="button" onclick="previewProd('${esc(p.id)}')">ดูตัวอย่างสินค้า</button>` : "";
+  const canPreview = !!(p.tpl || getProdDemoUrl(p));
+  const prevBtn = canPreview ? `<button class="b s" type="button" onclick="previewProd('${esc(p.id)}')">ดูตัวอย่างสินค้า</button>` : "";
   const actionBtns = isAdm()
     ? `${prevBtn}<button class="b" onclick="goT('a_prod');prodForm('${p.id}')">แก้ไขสินค้า</button>`
     : (oos(p) ? '<button class="b" disabled>สินค้าหมด</button>' : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
@@ -1190,6 +1194,10 @@ function getOrderTemplate(rec) {
   const prod = products.find(p => p.id === rec.pid);
   if (prod && prod.tpl) return { tpl: prod.tpl, tplFields: prod.tplFields || {} };
   if (legacyTplCache[rec.id]) return legacyTplCache[rec.id];
+  if (prod && getProdDemoUrl(prod)) {
+    const u = getProdDemoUrl(prod);
+    return { tpl: `<!doctype html><meta charset="utf-8"><title>{{TITLE}}</title><style>body{margin:0;font-family:sans-serif;padding:24px;text-align:center}iframe{width:100%;height:75vh;border:0;border-radius:12px}</style><h1>{{TITLE}}</h1><p>{{TEXT}}</p><iframe src="${esc(u)}"></iframe>`, tplFields: prod.tplFields || {} };
+  }
   return null;
 }
 
