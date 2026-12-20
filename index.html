@@ -39,7 +39,6 @@ body.gl{background:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--ac) 
 .w{max-width:780px;margin:0 auto;padding:0 18px calc(108px + env(safe-area-inset-bottom,0px))}
 body.wide-mode .w{max-width:1180px}
 
-/* Header: ปุ่ม 3 ขีดชิดซ้ายสุดเสมอ โลโก้ปรับซ้าย/กลาง/ขวาอิสระ ตะกร้าชิดขวาบนสุด */
 header{display:flex;align-items:center;gap:8px;padding:14px 0;border-bottom:1px solid var(--bd);margin-bottom:18px}
 .hdr-menu{flex:none}
 .hdr-brand{flex:1;display:flex;align-items:center;min-width:0}
@@ -80,11 +79,9 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .b:disabled{opacity:.45;cursor:not-allowed}
 .b.f{width:100%;margin-top:8px}
 
-/* กล่องหมายเหตุสีแดง */
 .note-red{margin-top:10px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--er) 45%,transparent);background:color-mix(in srgb,var(--er) 7%,transparent);color:var(--er);font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
 .note-red b.nh{display:block;font-size:13px;font-weight:600;margin-bottom:3px;letter-spacing:.02em}
 
-/* คำแนะนำฟิลด์เทมเพลต */
 .fld-heading{font-size:14.5px;font-weight:600;margin:4px 0 2px}
 .fld-note{font-size:12.5px;color:var(--mu);margin:0 0 6px;white-space:pre-wrap}
 .tpl-meta-box{border:1px dashed var(--bd);border-radius:12px;padding:12px;margin:8px 0;background:color-mix(in srgb,var(--bg) 90%,var(--tx) 10%)}
@@ -115,7 +112,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 @keyframes mq{to{transform:translateX(-100%)}}
 @keyframes pop{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
 
-/* เมนู 3 ขีด */
 .ov.dr{justify-content:flex-start;align-items:stretch;padding:0}
 .dw{background:var(--bg);width:min(84vw,320px);height:100%;display:flex;flex-direction:column;border-right:1px solid var(--bd);animation:din .22s ease}
 @keyframes din{from{transform:translateX(-100%)}to{transform:none}}
@@ -141,7 +137,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .mvt{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--bd)}
 .mvt button{flex:1}
 
-/* สินค้า & กรอบรายชิ้น */
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:18px 14px}
 .p{cursor:pointer;position:relative;transition:transform .15s;border-radius:14px}
 .p:hover{transform:translateY(-2px)}
@@ -172,7 +167,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .s-ios .im{border-radius:14px}
 .s-ios .pr{display:inline-block;margin-top:6px;background:var(--ac);color:var(--ac2);padding:2px 12px;border-radius:99px;font-size:14px}
 
-/* รีวิว & ตอบกลับ */
 .stars{display:flex;gap:6px;margin:6px 0}
 .star-btn{background:none;border:0;font-size:22px;cursor:pointer;color:#cbd5e1;padding:0}
 .star-btn.on{color:#f59e0b}
@@ -182,7 +176,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .rev-user{display:flex;align-items:center;gap:10px}
 .rev-reply{margin-top:10px;margin-left:38px;padding:10px 12px;border-left:3px solid var(--ac);background:color-mix(in srgb,var(--ac) 6%,transparent);border-radius:0 10px 10px 0;font-size:13.5px}
 
-/* ป้ายติ๊กถูก & กรอบโปรไฟล์ */
 .av{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--bd);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;margin:0 auto 10px;flex:none}
 .av-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none}
 .av-wrap.fr-color{background:var(--pfr,var(--ac));padding:3px}
@@ -195,7 +188,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .vb-admin{background:#0f766e;color:#fff}
 .vb-crown{background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff}
 
-/* Editor วางโค้ด */
 .ed{position:relative;height:260px;background:#14130f;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin:6px 0}
 .ed.fs{height:72vh}
 .ed pre,.ed textarea{margin:0;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:2;letter-spacing:0;position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
@@ -204,7 +196,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .c-cm{color:#7c7a70}.c-st{color:#a5e075}.c-tg{color:#ff7b72}.c-kw{color:#d2a8ff}.c-nu{color:#ffb86c}.c-at{color:#79c0ff}
 .code-stage.is-fs{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:16px;margin:0;border-radius:0}
 
-/* Real-time template editor layout */
 .rt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
 @media(max-width:780px){.rt-grid{grid-template-columns:1fr}}
 .rt-frame{width:100%;height:520px;border:1px solid var(--bd);border-radius:12px;background:#fff}
@@ -216,7 +207,6 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .img-preview-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
 .img-preview-row img{height:52px;width:52px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)}
 
-/* แถบล่าง / แชท */
 .spn{width:42px;height:42px;border-radius:50%;border:4px solid color-mix(in srgb,var(--ac) 22%,transparent);border-top-color:var(--ac);animation:spin .8s linear infinite;margin:60px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
 #bn{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;align-items:flex-end;padding:6px 4px calc(env(safe-area-inset-bottom,0px) + 6px);background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--bd)}
@@ -262,7 +252,6 @@ body.hv{background:transparent}
 #tpo h2{margin:0;font-size:26px;font-weight:600}
 #tpo .am{font-size:38px;font-weight:600;color:var(--ok)}
 
-/* โหมดคนเปิดลิงก์ */
 body.view #tw,body.view .w,body.view #mo,body.view #bn,body.view #cb,body.view #fx{display:none!important}
 #viewer{display:none;position:fixed;inset:0;z-index:200;background:#fff}
 body.view #viewer{display:block}
@@ -280,7 +269,6 @@ body.view #viewer{display:block}
 <div id="mo"></div>
 
 <script>
-/* ===== ตั้งค่า Firebase และโหมดร้านค้าโดยตรง ===== */
 const CFG = {
   apiKey: "AIzaSyASvuyhGLcblkYWRuHhXOuIi2Gj6zYtzJU",
   authDomain: "chingame-ae1ce.firebaseapp.com",
@@ -373,7 +361,6 @@ const ICO = {
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">${ICO[n] || ""}</svg>`;
 
-/* ===== ลบพื้นหลังรูป (อิงสีมุมภาพ) ===== */
 function cut(c, tol) {
   const x = c.getContext("2d"), w = c.width, h = c.height, im = x.getImageData(0, 0, w, h), d = im.data;
   const r0 = d[0], g0 = d[1], b0 = d[2];
@@ -416,7 +403,6 @@ function pic(file, max, rm) {
   });
 }
 
-/* ===== ระบบลิงก์สั้นหลังบ้าน Firestore (shares/{id}) + รองรับลิงก์เดิม ===== */
 function toB64(bytes) {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -503,7 +489,6 @@ async function routeHash() {
 }
 window.addEventListener("hashchange", routeHash);
 
-/* ===== ธีม ===== */
 const FONTS = ["Noto Sans Thai", "Prompt", "Kanit", "Sarabun"];
 const vr = (bg, tx, ac) => `--bg:${bg};--tx:${tx};--ac:${ac};--ac2:${lum(ac) > .45 ? "#111" : "#fff"};--mu:color-mix(in srgb,${tx} 50%,${bg});--bd:color-mix(in srgb,${tx} 12%,${bg})`;
 function theme(t = site) {
@@ -528,7 +513,6 @@ function toggleTheme() {
   LS.set("theme", n);
 }
 
-/* ===== ป้ายติ๊กถูก & กรอบโปรไฟล์ ===== */
 function badgeHtml(role, badge, customLabel) {
   const b = badge || (role === "admin" ? "admin" : role === "subadmin" ? "vip" : "");
   if (!b || b === "none") return "";
@@ -556,7 +540,6 @@ function avBox(o, size, frame, color) {
   return cls ? `<span class="av-wrap ${cls}" ${style}>${inner}</span>` : inner;
 }
 
-/* ===== โหลดข้อมูล (เก็บ wallets/{u} ให้กะทัดรัด ไม่ฝัง tpl) ===== */
 function sanitizeOrders(rawOrders) {
   const list = Array.isArray(rawOrders) ? rawOrders : [];
   return list.map(o => {
@@ -641,7 +624,6 @@ function liveWallet() {
   } catch (e) {}
 }
 
-/* ===== เข้าสู่ระบบ + หมายเหตุสีแดง ===== */
 function authUI(up) {
   modal(`<div class="atb"><button class="b sm ${up ? "s" : ""}" onclick="authUI(0)">เข้าสู่ระบบ</button><button class="b sm ${up ? "" : "s"}" onclick="authUI(1)">สมัครสมาชิก</button></div><input id="au" placeholder="ชื่อผู้ใช้" autocapitalize="none"><input id="ap" type="password" placeholder="รหัสผ่าน (อย่างน้อย 4 ตัว)"><button class="b f" onclick="doAuth(${up})">${up ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}</button>${redNote(site.authNote)}`);
 }
@@ -696,7 +678,6 @@ function logout() {
   LS.set("sess", ""); tab = ""; closeM(); chatClose(); render();
 }
 
-/* ===== จัดหมวดหมู่เมนูให้รวมเรื่องเดียวกันไว้ด้วยกัน ===== */
 let mv = null;
 const CT = () => ["shop", "top", "his", "info"];
 function NAV() {
@@ -761,7 +742,6 @@ function goT(k) {
   tab = k; closeM(); render(); scrollTo(0, 0);
 }
 
-/* ===== ฟอร์มตั้งค่า + ปุ่มลบรูปทุกจุด ===== */
 function SCH() {
   return {
     brand: [
@@ -875,7 +855,6 @@ async function saveForm(k) {
   } catch (e) { say(ERR(e)); }
 }
 
-/* ===== คลังรูปสำเร็จรูปในร้าน (Assets) & รูปภาพหมวดหมู่ ===== */
 function assetsMgrUI() {
   return `<div class="c"><h3>อัปโหลดรูปเข้าคลังสำเร็จรูปในร้าน</h3>
     <div class="mu">ลูกค้าสามารถเลือกรูปจากคลังนี้ไปใช้ในเทมเพลตเว็บได้เลย</div>
@@ -928,7 +907,6 @@ window.delCatImg = async c => {
   render(); say("ลบรูปหมวดหมู่แล้ว", 1);
 };
 
-/* ===== สินค้า / หน้าสินค้าเต็มจอ (หลายรูป + ดูตัวอย่าง + ตะกร้า + ซื้อเครดิตทันที + รีวิว) ===== */
 const pp = p => (+p.sale > 0 && +p.sale < +p.price) ? +p.sale : +p.price;
 const oos = p => p.stock != null && p.stock !== "" && +p.stock <= 0;
 const priceH = p => pp(p) < +p.price ? `<s>${p.price}</s><span class="sl">${pp(p)}</span> <small>บาท</small>` : `${p.price} <small>บาท</small>`;
@@ -969,10 +947,10 @@ window.pickProdImg = idx => { activeImgIdx = idx; render(); };
 window.previewProd = id => {
   const p = products.find(x => x.id === id); if (!p) return;
   if (p.tpl) {
-    modal(`<h3 style="margin:0 0 8px">พรีวิวเทมเพลต: ${esc(p.name)}</h3><iframe style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(p.tpl)}"></iframe>`, "wide");
+    modal(`<h3 style="margin:0 0 8px">ตัวอย่างสินค้า: ${esc(p.name)}</h3><iframe style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff" sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${esc(p.tpl)}"></iframe>`, "wide");
   } else {
     const imgs = prodImgs(p);
-    modal(`${imgs[0] ? `<img class="big" src="${esc(imgs[0])}">` : ""}<h3 style="margin:0">${esc(p.name)}</h3><div class="msg">${esc(p.desc || "ไม่มีคำอธิบาย")}</div><div class="mu">ข้อความหลังซื้อ: ${esc(p.message || "-")}</div>`);
+    modal(`${imgs[0] ? `<img class="big" src="${esc(imgs[0])}">` : ""}<h3 style="margin:0">${esc(p.name)}</h3><div class="msg">${esc(p.desc || "ไม่มีคำอธิบาย")}</div>`);
   }
 };
 
@@ -1005,7 +983,7 @@ function productDetailPageUI(id) {
     </div>`;
   }).join("") || '<div class="mu">ยังไม่มีรีวิวสำหรับสินค้านี้</div>';
 
-  const prevBtn = p.tpl ? `<button class="b s" onclick="previewProd('${p.id}')">ดูตัวอย่าง</button>` : "";
+  const prevBtn = p.tpl ? `<button class="b s" type="button" onclick="previewProd('${esc(p.id)}')">ดูตัวอย่างสินค้า</button>` : "";
   const actionBtns = isAdm()
     ? `${prevBtn}<button class="b" onclick="goT('a_prod');prodForm('${p.id}')">แก้ไขสินค้า</button>`
     : (oos(p) ? '<button class="b" disabled>สินค้าหมด</button>' : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
@@ -1071,7 +1049,6 @@ window.sendReviewReply = async (pid, rid) => {
   render(); say("ตอบกลับรีวิวแล้ว", 1);
 };
 
-/* ===== ตะกร้า (ต้องเข้าสู่ระบบก่อน) ===== */
 window.handleCartIconClick = () => {
   if (!me) { authUI(0); return say("เข้าสู่ระบบก่อนใช้งานตะกร้า"); }
   openCartModal();
@@ -1105,13 +1082,12 @@ function goTopUpInsufficient() {
   say("เครดิตไม่พอ ระบบพาไปหน้าเติมเงิน");
 }
 
-/* ซื้อสินค้าด้วยเครดิตโดยตรง */
 async function buy(id) {
   if (!me) { authUI(0); return say("เข้าสู่ระบบก่อนสั่งซื้อ"); }
   if (busy) return; busy = true; const b = $("#bb"); if (b) b.disabled = true;
   let noMoney = false;
   try {
-    let msg = "", bought = null;
+    let bought = null;
     await R.runTransaction(async t => {
       const pr = D("products/" + id), wr = D("wallets/" + me.u);
       const [ps, ws] = await Promise.all([t.get(pr), t.get(wr)]);
@@ -1124,7 +1100,6 @@ async function buy(id) {
       const compactOrders = [...d.orders, ord].slice(-200);
       t.set(wr, { credits: d.credits - price, orders: compactOrders, editQuota: d.editQuota, transferredIn: d.transferredIn });
       if (p.stock != null && p.stock !== "") t.update(pr, { stock: +p.stock - 1 });
-      msg = p.message || "ขอบคุณที่ใช้บริการ";
       bought = ord;
       if (p.tpl) legacyTplCache[ord.id] = { tpl: p.tpl, tplFields: p.tplFields || {} };
     });
@@ -1134,9 +1109,7 @@ async function buy(id) {
       activeImgIdx = 0;
       openRealtimeTplEditor(bought.id, false);
     } else {
-      confetti();
       render();
-      say("สั่งซื้อสำเร็จ: " + msg, 1);
     }
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
@@ -1187,9 +1160,7 @@ window.payCartWithCredits = async total => {
       activeImgIdx = 0;
       openRealtimeTplEditor(firstTpl.id, false);
     } else {
-      confetti();
       render();
-      say("สั่งซื้อสำเร็จ", 1);
     }
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
@@ -1197,7 +1168,6 @@ window.payCartWithCredits = async total => {
   } finally { busy = false; }
 };
 
-/* ===== โควตาและสิทธิ์การปรับแต่งเว็บ ===== */
 function getOrderRecord(id) {
   const own = (wal.orders || []).find(o => o.id === id);
   if (own) return { kind: "own", rec: own };
@@ -1223,7 +1193,6 @@ function getOrderTemplate(rec) {
   return null;
 }
 
-/* ===== หน้าแก้ไขเทมเพลตแบบ Real-time เต็มหน้า (เปิดทันทีหลังซื้อ) ===== */
 let rtState = null;
 function replacePlaceholder(code, key, value) {
   const safeKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1448,7 +1417,6 @@ window.rtGenerateLink = async () => {
   say("สร้างลิงก์เรียบร้อย", 1);
 };
 
-/* โอน/ให้สิทธิ์ปรับแต่งเว็บให้ผู้ใช้อื่น */
 window.openGiftEditModal = oid => {
   const own = (wal.orders || []).find(o => o.id === oid); if (!own) return;
   modal(`<h3 style="margin:0 0 8px">โอนสิทธิ์แต่งเว็บ: ${esc(own.name)}</h3>
@@ -1497,7 +1465,6 @@ function infoUI() {
     `<div class="c"><h3>ติดต่อร้าน</h3><div class="ac" style="margin-top:8px">${ln(site.line) ? `<a class="b" style="background:#06C755;border-color:#06C755;color:#fff" href="${ln(site.line)}" target="_blank" rel="noopener">LINE</a>` : ""}${ln(site.ig) ? `<a class="b s" href="${ln(site.ig)}" target="_blank" rel="noopener">Instagram</a>` : ""}${!ln(site.line) && !ln(site.ig) ? '<span class="mu">ร้านยังไม่ได้ใส่ช่องทางติดต่อ</span>' : ""}</div></div>`;
 }
 
-/* ===== เติมเงิน + หมายเหตุสีแดง + ป๊อปอัปหลังเติมเงิน ===== */
 function topUI() {
   const tn = redNote(site.topNote);
   const tw = (site.twPay || site.twQr) ? `<div class="c"><h3>เติมผ่าน TrueMoney</h3>${site.twQr ? `<img src="${esc(site.twQr)}" style="max-width:200px;border-radius:10px;display:block;margin-bottom:10px">` : ""}<div class="mu" style="white-space:pre-wrap">${esc(site.twPay || "")}</div><input id="tma" type="number" min="1" placeholder="จำนวนเงิน (บาท)"><input id="tml" placeholder="ลิงก์ซองอั่งเปา (ถ้ามี)"><input id="tms" type="file" accept="image/*"><button class="b f" onclick="sendTM()">แจ้งเติมเงิน TrueMoney</button></div>` : "";
@@ -1546,7 +1513,6 @@ async function redeem() {
   } catch (e) { say(ERR(e)); } finally { busy = false; }
 }
 
-/* ===== เครื่องมือแอดมิน: วางโค้ด (เต็มจอ + เปลี่ยนชื่อ/ลบประวัติลิงก์) ===== */
 const RX = /(\/\/[^\n]*|<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(function|var|let|const|return|if|else|for|while|new|async|await|class|try|catch|throw|switch|case|break|true|false|null|this|document|window)\b|(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s)?|#[0-9a-fA-F]{3,8}\b)|([\w-]+)(?=\s*[:=](?!=))/g;
 function hlCode(code) {
   let out = "", last = 0, m; RX.lastIndex = 0;
@@ -1726,7 +1692,6 @@ function copyText(txt, ok) {
   try { navigator.clipboard.writeText(txt).then(() => say(ok), fb); } catch (e) { fb(); }
 }
 
-/* ===== แอดมินร้าน / สรุป / คลังสินค้า / เครดิต & สิทธิ์ / แอดมินรอง ===== */
 function dashUI() {
   const ap = tops.filter(t => t.status == "approved").reduce((s, t) => s + t.amount, 0);
   const ord = wals.reduce((s, w) => s + (w.orders || []).length, 0);
@@ -1835,7 +1800,6 @@ async function genKeys() {
   $("#ko").style.display = "block"; $("#ko").textContent = out.join("\n"); say("สร้าง " + n + " คีย์", 1);
 }
 
-/* จัดการเครดิตลูกค้า + เพิ่มโควตาแต่งเว็บให้ลูกค้า */
 let gQ = "";
 function giftUI() {
   const q = gQ.toLowerCase(), L = accts.filter(a => !q || a.id.toLowerCase().includes(q)).slice(0, 50);
@@ -1938,7 +1902,6 @@ window.saveMemberBadge = async () => {
   await load(); render(); say("อัปเดตเครื่องหมายสมาชิกแล้ว", 1);
 };
 
-/* ===== บัญชี / โปรไฟล์ + ปุ่มลบรูปโปรไฟล์ ===== */
 function acctUI() {
   const a = isAdm();
   const bVal = me.badge || (isMainAdm() ? "admin" : "none");
@@ -1973,7 +1936,6 @@ window.changePw = async () => {
   $("#po").value = $("#pw2").value = ""; say("เปลี่ยนรหัสผ่านแล้ว", 1);
 };
 
-/* ===== แชทแบบ IG + ตอบอัตโนมัติ ===== */
 let CU = null, UN = null, RE = null, RM = {}, TK = 0, adm = {}, cus = {};
 const tm = t => new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
 const avh = (o, s) => o && o.av ? `<img class="ca" style="width:${s}px;height:${s}px" src="${esc(o.av)}">` : `<div class="ca" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .42)}px">${esc(((o && (o.dn || o.u)) || "?")[0].toUpperCase())}</div>`;
@@ -2045,7 +2007,6 @@ function chatBtn() {
   b.innerHTML = site.chatImg ? `<img src="${esc(site.chatImg)}">` : ico("chat");
 }
 
-/* ===== เอฟเฟกต์ / พลุ / แจ้งเตือนเติมเงิน ===== */
 function confetti() {
   if (site.cf === false) return;
   const f = document.createElement("div"); f.className = "cf";
@@ -2090,7 +2051,6 @@ function bgv() {
   document.body.prepend(v); v.play().catch(() => {});
 }
 
-/* ===== แถบล่าง ===== */
 function bar() {
   let b = $("#bn");
   if (!b) { b = document.createElement("nav"); b.id = "bn"; document.body.appendChild(b); }
@@ -2103,7 +2063,6 @@ function bar() {
     `<button class="${tab == "acct" ? "on" : ""}" onclick="goT('acct')">${me && me.av ? `<img src="${esc(me.av)}">` : ico("user")}<span>บัญชี</span></button>`;
 }
 
-/* ===== วาดหน้าหลัก ===== */
 function render() {
   const G = NAV(), all = G.flatMap(x => x[1]), dflt = isAdm() ? "a_dash" : "shop";
   if (tab === "codetool" && !canDo("code")) tab = dflt;
@@ -2149,7 +2108,6 @@ function render() {
   bgv(); fxInit(); bar(); chatBtn();
 }
 
-/* ===== เริ่มทำงาน (ไม่มี Splash / ปุ่มข้าม) ===== */
 (async () => {
   if (await routeHash()) return;
   if (!OK) { $("#app").innerHTML = '<div class="c"><h3>เชื่อมฐานข้อมูลไม่ได้</h3></div>'; return; }
