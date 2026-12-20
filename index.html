@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ig: _.achin3</title>
+<title>ร้านค้า & วางโค้ดได้ลิงก์</title>
 <script>
 /* ตัวแสดง error บนหน้าจอ */
 window.showErr=function(m){
@@ -460,7 +460,6 @@ if(boughtProd && boughtProd.tpl){
 finally{busy=false}
 }
 const hisUI=()=>`<div class="c"><h3>ประวัติสั่งซื้อ</h3>${(wal.orders||[]).slice().reverse().map((o,idx)=>`<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}</div></div><span class="ac"><b>${o.price} บาท</b>${o.tpl?`<button class="b sm" onclick="openTplCustByAt(${o.at})">ปรับแต่งเว็บ</button>`:""}</span></div>`).join("")||'<span class="mu">ยังไม่มี</span>'}</div>`;
-}
 const SN={pending:["รอตรวจสอบ",""],approved:["อนุมัติแล้ว","ok"],rejected:["ไม่อนุมัติ","er"],done:["เปิดร้านแล้ว","ok"]};
 const stChip=s=>`<span class="chip ${(SN[s]||["",""])[1]}">${(SN[s]||[s,""])[0]}</span>`;
 async function sendSlip(){
