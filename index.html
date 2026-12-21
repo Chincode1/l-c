@@ -1228,7 +1228,8 @@ function animBoxHtml(rec) {
       ${ok.map(a => {
         const unlocked = canUseAnim(a);
         const on = a.id === rtState.animId;
-        const lbl = a.reqRole === "custom" ? (a.reqLabel || "ยศ") : a.reqRole.toUpperCase();
+        const reqRole = String(a.reqRole || "all");
+        const lbl = reqRole === "custom" ? (a.reqLabel || "ยศ") : reqRole.toUpperCase();
         return `<div class="anim-card ${on ? "on play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
           ${unlocked ? "" : `<span class="anim-lock">🔒 ${esc(lbl)}</span>`}
           <iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, on))}"></iframe>
