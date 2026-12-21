@@ -84,6 +84,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .fld-heading{font-size:14.5px;font-weight:600;margin:4px 0 2px}
 .fld-note{font-size:12.5px;color:var(--mu);margin:0 0 6px;white-space:pre-wrap}
 .tpl-meta-box{border:1px dashed var(--bd);border-radius:12px;padding:12px;margin:8px 0;background:color-mix(in srgb,var(--bg) 90%,var(--tx) 10%)}
+.chk-list{max-height:210px;overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:4px 10px;margin:6px 0;background:color-mix(in srgb,var(--bg) 95%,var(--tx) 5%)}
 
 .rw{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--bd)}
 .rw:last-child{border:0}
@@ -206,7 +207,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .rt-grid.pos-tabs .rt-prev-col.hide-tab{display:none}
 .rt-grid.pos-tabs .rt-edit-col.hide-tab{display:none}
 @media(max-width:780px){.rt-grid,.rt-grid.pos-left{grid-template-columns:1fr}.rt-grid.pos-left .rt-edit-col,.rt-grid.pos-left .rt-prev-col{order:unset}}
-.rt-frame{width:100%;height:520px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.rt-frame,.pv-frame{width:100%;height:520px;border:1px solid var(--bd);border-radius:12px;background:#fff}
 .rt-tabs{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 12px;margin:10px 0 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--er) 20%,var(--bd));background:color-mix(in srgb,var(--er) 5%,var(--bg));scrollbar-width:none}
 .rt-tabs::-webkit-scrollbar{display:none}
 .rt-tab{background:none;border:0;color:var(--tx);font:inherit;font-size:13px;font-weight:500;padding:5px 8px;border-radius:8px;white-space:nowrap;cursor:pointer;opacity:.75;transition:all .15s}
@@ -226,6 +227,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .anim-card .ac-ico{font-size:18px;display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:color-mix(in srgb,var(--tx) 4%,transparent);border-radius:9px}
 .anim-stage{position:relative;width:100%;aspect-ratio:var(--ac-ratio,4/3);height:auto;max-height:var(--ac-maxh,140px);border-radius:9px;overflow:hidden;background:#fafaf8}
 .anim-stage iframe{position:absolute;top:0;left:0;width:calc(100% / var(--ac-scale,.25));height:calc(100% / var(--ac-scale,.25));transform:scale(var(--ac-scale,.25));transform-origin:top left;border:0;pointer-events:none}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
 .asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
 .asset-item:hover{border-color:var(--ac)}
 .asset-item img{width:100%;height:64px;object-fit:cover;border-radius:7px;display:block}
@@ -795,7 +797,7 @@ function NAV() {
     if (canDo("prod")) {
       prodItems.push(["a_prod", "จัดการสินค้า / สต็อก / ดูตัวอย่าง", "box"]);
       prodItems.push(["a_assets", "คลังรูปสำเร็จรูปในร้าน", "tag"]);
-      prodItems.push(["a_anims", "คลังอนิเมชั่น", "wand"]);
+      prodItems.push(["a_anims", "คลังอนิเมชั่น (เลือกผูกสินค้าได้)", "wand"]);
     }
     if (canDo("code")) prodItems.push(["codetool", "วางโค้ด ได้ลิงก์ / ลงขายเว็บ", "code"]);
     prodItems.push(["shop", "ดูหน้าร้านลูกค้า", "shop"]);
@@ -1077,6 +1079,11 @@ window.saveAnimCardLayout = async () => {
     say("บันทึกกรอบโชว์อนิเมชั่นแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 };
+
+function getAnimBoundProdIds(animId) {
+  return products.filter(p => p.animAll === false && Array.isArray(p.animIds) && p.animIds.includes(animId)).map(p => p.id);
+}
+
 function animMgrUI() {
   const a = anims.find(x => x.id === editAnimId) || {};
   const sp = animSpec(a) || {};
@@ -1087,6 +1094,9 @@ function animMgrUI() {
   }
   const isBuilder = animCreateMode === "builder";
   const reqRole = a.reqRole || "all";
+  const boundIds = a.id ? getAnimBoundProdIds(a.id) : [];
+  const tplProds = products.filter(isTplProduct);
+  const prodChoiceList = tplProds.length ? tplProds : products;
   const curDir = ["grid", "row", "col"].includes(site.animCardDir) ? site.animCardDir : "grid";
   const curRatio = /^\d+\/\d+$/.test(site.animCardRatio || "") ? site.animCardRatio : "4/3";
   const curMinW = Math.min(340, Math.max(96, +(site.animCardMinW || 132)));
@@ -1094,20 +1104,14 @@ function animMgrUI() {
   const curScale = ["0.25", "0.35", "0.5", "0.75", "1"].includes(String(site.animCardScale || "")) ? String(site.animCardScale) : "0.25";
   const curThumbMode = site.animThumbMode === "live" ? "live" : "click";
   const curRtPos = ["right", "bottom", "left", "top", "tabs"].includes(site.rtLayout) ? site.rtLayout : "right";
-  const rows = anims.map(x => `<div class="rw"><div><b>${esc(x.name)}</b> <span class="chip">${x.kind === "code" ? "โค้ด" : "มินิมอล"}</span>${x.reqRole && x.reqRole !== "all" ? ` <span class="chip ok">ยศ: ${esc(x.reqRole === "custom" ? (x.reqLabel || "กำหนดเอง") : x.reqRole)}</span>` : ""}<div class="mu">ช่อง: ${x.kind === "code" ? (animKeys(x.code).join(", ") || "ไม่มี (เล่นอย่างเดียว)") : (((x.spec && x.spec.imgs && x.spec.imgs.length) || 0) + " รูป · " + esc((x.spec && x.spec.motion) || "zoom"))}</div></div><span class="ac"><button class="b s sm" onclick="prevAnim('${esc(x.id)}')">ตัวอย่าง</button><button class="b s sm" onclick="editAnim('${esc(x.id)}')">แก้ไข</button><button class="b d sm" onclick="delAnim('${esc(x.id)}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีอนิเมชั่น</span>';
-  return `<div class="c"><h3>ตั้งค่ากรอบโชว์อนิเมชั่น (ตอนลูกค้าเลือก)</h3>
-    <div class="g" style="grid-template-columns:repeat(2,1fr);gap:8px">
-      <div><label class="mu">การเรียงการ์ด</label><select id="ac_dir">${[["grid", "ตาราง"], ["row", "แนวนอน"], ["col", "แนวตั้ง"]].map(([k, l]) => `<option value="${k}" ${curDir === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div><label class="mu">อัตราส่วนภาพ</label><select id="ac_ratio">${[["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9:16"]].map(([k, l]) => `<option value="${k}" ${curRatio === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div><label class="mu">ความกว้างการ์ดขั้นต่ำ (px)</label><input id="ac_minw" type="number" min="96" max="340" value="${curMinW}"></div>
-      <div><label class="mu">ความสูงสูงสุดของกรอบ (px)</label><input id="ac_maxh" type="number" min="72" max="320" value="${curMaxH}"></div>
-      <div><label class="mu">ขนาดย่อสเกลพรีวิว</label><select id="ac_scale">${[["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]].map(([k, l]) => `<option value="${k}" ${curScale === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div><label class="mu">โหมดการ์ดอนิเมชั่น</label><select id="ac_thumb_mode">${[["click", "ภาพนิ่ง/เบลอ กดแล้วเล่น"], ["live", "เล่นเรียลไทม์ตลอด"]].map(([k, l]) => `<option value="${k}" ${curThumbMode === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div style="grid-column:1/-1"><label class="mu">ตำแหน่งกรอบตัวอย่างเรียลไทม์ใหญ่</label><select id="ac_rt_pos">${[["bottom", "ด้านล่าง"], ["right", "ด้านขวา"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ"]].map(([k, l]) => `<option value="${k}" ${curRtPos === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-    </div>
-    <button class="b f" onclick="saveAnimCardLayout()">บันทึกกรอบโชว์อนิเมชั่น</button>
-  </div>
-  <div class="c"><h3>${a.id ? "แก้ไขอนิเมชั่น" : "เพิ่มอนิเมชั่นใหม่"}</h3>
+
+  const rows = anims.map(x => {
+    const cnt = getAnimBoundProdIds(x.id).length;
+    const bindTag = cnt ? `<span class="chip ok">ผูก ${cnt} สินค้า</span>` : `<span class="chip">ยังไม่ผูกสินค้า</span>`;
+    return `<div class="rw"><div><b>${esc(x.name)}</b> <span class="chip">${x.kind === "code" ? "โค้ด" : "มินิมอล"}</span> ${bindTag}${x.reqRole && x.reqRole !== "all" ? ` <span class="chip ok">ยศ: ${esc(x.reqRole === "custom" ? (x.reqLabel || "กำหนดเอง") : x.reqRole)}</span>` : ""}<div class="mu">ช่อง: ${x.kind === "code" ? (animKeys(x.code).join(", ") || "ไม่มี (เล่นอย่างเดียว)") : (((x.spec && x.spec.imgs && x.spec.imgs.length) || 0) + " รูป · " + esc((x.spec && x.spec.motion) || "zoom"))}</div></div><span class="ac"><button class="b s sm" onclick="prevAnim('${esc(x.id)}')">ตัวอย่าง</button><button class="b s sm" onclick="editAnim('${esc(x.id)}')">แก้ไข</button><button class="b d sm" onclick="delAnim('${esc(x.id)}')">ลบ</button></span></div>`;
+  }).join("") || '<span class="mu">ยังไม่มีอนิเมชั่น</span>';
+
+  return `<div class="c"><h3>${a.id ? "แก้ไขอนิเมชั่น" : "เพิ่มอนิเมชั่นใหม่"}</h3>
     <div class="atb" style="margin-bottom:10px">
       <button type="button" class="b sm ${isBuilder ? "" : "s"}" onclick="setAnimMode('builder')">แบบรูปภาพมินิมอล</button>
       <button type="button" class="b sm ${!isBuilder ? "" : "s"}" onclick="setAnimMode('code')">แบบเขียนโค้ด (HTML/CSS/JS)</button>
@@ -1117,6 +1121,10 @@ function animMgrUI() {
     ${a.thumb ? `<div class="img-preview-row"><img src="${esc(a.thumb)}"><button type="button" class="b d sm" onclick="clearAnimThumb()">ลบรูปปก</button></div>` : ""}
     <input id="an_thumb_file" type="file" accept="image/*">
     <label class="cl">ลบพื้นหลังรูปปกอัตโนมัติ<input type="checkbox" id="an_thumb_rm"></label>
+    <div class="tpl-meta-box">
+      <div class="fld-heading">เลือกสินค้าที่จะให้มีอนิเมชั่นนี้ (ไม่ติ๊ก = ไม่เด้งทุกสินค้า)</div>
+      <div class="chk-list">${prodChoiceList.map(p => `<label class="cl">${esc(p.name)} <span class="mu" style="font-size:12px">${isTplProduct(p) ? "เทมเพลต" : "สินค้า"}</span><input type="checkbox" class="an_prod" value="${esc(p.id)}" ${boundIds.includes(p.id) ? "checked" : ""}></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าในร้าน</div>'}</div>
+    </div>
     <label class="mu">สิทธิ์ยศที่ใช้อนุมัติได้</label>
     <select id="an_role">
       <option value="all" ${reqRole === "all" ? "selected" : ""}>ทุกคนใช้ได้</option>
@@ -1153,7 +1161,19 @@ function animMgrUI() {
       <div class="mu" id="an_keys">ช่องที่ตรวจเจอ: ${animKeys(a.code).join(", ") || "-"}</div>
     </div>`}
     <div class="ac" style="margin-top:10px"><button class="b" onclick="saveAnim()">บันทึกอนิเมชั่น</button><button class="b s" onclick="prevAnim('')">ดูตัวอย่าง</button>${a.id ? `<button class="b s" onclick="editAnimId='';window.__builderLoadedId='';builderImgs=[];render()">เลิกแก้ไข</button>` : ""}</div></div>
-    <div class="c"><h3>คลังอนิเมชั่น (${anims.length})</h3>${rows}</div>`;
+    <div class="c"><h3>คลังอนิเมชั่น (${anims.length})</h3>${rows}</div>
+    <details class="c"><summary style="cursor:pointer;font-weight:600">ตั้งค่ากรอบโชว์อนิเมชั่น (ตอนลูกค้าเลือก)</summary>
+      <div class="g" style="grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px">
+        <div><label class="mu">การเรียงการ์ด</label><select id="ac_dir">${[["grid", "ตาราง"], ["row", "แนวนอน"], ["col", "แนวตั้ง"]].map(([k, l]) => `<option value="${k}" ${curDir === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div><label class="mu">อัตราส่วนภาพ</label><select id="ac_ratio">${[["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9:16"]].map(([k, l]) => `<option value="${k}" ${curRatio === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div><label class="mu">ความกว้างการ์ดขั้นต่ำ (px)</label><input id="ac_minw" type="number" min="96" max="340" value="${curMinW}"></div>
+        <div><label class="mu">ความสูงสูงสุดของกรอบ (px)</label><input id="ac_maxh" type="number" min="72" max="320" value="${curMaxH}"></div>
+        <div><label class="mu">ขนาดย่อสเกลพรีวิว</label><select id="ac_scale">${[["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]].map(([k, l]) => `<option value="${k}" ${curScale === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div><label class="mu">โหมดการ์ดอนิเมชั่น</label><select id="ac_thumb_mode">${[["click", "ภาพนิ่ง/เบลอ กดแล้วเล่น"], ["live", "เล่นเรียลไทม์ตลอด"]].map(([k, l]) => `<option value="${k}" ${curThumbMode === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div style="grid-column:1/-1"><label class="mu">ตำแหน่งกรอบตัวอย่างเรียลไทม์ใหญ่</label><select id="ac_rt_pos">${[["bottom", "ด้านล่าง"], ["right", "ด้านขวา"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ"]].map(([k, l]) => `<option value="${k}" ${curRtPos === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      </div>
+      <button class="b f" onclick="saveAnimCardLayout()">บันทึกกรอบโชว์อนิเมชั่น</button>
+    </details>`;
 }
 window.addBuilderImgs = async inp => {
   try {
@@ -1205,28 +1225,44 @@ window.saveAnim = async () => {
     let thumb = existing.thumb || "";
     const thumbFile = $("#an_thumb_file")?.files?.[0];
     if (thumbFile) thumb = await pic(thumbFile, 600, !!$("#an_thumb_rm")?.checked);
+    let animId = editAnimId || "";
     if (animCreateMode === "code") {
       const code = ($("#an_code")?.value || "").trim();
       if (!code) return say("วางโค้ดอนิเมชั่นก่อน");
       const d = { name, thumb, kind: "code", spec: null, code, styleOpts: ($("#an_style")?.value || "").trim(), reqRole, reqLabel, at: Date.now() };
       if (editAnimId) await D("anims/" + editAnimId).set(d, { merge: true });
-      else await C("anims").add(d);
+      else { const ref = await C("anims").add(d); animId = ref.id; }
     } else {
       const spec = readBuilderSpec();
       const code = buildVisualAnimCode(spec);
       if (!code) return say("สร้างอนิเมชั่นไม่สำเร็จ");
       const d = { name, thumb, kind: "builder", spec, code, styleOpts: "", reqRole, reqLabel, at: Date.now() };
       if (editAnimId) await D("anims/" + editAnimId).set(d, { merge: true });
-      else await C("anims").add(d);
+      else { const ref = await C("anims").add(d); animId = ref.id; }
+    }
+    const selectedProdIds = new Set([...document.querySelectorAll(".an_prod:checked")].map(e => e.value));
+    for (const p of products) {
+      const curIds = Array.isArray(p.animIds) ? p.animIds.filter(id => id !== animId) : [];
+      if (selectedProdIds.has(p.id)) {
+        curIds.push(animId);
+        await D("products/" + p.id).update({ animAll: false, animIds: curIds });
+      } else if (p.animAll === false && Array.isArray(p.animIds) && p.animIds.includes(animId)) {
+        await D("products/" + p.id).update({ animIds: curIds });
+      }
     }
     editAnimId = ""; window.__builderLoadedId = ""; builderImgs = [];
-    await load(); render(); say("บันทึกอนิเมชั่นแล้ว", 1);
+    await load(); render(); say("บันทึกอนิเมชั่นและผูกสินค้าแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 };
 window.editAnim = id => { editAnimId = id; window.__builderLoadedId = ""; render(); scrollTo(0, 0); };
 window.delAnim = async id => {
   try {
     await D("anims/" + id).delete();
+    for (const p of products) {
+      if (Array.isArray(p.animIds) && p.animIds.includes(id)) {
+        await D("products/" + p.id).update({ animIds: p.animIds.filter(x => x !== id) }).catch(() => {});
+      }
+    }
     if (editAnimId === id) { editAnimId = ""; window.__builderLoadedId = ""; builderImgs = []; }
     await load(); render(); say("ลบอนิเมชั่นแล้ว", 1);
   } catch (e) { say(ERR(e)); }
@@ -1241,10 +1277,10 @@ window.prevAnim = id => {
 };
 
 function allowedAnims(p) {
-  if (!anims.length) return [];
-  if (!p || p.animAll !== false) return anims;
+  if (!anims.length || !p) return [];
+  if (p.animAll === true) return anims;
   const ids = Array.isArray(p.animIds) ? p.animIds : [];
-  return ids.length ? anims.filter(a => ids.includes(a.id)) : anims;
+  return ids.length ? anims.filter(a => ids.includes(a.id)) : [];
 }
 function canUseAnim(a) {
   if (!a || !a.reqRole || a.reqRole === "all") return true;
@@ -2298,7 +2334,7 @@ window.saveSellTpl = async () => {
     };
     const hit = codeHist.find(x => x && x.id && String(x.code || "").trim() === tplCode);
     const shareId = hit ? hit.id : "";
-    await C("products").add({ name, price, sale: 0, stock: stock === "" ? null : Math.max(0, +stock), cat: $("#sp_cat").value.trim(), hot: false, frame: "none", desc: "เว็บสำเร็จรูป ปรับแต่งเรียลไทม์ได้", img: "", imgs: [], isTpl: true, tpl: tplCode, shareId, tplFields, at: Date.now() });
+    await C("products").add({ name, price, sale: 0, stock: stock === "" ? null : Math.max(0, +stock), cat: $("#sp_cat").value.trim(), hot: false, frame: "none", desc: "เว็บสำเร็จรูป ปรับแต่งเรียลไทม์ได้", img: "", imgs: [], isTpl: true, tpl: tplCode, shareId, tplFields, animAll: false, animIds: [], at: Date.now() });
     window.__pendingTpl = "";
     closeM(); await load(); tab = "a_prod"; render(); say("ลงขายเทมเพลตแล้ว", 1);
   } catch (e) { say(ERR(e)); }
@@ -2337,13 +2373,18 @@ window.confirmResetDash = async () => {
 };
 
 function prodUI() {
-  return `<div class="ac" style="margin-bottom:14px"><button class="b" style="flex:1" onclick="prodForm('')">+ เพิ่มสินค้า</button><button class="b s" onclick="goT('shop')">ดูหน้าร้านจริง</button></div><div class="c"><h3>สินค้าที่ลงขายทั้งหมด (${products.length})</h3>${products.map(p => `<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)} · <b>สต็อก: ${p.stock == null || p.stock === "" ? "ไม่จำกัด" : p.stock}</b><div>${isTplProduct(p) ? '<span class="chip ok">แต่งเว็บได้</span> ' : ""}${p.hot ? '<span class="chip ok">มาแรง</span> ' : ""}${p.hide ? '<span class="chip">ซ่อน</span> ' : ""}${p.frame && p.frame !== "none" ? `<span class="chip">กรอบ ${esc(p.frame)}</span>` : ""}</div></span><span class="ac"><button class="b s sm" onclick="openProductPage('${p.id}')">ดูสินค้า</button><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
+  return `<div class="ac" style="margin-bottom:14px"><button class="b" style="flex:1" onclick="prodForm('')">+ เพิ่มสินค้า</button><button class="b s" onclick="goT('a_anims')">คลังอนิเมชั่น</button><button class="b s" onclick="goT('shop')">ดูหน้าร้านจริง</button></div><div class="c"><h3>สินค้าที่ลงขายทั้งหมด (${products.length})</h3>${products.map(p => {
+    const acnt = allowedAnims(p).length;
+    return `<div class="rw"><span><b>${esc(p.name)}</b> ${priceH(p)} · <b>สต็อก: ${p.stock == null || p.stock === "" ? "ไม่จำกัด" : p.stock}</b><div>${isTplProduct(p) ? '<span class="chip ok">แต่งเว็บได้</span> ' : ""}${acnt ? `<span class="chip ok">อนิเมชั่น ${acnt}</span> ` : ""}${p.hot ? '<span class="chip ok">มาแรง</span> ' : ""}${p.hide ? '<span class="chip">ซ่อน</span> ' : ""}${p.frame && p.frame !== "none" ? `<span class="chip">กรอบ ${esc(p.frame)}</span>` : ""}</div></span><span class="ac"><button class="b s sm" onclick="openProductPage('${p.id}')">ดูสินค้า</button><button class="b s sm" onclick="prodForm('${p.id}')">แก้ไข</button><button class="b d sm" onclick="delProd('${p.id}')">ลบ</button></span></div>`;
+  }).join("") || '<span class="mu">ยังไม่มีสินค้า</span>'}</div>`;
 }
 let editProdImgs = [];
 async function prodForm(id) {
   const p = products.find(x => x.id == id) || {};
   editProdImgs = [...prodImgs(p)];
   const code = id ? await ensureProdCode(p) : "";
+  const isAll = p.animAll === true;
+  const bound = Array.isArray(p.animIds) ? p.animIds : [];
   modal(`<h3 style="margin:0 0 6px">${id ? "แก้ไขสินค้า" : "เพิ่มสินค้า"}</h3>
     <input id="en" placeholder="ชื่อสินค้า" value="${esc(p.name || "")}">
     <input id="eq" type="number" placeholder="ราคา (บาท)" value="${p.price || ""}">
@@ -2355,9 +2396,9 @@ async function prodForm(id) {
     <label class="cl">แต่งเว็บได้ (เปิดโหมดเทมเพลต)<input type="checkbox" id="etpl_on" ${isTplProduct(p) ? "checked" : ""}></label>
     <label class="mu">โค้ดเทมเพลตของสินค้า (ตัวอย่าง + ที่ลูกค้าจะได้รับ ใช้โค้ดนี้ที่เดียว)</label>
     <textarea id="etpl_code" class="code-area" spellcheck="false" placeholder="วางโค้ดเว็บ HTML ที่นี่ (ใช้ {{TITLE}} {{TEXT}} {{IMG}} ...)">${esc(code)}</textarea>
-    <div class="mu" style="margin-top:8px"><b>อนิเมชั่นที่ลูกค้าเลือกได้</b></div>
-    <label class="cl">ทุกอันในคลัง (ค่าเริ่มต้น)<input type="checkbox" id="ean_all" ${p.animAll !== false ? "checked" : ""}></label>
-    ${anims.map(a => `<label class="cl">${esc(a.name)}<input type="checkbox" class="ean" value="${esc(a.id)}" ${(p.animIds || []).includes(a.id) ? "checked" : ""}></label>`).join("") || '<div class="mu">ยังไม่มีอนิเมชั่นในคลัง</div>'}
+    <div class="mu" style="margin-top:8px"><b>อนิเมชั่นที่ลูกค้าเลือกได้ในสินค้านี้</b></div>
+    <label class="cl">เปิดทุกอันในคลัง (ไม่แนะนำ ถ้าอยากเลือกเฉพาะสินค้า)<input type="checkbox" id="ean_all" ${isAll ? "checked" : ""}></label>
+    <div class="chk-list">${anims.map(a => `<label class="cl">${esc(a.name)}<input type="checkbox" class="ean" value="${esc(a.id)}" ${bound.includes(a.id) ? "checked" : ""}></label>`).join("") || '<div class="mu">ยังไม่มีอนิเมชั่นในคลัง</div>'}</div>
     <label class="cl">ซ่อนสินค้า<input type="checkbox" id="ehide" ${p.hide ? "checked" : ""}></label>
     <label class="mu">รูปภาพสินค้า (เลือกได้หลายรูป)</label>
     <input id="ei" type="file" accept="image/*" multiple>
@@ -2386,13 +2427,15 @@ async function saveProd(id) {
       const uploaded = await Promise.all(files.slice(0, 8).map(f => pic(f, 700)));
       imgs = [...uploaded, ...imgs].slice(0, 8);
     }
+    const animAll = $("#ean_all").checked;
+    const animIds = [...document.querySelectorAll(".ean:checked")].map(e => e.value);
     const d = {
       name, price, sale, stock: sk === "" ? null : Math.max(0, +sk), cat: $("#ec").value.trim(),
       frame: $("#efr").value, hot: $("#eh").checked, hide: $("#ehide").checked,
       desc: $("#ed").value.trim(),
       img: imgs[0] || "", imgs,
       isTpl: tplOn,
-      animAll: $("#ean_all").checked, animIds: [...document.querySelectorAll(".ean:checked")].map(e => e.value),
+      animAll, animIds,
       tpl: tplCode,
       tplFields: existing.tplFields && Object.keys(existing.tplFields).length ? existing.tplFields : { title: true, text: true, textCount: Math.max(1, detectPlaceholderMax(tplCode, "TEXT")), img: true, imgCount: Math.max(1, detectPlaceholderMax(tplCode, "IMG")), imgRm: true, meta: {} }
     };
@@ -2779,14 +2822,12 @@ function render() {
       if (isMainAdm()) { if (!(await withTimeout(D("admins/admin").get(), 8000)).exists) me = null; }
       else if (isSubAdm()) { const s = await withTimeout(D("subadmins/" + me.u).get(), 8000); if (!s.exists || s.data().disabled) me = null; else me.perms = s.data().perms || []; }
       else { const a = await withTimeout(D("accounts/" + me.u).get(), 8000); if (!a.exists || a.data().banned) me = null; }
+      if (!me) LS.set("sess", "");
     }
-    await load(); render(); liveWallet();
-    if (site.pop && !popShown) {
-      popShown = true;
-      setTimeout(() => { if (!$("#mo").innerHTML) modal(`<div class="msg" style="margin-top:0">${esc(site.pop)}</div><button class="b f" onclick="closeM()">ปิด</button>`); }, 600);
-    }
+    await load(); liveWallet(); render();
+    if (site.pop && !popShown) { popShown = true; modal(`<h3 style="margin:0 0 8px">ประกาศ</h3><div style="white-space:pre-wrap">${esc(site.pop)}</div><button class="b f" onclick="closeM()">รับทราบ</button>`); }
   } catch (e) {
-    $("#app").innerHTML = '<div class="c" style="color:var(--er)">โหลดไม่สำเร็จ: ' + esc(ERR(e)) + '<div style="margin-top:10px"><button class="b sm" onclick="location.reload()">ลองใหม่</button></div></div>';
+    $("#app").innerHTML = `<div class="c"><h3>โหลดข้อมูลไม่สำเร็จ</h3><div class="mu">${esc(ERR(e))}</div><button class="b f" onclick="location.reload()">ลองใหม่</button></div>`;
   }
 })();
 </script>
