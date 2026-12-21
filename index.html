@@ -197,12 +197,22 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .code-area{font:12px/1.5 ui-monospace,Menlo,monospace;height:160px;white-space:pre;tab-size:2}
 
 .rt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
-@media(max-width:780px){.rt-grid{grid-template-columns:1fr}}
+.rt-grid.pos-bottom{grid-template-columns:1fr}
+.rt-grid.pos-left{grid-template-columns:1.25fr 1fr}
+.rt-grid.pos-left .rt-edit-col{order:2}
+.rt-grid.pos-left .rt-prev-col{order:1}
+.rt-grid.pos-top{grid-template-columns:1fr}
+.rt-grid.pos-top .rt-prev-col{order:-1}
+.rt-grid.pos-tabs .rt-prev-col.hide-tab{display:none}
+.rt-grid.pos-tabs .rt-edit-col.hide-tab{display:none}
+@media(max-width:780px){.rt-grid,.rt-grid.pos-left{grid-template-columns:1fr}.rt-grid.pos-left .rt-edit-col,.rt-grid.pos-left .rt-prev-col{order:unset}}
 .rt-frame{width:100%;height:520px;border:1px solid var(--bd);border-radius:12px;background:#fff}
 .rt-tabs{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 12px;margin:10px 0 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--er) 20%,var(--bd));background:color-mix(in srgb,var(--er) 5%,var(--bg));scrollbar-width:none}
 .rt-tabs::-webkit-scrollbar{display:none}
 .rt-tab{background:none;border:0;color:var(--tx);font:inherit;font-size:13px;font-weight:500;padding:5px 8px;border-radius:8px;white-space:nowrap;cursor:pointer;opacity:.75;transition:all .15s}
 .rt-tab.on{opacity:1;font-weight:600;color:var(--ac);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.rt-pane{display:none}
+.rt-pane.on{display:block}
 .anim-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin:8px 0}
 .anim-card{border:1.5px solid var(--bd);border-radius:12px;padding:6px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s;overflow:hidden;position:relative}
 .anim-card.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,transparent)}
@@ -845,6 +855,8 @@ function SCH() {
       ["t", "name", "ชื่อร้าน (เว้นว่างได้ ไม่ต้องแสดง)"],
       ["s", "logoAlign", "ตำแหน่งโลโก้หน้าแรก", [["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]]],
       ["r", "logoSize", "ขนาดโลโก้ (px)", 28, 20, 84, 2],
+      ["s", "rtLayout", "ตำแหน่งกรอบตัวอย่างเรียลไทม์ (หน้าแต่งเว็บ)", [["right", "ด้านขวา (ค่าเริ่มต้น)"], ["bottom", "ด้านล่าง"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ (ฟอร์ม / ตัวอย่าง)"]]],
+      ["k", "rtShowAnimFields", "แสดงช่องตั้งค่าเฉพาะของอนิเมชั่น (ข้อความ/สี/ความเร็ว)", 1],
       ["n", "defaultEditLimit", "จำนวนครั้งที่ลูกค้าปรับแต่งเว็บได้ต่อบิล (ค่าเริ่มต้น)", 1, 1, 50],
       ["a", "editLimitNote", "หมายเหตุสีแดงเรื่องสิทธิ์/จำนวนครั้งปรับแต่งเว็บ"],
       ["t", "imgHostUrl", "ลิงก์เว็บฝากรูป / แปลงรูปเป็นลิงก์ (เช่น https://imgbb.com)"],
@@ -1204,21 +1216,6 @@ function animThumbDoc(a, active) {
   const pauseCss = active ? "" : "*,*::before,*::after{animation-play-state:paused!important;-webkit-animation-play-state:paused!important}";
   return `<!DOCTYPE html><html><head><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fafaf8}#cc_v_skip,.cc-m-skip{display:none!important}${pauseCss}</style></head><body>${body}</body></html>`;
 }
-function animFieldsHtml(a) {
-  if (!a) return "";
-  const v = (rtState && rtState.animVals) || {}, ks = animKeys(a.code);
-  if (!ks.length) return "";
-  let h = `<div class="tpl-meta-box" style="margin-top:8px"><div class="fld-heading">ตั้งค่าเฉพาะของอนิเมชั่นนี้</div>`;
-  if (ks.includes("TEXT")) h += `<div class="fld-heading">ข้อความในอนิเมชั่น</div><textarea id="ra_TEXT" oninput="rtSync()">${esc(v.TEXT ?? "")}</textarea>`;
-  if (ks.includes("IMG")) h += `<div class="fld-heading">รูปในอนิเมชั่น</div><input type="file" accept="image/*" onchange="rtAnimImg(this)"><input id="ra_IMGU" placeholder="หรือวางลิงก์รูป https://..." value="${esc(safeUrl(v.IMG) ? v.IMG : "")}" oninput="rtAnimUrl(this.value)">`;
-  if (ks.includes("COLOR")) h += `<div class="fld-heading">สีในอนิเมชั่น</div><input type="color" id="ra_COLOR" value="${esc(hx(v.COLOR, ANIM_DEF.COLOR))}" oninput="rtSync()">`;
-  if (ks.includes("SPEED")) h += `<div class="fld-heading">ความเร็วอนิเมชั่น</div><input type="range" id="ra_SPEED" min="0.5" max="2" step="0.1" value="${esc(v.SPEED || 1)}" oninput="rtSync()">`;
-  if (ks.includes("STYLE")) {
-    const so = (a.styleOpts || "").split(",").map(x => x.trim()).filter(Boolean);
-    h += `<div class="fld-heading">แบบอนิเมชั่น</div><select id="ra_STYLE" onchange="rtSync()">${so.map(o => `<option ${v.STYLE === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-  }
-  return h + `</div>`;
-}
 function animBoxHtml(rec) {
   const ok = allowedAnims(products.find(p => p.id === rec.pid));
   if (!ok.length) return "";
@@ -1268,16 +1265,21 @@ window.rtAnimSelect = (id, el) => {
   if (fEl) fEl.innerHTML = animFieldsHtml(a);
   rtSync();
 };
-window.rtAnimPick = () => {
-  if (!rtState) return;
-  const sel = $("#rt_anim");
-  rtState.animId = sel ? sel.value : "";
-  rtState.animVals = {};
-  const a = anims.find(x => x.id === rtState.animId);
-  const fEl = $("#rt_anim_fields");
-  if (fEl) fEl.innerHTML = animFieldsHtml(a);
-  rtSync();
-};
+function animFieldsHtml(a) {
+  if (!a || site.rtShowAnimFields === false) return "";
+  const v = (rtState && rtState.animVals) || {}, ks = animKeys(a.code);
+  if (!ks.length) return "";
+  let h = `<div class="tpl-meta-box" style="margin-top:8px"><div class="fld-heading">ตั้งค่าเฉพาะของอนิเมชั่นนี้</div>`;
+  if (ks.includes("TEXT")) h += `<div class="fld-heading">ข้อความในอนิเมชั่น</div><textarea id="ra_TEXT" oninput="rtSync()">${esc(v.TEXT ?? "")}</textarea>`;
+  if (ks.includes("IMG")) h += `<div class="fld-heading">รูปในอนิเมชั่น</div><input type="file" accept="image/*" onchange="rtAnimImg(this)"><input id="ra_IMGU" placeholder="หรือวางลิงก์รูป https://..." value="${esc(safeUrl(v.IMG) ? v.IMG : "")}" oninput="rtAnimUrl(this.value)">`;
+  if (ks.includes("COLOR")) h += `<div class="fld-heading">สีในอนิเมชั่น</div><input type="color" id="ra_COLOR" value="${esc(hx(v.COLOR, ANIM_DEF.COLOR))}" oninput="rtSync()">`;
+  if (ks.includes("SPEED")) h += `<div class="fld-heading">ความเร็วอนิเมชั่น</div><input type="range" id="ra_SPEED" min="0.5" max="2" step="0.1" value="${esc(v.SPEED || 1)}" oninput="rtSync()">`;
+  if (ks.includes("STYLE")) {
+    const so = (a.styleOpts || "").split(",").map(x => x.trim()).filter(Boolean);
+    h += `<div class="fld-heading">แบบอนิเมชั่น</div><select id="ra_STYLE" onchange="rtSync()">${so.map(o => `<option ${v.STYLE === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  }
+  return h + `</div>`;
+}
 window.rtAnimImg = async inp => {
   const f = inp.files && inp.files[0]; if (!f || !rtState) return;
   try { rtState.animVals.IMG = await pic(f, 700); const u = $("#ra_IMGU"); if (u) u.value = ""; rtSync(); say("อัปเดตรูปแล้ว", 1); } catch (e) { say(ERR(e)); }
@@ -1818,8 +1820,12 @@ function realtimeTplPageUI() {
 
   if (!tabs.some(t => t[0] === rtState.activeTab) && tabs.length) rtState.activeTab = tabs[0][0];
 
+  const rtPos = ["right", "bottom", "left", "top", "tabs"].includes(site.rtLayout) ? site.rtLayout : "right";
+  const showPrevTab = rtPos !== "tabs" || rtState.activeTab === "preview";
+  const showEditTab = rtPos !== "tabs" || rtState.activeTab !== "preview";
+
   const tabBar = tabs.length
-    ? `<div class="rt-tabs">${tabs.map(([k, label], i) => `${i > 0 ? '<span class="rt-sep">|</span>' : ""}<button type="button" class="rt-tab ${rtState.activeTab === k ? "on" : ""}" data-t="${k}" onclick="rtSwitchTab('${k}')">${esc(label)}</button>`).join("")}</div>`
+    ? `<div class="rt-tabs">${tabs.map(([k, label], i) => `${i > 0 ? '<span class="rt-sep">|</span>' : ""}<button type="button" class="rt-tab ${rtState.activeTab === k ? "on" : ""}" data-t="${k}" onclick="rtSwitchTab('${k}')">${esc(label)}</button>`).join("")}${rtPos === "tabs" ? `<span class="rt-sep">|</span><button type="button" class="rt-tab ${rtState.activeTab === "preview" ? "on" : ""}" data-t="preview" onclick="rtSwitchTab('preview')">ตัวอย่างเรียลไทม์</button>` : ""}</div>`
     : "";
   const panes = tabs.map(([k, , content]) => `<div class="rt-pane ${rtState.activeTab === k ? "on" : ""}" id="rt_pane_${k}">${content}</div>`).join("");
 
@@ -1828,8 +1834,8 @@ function realtimeTplPageUI() {
     <span class="chip ${q.left > 0 ? "ok" : "er"}">${q.built ? "สร้างเว็บแล้ว" : "พร้อมสร้างเว็บ"}</span>
   </div>
   ${tabBar}
-  <div class="rt-grid" style="margin-top:8px">
-    <div class="c" style="margin:0">
+  <div class="rt-grid pos-${rtPos}" style="margin-top:8px">
+    <div class="c rt-edit-col ${showEditTab ? "" : "hide-tab"}" style="margin:0">
       <h3>${esc(rec.name)}</h3>
       ${panes || '<div class="mu">สินค้านี้ไม่มีช่องให้ปรับแต่งเพิ่มเติม</div>'}
       ${q.built
@@ -1837,7 +1843,7 @@ function realtimeTplPageUI() {
         : `<button class="b f" id="rt_gen_btn" onclick="rtGenerateLink()">สร้างเว็บ</button><div id="rt_out" style="margin-top:8px"></div>`
       }
     </div>
-    <div class="c" style="margin:0">
+    <div class="c rt-prev-col ${showPrevTab ? "" : "hide-tab"}" style="margin:0">
       <h3>ตัวอย่างเว็บแบบเรียลไทม์</h3>
       <iframe id="rt_frame" class="rt-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
     </div>
@@ -1846,6 +1852,11 @@ function realtimeTplPageUI() {
 window.rtSwitchTab = k => {
   if (!rtState) return;
   rtState.activeTab = k;
+  const rtPos = ["right", "bottom", "left", "top", "tabs"].includes(site.rtLayout) ? site.rtLayout : "right";
+  if (rtPos === "tabs") {
+    render();
+    return;
+  }
   document.querySelectorAll(".rt-tab").forEach(b => b.classList.toggle("on", b.dataset.t === k));
   document.querySelectorAll(".rt-pane").forEach(p => p.classList.toggle("on", p.id === "rt_pane_" + k));
 };
