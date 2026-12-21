@@ -858,11 +858,6 @@ function SCH() {
       ["s", "logoAlign", "ตำแหน่งโลโก้หน้าแรก", [["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]]],
       ["r", "logoSize", "ขนาดโลโก้ (px)", 28, 20, 84, 2],
       ["s", "rtLayout", "ตำแหน่งกรอบตัวอย่างเรียลไทม์ (หน้าแต่งเว็บ)", [["right", "ด้านขวา (ค่าเริ่มต้น)"], ["bottom", "ด้านล่าง"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ (ฟอร์ม / ตัวอย่าง)"]]],
-      ["s", "animCardDir", "การเรียงการ์ดอนิเมชั่นตอนลูกค้าเลือก", [["grid", "ตาราง (หลายคอลัมน์)"], ["row", "แนวนอน (เลื่อนซ้าย-ขวา)"], ["col", "แนวตั้ง (เรียงลงมา)"]]],
-      ["s", "animCardRatio", "อัตราส่วนกรอบโชว์อนิเมชั่น", [["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9:16"]]],
-      ["r", "animCardMinW", "ความกว้างการ์ดอนิเมชั่นขั้นต่ำ (px)", 132, 96, 340, 8],
-      ["r", "animCardMaxH", "ความสูงสูงสุดของกรอบโชว์อนิเมชั่น (px)", 140, 72, 320, 8],
-      ["s", "animCardScale", "ขนาดย่อสเกลพรีวิวอนิเมชั่น", [["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]]],
       ["k", "rtShowAnimFields", "แสดงช่องตั้งค่าเฉพาะของอนิเมชั่น (ข้อความ/สี/ความเร็ว)", 1],
       ["n", "defaultEditLimit", "จำนวนครั้งที่ลูกค้าปรับแต่งเว็บได้ต่อบิล (ค่าเริ่มต้น)", 1, 1, 50],
       ["a", "editLimitNote", "หมายเหตุสีแดงเรื่องสิทธิ์/จำนวนครั้งปรับแต่งเว็บ"],
@@ -1065,6 +1060,21 @@ function fillAnim(a, v, demo) {
 let builderImgs = [];
 let animCreateMode = "builder";
 window.setAnimMode = m => { animCreateMode = m; render(); };
+window.saveAnimCardLayout = async () => {
+  try {
+    const patch = {
+      animCardDir: $("#ac_dir")?.value || "grid",
+      animCardRatio: $("#ac_ratio")?.value || "4/3",
+      animCardMinW: +($("#ac_minw")?.value || 132),
+      animCardMaxH: +($("#ac_maxh")?.value || 140),
+      animCardScale: $("#ac_scale")?.value || "0.25"
+    };
+    site = { ...site, ...patch };
+    await D("settings/site").set(patch, { merge: true });
+    render();
+    say("บันทึกกรอบโชว์อนิเมชั่นแล้ว", 1);
+  } catch (e) { say(ERR(e)); }
+};
 function animMgrUI() {
   const a = anims.find(x => x.id === editAnimId) || {};
   const sp = animSpec(a) || {};
@@ -1075,8 +1085,23 @@ function animMgrUI() {
   }
   const isBuilder = animCreateMode === "builder";
   const reqRole = a.reqRole || "all";
+  const curDir = ["grid", "row", "col"].includes(site.animCardDir) ? site.animCardDir : "grid";
+  const curRatio = /^\d+\/\d+$/.test(site.animCardRatio || "") ? site.animCardRatio : "4/3";
+  const curMinW = Math.min(340, Math.max(96, +(site.animCardMinW || 132)));
+  const curMaxH = Math.min(320, Math.max(72, +(site.animCardMaxH || 140)));
+  const curScale = ["0.25", "0.35", "0.5", "0.75", "1"].includes(String(site.animCardScale || "")) ? String(site.animCardScale) : "0.25";
   const rows = anims.map(x => `<div class="rw"><div><b>${esc(x.name)}</b> <span class="chip">${x.kind === "code" ? "โค้ด" : "มินิมอล"}</span>${x.reqRole && x.reqRole !== "all" ? ` <span class="chip ok">ยศ: ${esc(x.reqRole === "custom" ? (x.reqLabel || "กำหนดเอง") : x.reqRole)}</span>` : ""}<div class="mu">ช่อง: ${x.kind === "code" ? (animKeys(x.code).join(", ") || "ไม่มี (เล่นอย่างเดียว)") : (((x.spec && x.spec.imgs && x.spec.imgs.length) || 0) + " รูป · " + esc((x.spec && x.spec.motion) || "zoom"))}</div></div><span class="ac"><button class="b s sm" onclick="prevAnim('${esc(x.id)}')">ตัวอย่าง</button><button class="b s sm" onclick="editAnim('${esc(x.id)}')">แก้ไข</button><button class="b d sm" onclick="delAnim('${esc(x.id)}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีอนิเมชั่น</span>';
-  return `<div class="c"><h3>${a.id ? "แก้ไขอนิเมชั่น" : "เพิ่มอนิเมชั่นใหม่"}</h3>
+  return `<div class="c"><h3>ตั้งค่ากรอบโชว์อนิเมชั่น (ตอนลูกค้าเลือก)</h3>
+    <div class="g" style="grid-template-columns:repeat(2,1fr);gap:8px">
+      <div><label class="mu">การเรียงการ์ด</label><select id="ac_dir">${[["grid", "ตาราง"], ["row", "แนวนอน"], ["col", "แนวตั้ง"]].map(([k, l]) => `<option value="${k}" ${curDir === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label class="mu">อัตราส่วนภาพ</label><select id="ac_ratio">${[["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9:16"]].map(([k, l]) => `<option value="${k}" ${curRatio === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label class="mu">ความกว้างการ์ดขั้นต่ำ (px)</label><input id="ac_minw" type="number" min="96" max="340" value="${curMinW}"></div>
+      <div><label class="mu">ความสูงสูงสุดของกรอบ (px)</label><input id="ac_maxh" type="number" min="72" max="320" value="${curMaxH}"></div>
+      <div style="grid-column:1/-1"><label class="mu">ขนาดย่อสเกลพรีวิว</label><select id="ac_scale">${[["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]].map(([k, l]) => `<option value="${k}" ${curScale === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    </div>
+    <button class="b f" onclick="saveAnimCardLayout()">บันทึกกรอบโชว์อนิเมชั่น</button>
+  </div>
+  <div class="c"><h3>${a.id ? "แก้ไขอนิเมชั่น" : "เพิ่มอนิเมชั่นใหม่"}</h3>
     <div class="atb" style="margin-bottom:10px">
       <button type="button" class="b sm ${isBuilder ? "" : "s"}" onclick="setAnimMode('builder')">แบบรูปภาพมินิมอล</button>
       <button type="button" class="b sm ${!isBuilder ? "" : "s"}" onclick="setAnimMode('code')">แบบเขียนโค้ด (HTML/CSS/JS)</button>
