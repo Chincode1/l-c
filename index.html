@@ -1113,6 +1113,10 @@ function animMgrUI() {
       <button type="button" class="b sm ${!isBuilder ? "" : "s"}" onclick="setAnimMode('code')">แบบเขียนโค้ด (HTML/CSS/JS)</button>
     </div>
     <input id="an_name" placeholder="ชื่ออนิเมชั่น" value="${esc(a.name || "")}">
+    <label class="mu">รูปปกอนิเมชั่น (ภาพนิ่งสำหรับให้ลูกค้าเลือก)</label>
+    ${a.thumb ? `<div class="img-preview-row"><img src="${esc(a.thumb)}"><button type="button" class="b d sm" onclick="clearAnimThumb()">ลบรูปปก</button></div>` : ""}
+    <input id="an_thumb_file" type="file" accept="image/*">
+    <label class="cl">ลบพื้นหลังรูปปกอัตโนมัติ<input type="checkbox" id="an_thumb_rm"></label>
     <label class="mu">สิทธิ์ยศที่ใช้อนุมัติได้</label>
     <select id="an_role">
       <option value="all" ${reqRole === "all" ? "selected" : ""}>ทุกคนใช้ได้</option>
@@ -1174,33 +1178,44 @@ function readBuilderSpec() {
     bg: $("#ab_bg")?.value || "#fafaf8",
     textColor: $("#ab_tcolor")?.value || "#161616",
     motion: $("#ab_motion")?.value || "zoom",
-    fontSize: +($("#ab_fsize")?.value || 22),
-    imgSize: +($("#ab_isize")?.value || 190),
-    radius: +($("#ab_radius")?.value ?? 18),
-    speed: +($("#ab_speed")?.value || 1),
-    duration: +($("#ab_dur")?.value || 2.8),
+    imgSize: Math.min(320, Math.max(110, +($("#ab_isize")?.value || 190))),
+    radius: Math.min(999, Math.max(0, +($("#ab_radius")?.value ?? 18))),
+    fontSize: Math.min(48, Math.max(16, +($("#ab_fsize")?.value || 22))),
+    speed: Math.min(3, Math.max(.3, +($("#ab_speed")?.value || 1))),
+    duration: Math.max(1.2, +($("#ab_dur")?.value || 2.8)),
     autoClose: !!$("#ab_auto")?.checked,
     skippable: !!$("#ab_skip")?.checked,
     imgs: [...builderImgs]
   };
 }
+window.clearAnimThumb = async () => {
+  if (!editAnimId) return say("เลือกรายการอนิเมชั่นที่กำลังแก้ไขก่อน");
+  try {
+    await D("anims/" + editAnimId).set({ thumb: "" }, { merge: true });
+    await load(); render(); say("ลบรูปปกแล้ว", 1);
+  } catch (e) { say(ERR(e)); }
+};
 window.saveAnim = async () => {
   try {
     const name = $("#an_name").value.trim();
     if (!name) return say("กรอกชื่ออนิเมชั่น");
     const reqRole = $("#an_role")?.value || "all";
     const reqLabel = ($("#an_role_lbl")?.value || "").trim();
+    const existing = anims.find(x => x.id === editAnimId) || {};
+    let thumb = existing.thumb || "";
+    const thumbFile = $("#an_thumb_file")?.files?.[0];
+    if (thumbFile) thumb = await pic(thumbFile, 600, !!$("#an_thumb_rm")?.checked);
     if (animCreateMode === "code") {
       const code = ($("#an_code")?.value || "").trim();
       if (!code) return say("วางโค้ดอนิเมชั่นก่อน");
-      const d = { name, kind: "code", spec: null, code, styleOpts: ($("#an_style")?.value || "").trim(), reqRole, reqLabel, at: Date.now() };
+      const d = { name, thumb, kind: "code", spec: null, code, styleOpts: ($("#an_style")?.value || "").trim(), reqRole, reqLabel, at: Date.now() };
       if (editAnimId) await D("anims/" + editAnimId).set(d, { merge: true });
       else await C("anims").add(d);
     } else {
       const spec = readBuilderSpec();
       const code = buildVisualAnimCode(spec);
       if (!code) return say("สร้างอนิเมชั่นไม่สำเร็จ");
-      const d = { name, kind: "builder", spec, code, styleOpts: "", reqRole, reqLabel, at: Date.now() };
+      const d = { name, thumb, kind: "builder", spec, code, styleOpts: "", reqRole, reqLabel, at: Date.now() };
       if (editAnimId) await D("anims/" + editAnimId).set(d, { merge: true });
       else await C("anims").add(d);
     }
@@ -1258,34 +1273,26 @@ function animBoxHtml(rec) {
   const ok = allowedAnims(products.find(p => p.id === rec.pid));
   if (!ok.length) return "";
   const cur = anims.find(x => x.id === rtState.animId);
-  const dir = ["grid", "row", "col"].includes(site.animCardDir) ? site.animCardDir : "grid";
+  const liveMode = site.animThumbMode === "live";
+  const dirCls = site.animCardDir === "row" ? "dir-row" : (site.animCardDir === "col" ? "dir-col" : "");
   const ratio = /^\d+\/\d+$/.test(site.animCardRatio || "") ? site.animCardRatio : "4/3";
   const minW = Math.min(340, Math.max(96, +(site.animCardMinW || 132)));
   const maxH = Math.min(320, Math.max(72, +(site.animCardMaxH || 140)));
   const scale = ["0.25", "0.35", "0.5", "0.75", "1"].includes(String(site.animCardScale || "")) ? String(site.animCardScale) : "0.25";
-  const liveMode = site.animThumbMode === "live";
-  const styleVars = `--ac-min:${minW}px;--ac-ratio:${ratio};--ac-maxh:${maxH}px;--ac-scale:${scale}`;
-  return `<div class="tpl-meta-box">
-    <div class="fld-heading">แอนิเมชันตอนเข้าเว็บ</div>
-    <div class="mu" style="margin-bottom:6px">${liveMode ? "แสดงตัวอย่างแบบเรียลไทม์" : "แตะเพื่อเปิดเล่น (ภาพนิ่ง/เบลอก่อนกด)"}</div>
-    <div class="anim-cards dir-${dir}" style="${styleVars}">
-      <div class="anim-card ${!rtState.animId ? "on" : ""}" data-aid="" onclick="rtAnimSelect('',this)">
-        <div class="anim-stage"><div class="ac-ico">🚫</div></div>
-      </div>
-      ${ok.map(a => {
-        const unlocked = canUseAnim(a);
-        const on = a.id === rtState.animId;
-        const playThumb = liveMode || on;
-        const reqRole = String(a.reqRole || "all");
-        const lbl = reqRole === "custom" ? (a.reqLabel || "ยศ") : reqRole.toUpperCase();
-        return `<div class="anim-card ${on ? "on play" : ""} ${liveMode ? "play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
-          ${unlocked ? "" : `<span class="anim-lock">🔒 ${esc(lbl)}</span>`}
-          <div class="anim-stage"><iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, playThumb))}"></iframe></div>
-        </div>`;
-      }).join("")}
-    </div>
-    <div id="rt_anim_fields">${animFieldsHtml(cur)}</div>
-  </div>`;
+  return `<div class="anim-box"><div class="fld-heading">เลือกแอนิเมชันตอนเข้าเว็บ</div><div class="mu" style="margin-bottom:6px">${liveMode ? "กำลังเล่นตัวอย่างเรียลไทม์" : "แตะการ์ดเพื่อดูตัวอย่างเรียลไทม์ด้านล่าง"}</div><div class="anim-cards ${dirCls}" style="--ac-min:${minW}px;--ac-ratio:${ratio};--ac-maxh:${maxH}px;--ac-scale:${scale}"><div class="anim-card ${!rtState.animId ? "on" : ""}" data-aid="" onclick="rtAnimSelect('',this)"><div class="anim-stage"><div class="ac-ico">🚫</div></div></div>${ok.map(a => {
+    const unlocked = canUseAnim(a);
+    const on = a.id === rtState.animId;
+    const playThumb = liveMode || on;
+    const reqRole = String(a.reqRole || "all");
+    const lbl = reqRole === "custom" ? (a.reqLabel || "ยศ") : reqRole.toUpperCase();
+    const thumbContent = a.thumb
+      ? `<img class="anim-thumb" src="${esc(a.thumb)}" alt="${esc(a.name || "")}" style="width:100%;height:100%;object-fit:contain">`
+      : `<iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, playThumb))}"></iframe>`;
+    return `<div class="anim-card ${on ? "on play" : ""} ${liveMode ? "play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
+      ${unlocked ? "" : `<span class="anim-lock">🔒 ${esc(lbl)}</span>`}
+      <div class="anim-stage">${thumbContent}</div>
+    </div>`;
+  }).join("")}</div><div id="rt_anim_fields">${animFieldsHtml(cur)}</div></div>`;
 }
 window.rtAnimSelect = (id, el) => {
   if (!rtState) return;
@@ -1303,7 +1310,7 @@ window.rtAnimSelect = (id, el) => {
     const isSel = c.dataset.aid === id;
     c.classList.toggle("on", isSel);
     c.classList.toggle("play", liveMode || (isSel && !!id));
-    const fr = c.querySelector(".anim-thumb");
+    const fr = c.querySelector("iframe.anim-thumb");
     const ax = anims.find(x => x.id === c.dataset.aid);
     if (fr && ax) fr.srcdoc = animThumbDoc(ax, liveMode || (isSel && !!id));
   });
