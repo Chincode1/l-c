@@ -203,14 +203,14 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .rt-tabs::-webkit-scrollbar{display:none}
 .rt-tab{background:none;border:0;color:var(--tx);font:inherit;font-size:13px;font-weight:500;padding:5px 8px;border-radius:8px;white-space:nowrap;cursor:pointer;opacity:.75;transition:all .15s}
 .rt-tab.on{opacity:1;font-weight:600;color:var(--ac);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
-.rt-sep{color:var(--tx);opacity:.35;font-size:12px;user-select:none}
-.rt-pane{display:none}
-.rt-pane.on{display:block}
-.anim-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin:8px 0}
-.anim-card{border:1.5px solid var(--bd);border-radius:12px;padding:8px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s}
+.anim-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin:8px 0}
+.anim-card{border:1.5px solid var(--bd);border-radius:12px;padding:6px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s;overflow:hidden;position:relative}
 .anim-card.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,transparent)}
-.anim-card .ac-ico{font-size:20px;margin-bottom:2px}
-.anim-card b{display:block;font-size:12px;font-weight:600;line-height:1.25}
+.anim-card.locked{opacity:.82}
+.anim-thumb{width:100%;height:78px;border:0;border-radius:9px;background:#fafaf8;display:block;pointer-events:none;filter:blur(2.5px) saturate(.75);transform:scale(1.03);transition:filter .35s ease,transform .35s ease}
+.anim-card.play .anim-thumb,.anim-card.on .anim-thumb{filter:none;transform:none}
+.anim-lock{position:absolute;top:10px;right:10px;background:rgba(22,22,22,.78);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px}
+.anim-card .ac-ico{font-size:18px;line-height:78px;height:78px;background:color-mix(in srgb,var(--tx) 4%,transparent);border-radius:9px}
 .pv-frame{width:100%;height:480px;border:1px solid var(--bd);border-radius:12px;background:#fff;display:block}
 .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
 .asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
@@ -643,6 +643,8 @@ function sanitizeOrders(rawOrders) {
       at: +(o.at || Date.now()),
       pid: o.pid || "",
       isTpl: !!(o.isTpl || o.tpl),
+      built: !!(o.built || (o.editsUsed && +o.editsUsed > 0) || o.builtUrl),
+      builtUrl: o.builtUrl || "",
       editsUsed: +(o.editsUsed || 0),
       extraQuota: +(o.extraQuota || 0),
       giftedTo: o.giftedTo || ""
@@ -657,7 +659,10 @@ function compactWalletDoc(raw) {
   }
   const tr = Array.isArray(d.transferredIn) ? d.transferredIn.slice(-50).map(x => ({
     id: x.id || rs(), name: x.name || "เทมเพลต", pid: x.pid || "", from: x.from || "",
-    at: +(x.at || Date.now()), editsUsed: +(x.editsUsed || 0), maxEdits: +(x.maxEdits || 1)
+    at: +(x.at || Date.now()),
+    built: !!(x.built || (x.editsUsed && +x.editsUsed > 0) || x.builtUrl),
+    builtUrl: x.builtUrl || "",
+    editsUsed: +(x.editsUsed || 0), maxEdits: +(x.maxEdits || 1)
   })) : [];
   return {
     credits: +(d.credits || 0),
@@ -1050,13 +1055,24 @@ function animMgrUI() {
     window.__builderLoadedId = a.id || "";
   }
   const isBuilder = animCreateMode === "builder";
-  const rows = anims.map(x => `<div class="rw"><div><b>${esc(x.name)}</b> <span class="chip">${x.kind === "code" ? "โค้ด" : "มินิมอล"}</span><div class="mu">ช่อง: ${x.kind === "code" ? (animKeys(x.code).join(", ") || "ไม่มี (เล่นอย่างเดียว)") : (((x.spec && x.spec.imgs && x.spec.imgs.length) || 0) + " รูป · " + esc((x.spec && x.spec.motion) || "zoom"))}</div></div><span class="ac"><button class="b s sm" onclick="prevAnim('${esc(x.id)}')">ตัวอย่าง</button><button class="b s sm" onclick="editAnim('${esc(x.id)}')">แก้ไข</button><button class="b d sm" onclick="delAnim('${esc(x.id)}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีอนิเมชั่น</span>';
+  const reqRole = a.reqRole || "all";
+  const rows = anims.map(x => `<div class="rw"><div><b>${esc(x.name)}</b> <span class="chip">${x.kind === "code" ? "โค้ด" : "มินิมอล"}</span>${x.reqRole && x.reqRole !== "all" ? ` <span class="chip ok">ยศ: ${esc(x.reqRole === "custom" ? (x.reqLabel || "กำหนดเอง") : x.reqRole)}</span>` : ""}<div class="mu">ช่อง: ${x.kind === "code" ? (animKeys(x.code).join(", ") || "ไม่มี (เล่นอย่างเดียว)") : (((x.spec && x.spec.imgs && x.spec.imgs.length) || 0) + " รูป · " + esc((x.spec && x.spec.motion) || "zoom"))}</div></div><span class="ac"><button class="b s sm" onclick="prevAnim('${esc(x.id)}')">ตัวอย่าง</button><button class="b s sm" onclick="editAnim('${esc(x.id)}')">แก้ไข</button><button class="b d sm" onclick="delAnim('${esc(x.id)}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีอนิเมชั่น</span>';
   return `<div class="c"><h3>${a.id ? "แก้ไขอนิเมชั่น" : "เพิ่มอนิเมชั่นใหม่"}</h3>
     <div class="atb" style="margin-bottom:10px">
       <button type="button" class="b sm ${isBuilder ? "" : "s"}" onclick="setAnimMode('builder')">แบบรูปภาพมินิมอล</button>
       <button type="button" class="b sm ${!isBuilder ? "" : "s"}" onclick="setAnimMode('code')">แบบเขียนโค้ด (HTML/CSS/JS)</button>
     </div>
     <input id="an_name" placeholder="ชื่ออนิเมชั่น" value="${esc(a.name || "")}">
+    <label class="mu">สิทธิ์ยศที่ใช้อนุมัติได้</label>
+    <select id="an_role">
+      <option value="all" ${reqRole === "all" ? "selected" : ""}>ทุกคนใช้ได้</option>
+      <option value="vip" ${reqRole === "vip" ? "selected" : ""}>เฉพาะยศ VIP ขึ้นไป</option>
+      <option value="tick" ${reqRole === "tick" ? "selected" : ""}>เฉพาะยศ ✓ ตรวจแล้ว ขึ้นไป</option>
+      <option value="crown" ${reqRole === "crown" ? "selected" : ""}>เฉพาะยศ 👑 เจ้าของ / แอดมิน</option>
+      <option value="admin" ${reqRole === "admin" ? "selected" : ""}>เฉพาะแอดมิน</option>
+      <option value="custom" ${reqRole === "custom" ? "selected" : ""}>เฉพาะยศกำหนดเอง</option>
+    </select>
+    <input id="an_role_lbl" placeholder="ชื่อยศกำหนดเอง (ถ้าเลือกยศกำหนดเอง)" value="${esc(a.reqLabel || "")}">
     ${isBuilder ? `<div class="tpl-meta-box">
       <div class="fld-heading">โหมดรูปภาพมินิมอล (พื้นหลังชาขาว · ไม่มีเอฟเฟกต์รก)</div>
       <input id="ab_title" placeholder="ข้อความสั้นๆ (เว้นว่างได้)" value="${esc(sp.title || "")}">
@@ -1122,17 +1138,19 @@ window.saveAnim = async () => {
   try {
     const name = $("#an_name").value.trim();
     if (!name) return say("กรอกชื่ออนิเมชั่น");
+    const reqRole = $("#an_role")?.value || "all";
+    const reqLabel = ($("#an_role_lbl")?.value || "").trim();
     if (animCreateMode === "code") {
       const code = ($("#an_code")?.value || "").trim();
       if (!code) return say("วางโค้ดอนิเมชั่นก่อน");
-      const d = { name, kind: "code", spec: null, code, styleOpts: ($("#an_style")?.value || "").trim(), at: Date.now() };
+      const d = { name, kind: "code", spec: null, code, styleOpts: ($("#an_style")?.value || "").trim(), reqRole, reqLabel, at: Date.now() };
       if (editAnimId) await D("anims/" + editAnimId).set(d, { merge: true });
       else await C("anims").add(d);
     } else {
       const spec = readBuilderSpec();
       const code = buildVisualAnimCode(spec);
       if (!code) return say("สร้างอนิเมชั่นไม่สำเร็จ");
-      const d = { name, kind: "builder", spec, code, styleOpts: "", at: Date.now() };
+      const d = { name, kind: "builder", spec, code, styleOpts: "", reqRole, reqLabel, at: Date.now() };
       if (editAnimId) await D("anims/" + editAnimId).set(d, { merge: true });
       else await C("anims").add(d);
     }
@@ -1163,10 +1181,29 @@ function allowedAnims(p) {
   const ids = Array.isArray(p.animIds) ? p.animIds : [];
   return ids.length ? anims.filter(a => ids.includes(a.id)) : anims;
 }
+function canUseAnim(a) {
+  if (!a || !a.reqRole || a.reqRole === "all") return true;
+  if (!me) return false;
+  if (isAdm()) return true;
+  const b = me.badge || "";
+  if (a.reqRole === "admin") return false;
+  if (a.reqRole === "crown") return b === "crown";
+  if (a.reqRole === "vip") return b === "vip" || b === "crown";
+  if (a.reqRole === "tick") return b === "tick" || b === "vip" || b === "crown";
+  if (a.reqRole === "custom") {
+    const lbl = (a.reqLabel || "").trim();
+    return !lbl || (b === "custom" && (me.badgeLabel || "").trim() === lbl);
+  }
+  return true;
+}
+function animThumbDoc(a, active) {
+  const body = fillAnim(a, {}, true).replace(/position:fixed/g, "position:absolute");
+  return `<!DOCTYPE html><html><head><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fafaf8}#cc_v_skip{display:none!important}${active ? "" : "#cc_v_anim{animation:none!important}*{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}"}</style></head><body>${body}</body></html>`;
+}
 function animFieldsHtml(a) {
   if (!a) return "";
   const v = (rtState && rtState.animVals) || {}, ks = animKeys(a.code);
-  if (!ks.length) return '<div class="mu" style="margin-top:6px">อนิเมชั่นนี้เล่นอัตโนมัติ ไม่มีช่องให้ปรับ</div>';
+  if (!ks.length) return "";
   let h = "";
   if (ks.includes("TEXT")) h += `<div class="fld-heading">ข้อความ</div><textarea id="ra_TEXT" oninput="rtSync()">${esc(v.TEXT ?? "")}</textarea>`;
   if (ks.includes("IMG")) h += `<div class="fld-heading">รูป</div><input type="file" accept="image/*" onchange="rtAnimImg(this)"><input id="ra_IMGU" placeholder="หรือวางลิงก์รูป https://..." value="${esc(safeUrl(v.IMG) ? v.IMG : "")}" oninput="rtAnimUrl(this.value)">`;
@@ -1183,26 +1220,43 @@ function animBoxHtml(rec) {
   if (!ok.length) return "";
   const cur = anims.find(x => x.id === rtState.animId);
   return `<div class="tpl-meta-box">
-    <div class="fld-heading">เลือกอนิเมชั่นตอนเข้าเว็บ</div>
-    <div class="mu" style="margin-bottom:6px">แตะเพื่อเลือกและดูตัวอย่างแบบเรียลไทม์ฝั่งขวา (หรือด้านล่าง)</div>
+    <div class="mu" style="margin-bottom:6px">แตะเพื่อเปิดเล่นอนิเมชั่นแบบเรียลไทม์ (ภาพนิ่ง/เบลอก่อนกด)</div>
     <div class="anim-cards">
       <div class="anim-card ${!rtState.animId ? "on" : ""}" data-aid="" onclick="rtAnimSelect('',this)">
-        <div class="ac-ico">🚫</div><b>ไม่ใช้</b>
+        <div class="ac-ico">🚫</div>
       </div>
-      ${ok.map(a => `<div class="anim-card ${a.id === rtState.animId ? "on" : ""}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
-        <div class="ac-ico">✨</div><b>${esc(a.name)}</b>
-      </div>`).join("")}
+      ${ok.map(a => {
+        const unlocked = canUseAnim(a);
+        const on = a.id === rtState.animId;
+        const lbl = a.reqRole === "custom" ? (a.reqLabel || "ยศ") : a.reqRole.toUpperCase();
+        return `<div class="anim-card ${on ? "on play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
+          ${unlocked ? "" : `<span class="anim-lock">🔒 ${esc(lbl)}</span>`}
+          <iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, on))}"></iframe>
+        </div>`;
+      }).join("")}
     </div>
     <div id="rt_anim_fields">${animFieldsHtml(cur)}</div>
-    <button type="button" class="b s sm" style="margin-top:8px" onclick="rtSync()">▶ เล่นอนิเมชั่นซ้ำ</button>
   </div>`;
 }
 window.rtAnimSelect = (id, el) => {
   if (!rtState) return;
+  if (id) {
+    const a = anims.find(x => x.id === id);
+    if (a && !canUseAnim(a)) {
+      const lbl = a.reqRole === "custom" ? (a.reqLabel || "ยศพิเศษ") : a.reqRole.toUpperCase();
+      return say("อนิเมชั่นนี้ล็อกสำหรับยศ " + lbl);
+    }
+  }
   rtState.animId = id;
   rtState.animVals = {};
-  document.querySelectorAll(".anim-card").forEach(c => c.classList.remove("on"));
-  if (el) el.classList.add("on");
+  document.querySelectorAll(".anim-card").forEach(c => {
+    const isSel = c.dataset.aid === id;
+    c.classList.toggle("on", isSel);
+    c.classList.toggle("play", isSel && !!id);
+    const fr = c.querySelector(".anim-thumb");
+    const ax = anims.find(x => x.id === c.dataset.aid);
+    if (fr && ax) fr.srcdoc = animThumbDoc(ax, isSel && !!id);
+  });
   const a = anims.find(x => x.id === id);
   const fEl = $("#rt_anim_fields");
   if (fEl) fEl.innerHTML = animFieldsHtml(a);
@@ -1615,15 +1669,10 @@ function getOrderRecord(id) {
   return null;
 }
 function getOrderQuota(entry) {
-  if (!entry) return { used: 0, max: 0, left: 0 };
-  if (entry.kind === "tr") {
-    const max = +(entry.rec.maxEdits || 1), used = +(entry.rec.editsUsed || 0);
-    return { used, max, left: Math.max(0, max - used) };
-  }
-  const base = Math.max(1, +(site.defaultEditLimit || 1));
-  const extra = +(entry.rec.extraQuota || 0) + +((wal.editQuota && wal.editQuota[entry.rec.pid]) || 0);
-  const max = base + extra, used = +(entry.rec.editsUsed || 0);
-  return { used, max, left: Math.max(0, max - used) };
+  if (!entry) return { used: 0, max: 0, left: 0, built: false, url: "" };
+  const rec = entry.rec || {};
+  const built = !!(rec.built || rec.builtUrl || +(rec.editsUsed || 0) > 0);
+  return { used: built ? 1 : 0, max: 1, left: built ? 0 : 1, built, url: rec.builtUrl || "" };
 }
 function getOrderTemplate(rec) {
   if (legacyTplCache[rec.id] && legacyTplCache[rec.id].tpl) return legacyTplCache[rec.id];
@@ -1770,16 +1819,17 @@ function realtimeTplPageUI() {
 
   return `<div class="r" style="margin-bottom:12px">
     <button class="b s sm" onclick="closeRealtimeTplEditor()">← กลับประวัติสั่งซื้อ</button>
-    <span class="chip ${q.left > 0 ? "ok" : "er"}">ใช้สิทธิ์แล้ว ${q.used}/${q.max} ครั้ง</span>
+    <span class="chip ${q.left > 0 ? "ok" : "er"}">${q.built ? "สร้างเว็บแล้ว" : "พร้อมสร้างเว็บ"}</span>
   </div>
-  ${redNote(site.editLimitNote || `ปรับแต่งได้สูงสุด ${q.max} ครั้งต่อรายการ (เหลือ ${q.left} ครั้ง)`)}
   ${tabBar}
   <div class="rt-grid" style="margin-top:8px">
     <div class="c" style="margin:0">
       <h3>${esc(rec.name)}</h3>
       ${panes || '<div class="mu">สินค้านี้ไม่มีช่องให้ปรับแต่งเพิ่มเติม</div>'}
-      <button class="b f" id="rt_gen_btn" ${q.left <= 0 ? "disabled" : ""} onclick="rtGenerateLink()">สร้างลิงก์เว็บ (หักสิทธิ์ 1 ครั้ง)</button>
-      <div id="rt_out" style="margin-top:8px"></div>
+      ${q.built
+        ? `<div id="rt_out" style="margin-top:8px">${q.url ? `<input value="${esc(q.url)}" readonly onclick="this.select()"><div class="ac" style="margin-top:6px"><button class="b sm" onclick="copyText('${esc(q.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s sm" href="${esc(q.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a></div>` : '<div class="mu">รายการนี้สร้างเว็บไปแล้ว</div>'}</div>`
+        : `<button class="b f" id="rt_gen_btn" onclick="rtGenerateLink()">สร้างเว็บ</button><div id="rt_out" style="margin-top:8px"></div>`
+      }
     </div>
     <div class="c" style="margin:0">
       <h3>ตัวอย่างเว็บแบบเรียลไทม์</h3>
@@ -1873,7 +1923,7 @@ window.rtGenerateLink = async () => {
   try {
     const entry = getOrderRecord(rtState.oid); if (!entry) return;
     const q = getOrderQuota(entry);
-    if (q.left <= 0) return say("โควตาการปรับแต่งครบกำหนดแล้ว");
+    if (q.built) return say("รายการนี้สร้างเว็บไปแล้ว");
     const html = minifyCode(composeRealtimeHtml());
     const res = await createShortLink(html, rtState.title);
 
@@ -1882,19 +1932,19 @@ window.rtGenerateLink = async () => {
       const ws = await t.get(wr);
       const d = compactWalletDoc(ws.exists ? ws.data() : {});
       if (entry.kind === "own") {
-        d.orders = d.orders.map(o => o.id === rtState.oid ? { ...o, editsUsed: +(o.editsUsed || 0) + 1 } : o);
+        d.orders = d.orders.map(o => o.id === rtState.oid ? { ...o, built: true, builtUrl: res.url, editsUsed: +(o.editsUsed || 0) + 1 } : o);
       } else {
-        d.transferredIn = d.transferredIn.map(o => o.id === rtState.oid ? { ...o, editsUsed: +(o.editsUsed || 0) + 1 } : o);
+        d.transferredIn = d.transferredIn.map(o => o.id === rtState.oid ? { ...o, built: true, builtUrl: res.url, editsUsed: +(o.editsUsed || 0) + 1 } : o);
       }
       t.set(wr, d);
     }), 15000);
     await load();
     const outEl = $("#rt_out");
-    if (outEl) outEl.innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="mu" style="margin-top:4px">โหมด: ${res.mode === "firestore" ? "Firestore (" + esc(res.id) + ")" : "บีบอัด"}</div><div class="ac" style="margin-top:6px"><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s sm" href="${esc(res.url)}" target="_blank" rel="noopener">เปิดดู</a></div>`;
-    say("สร้างลิงก์เรียบร้อย", 1);
+    if (outEl) outEl.innerHTML = `<input value="${esc(res.url)}" readonly onclick="this.select()"><div class="ac" style="margin-top:6px"><button class="b sm" onclick="copyText('${esc(res.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s sm" href="${esc(res.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a></div>`;
+    if (btn) btn.style.display = "none";
+    say("สร้างเว็บเรียบร้อย", 1);
   } catch (e) {
     say(ERR(e));
-  } finally {
     if (btn) btn.disabled = false;
   }
 };
@@ -1931,11 +1981,19 @@ window.confirmGiftEdit = async oid => {
 function hisUI() {
   const ownRows = (wal.orders || []).slice().reverse().map(o => {
     const q = getOrderQuota({ kind: "own", rec: o });
-    return `<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}${o.giftedTo ? ` · โอนสิทธิ์ให้ ${esc(o.giftedTo)}` : ""}</div></div><span class="ac">${o.isTpl ? `<button class="b sm" onclick="openRealtimeTplEditor('${esc(o.id)}',false)">แต่งเว็บ (${q.left}/${q.max})</button><button class="b s sm" onclick="openGiftEditModal('${esc(o.id)}')">โอนสิทธิ์</button>` : ""}<b>${o.price} บาท</b></span></div>`;
+    const btns = o.isTpl
+      ? (q.built
+          ? `${q.url ? `<a class="b sm" href="${esc(q.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a><button class="b s sm" onclick="copyText('${esc(q.url)}','คัดลอกลิงก์แล้ว')">คัดลอก</button>` : '<span class="chip">สร้างแล้ว</span>'}`
+          : `<button class="b sm" onclick="openRealtimeTplEditor('${esc(o.id)}',false)">แต่ง / สร้างเว็บ</button><button class="b s sm" onclick="openGiftEditModal('${esc(o.id)}')">โอนสิทธิ์</button>`)
+      : "";
+    return `<div class="rw"><div><b>${esc(o.name)}</b><div class="mu">${fd(o.at)}${o.giftedTo ? ` · โอนสิทธิ์ให้ ${esc(o.giftedTo)}` : ""}</div></div><span class="ac">${btns}<b>${o.price} บาท</b></span></div>`;
   }).join("");
   const trRows = (wal.transferredIn || []).slice().reverse().map(o => {
-    const left = Math.max(0, +(o.maxEdits || 1) - +(o.editsUsed || 0));
-    return `<div class="rw"><div><b>${esc(o.name)}</b> <span class="chip ok">รับสิทธิ์จาก ${esc(o.from)}</span><div class="mu">${fd(o.at)}</div></div><span class="ac"><button class="b sm" onclick="openRealtimeTplEditor('${esc(o.id)}',true)">แต่งเว็บ (เหลือ ${left})</button></span></div>`;
+    const q = getOrderQuota({ kind: "tr", rec: o });
+    const btns = q.built
+      ? `${q.url ? `<a class="b sm" href="${esc(q.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a><button class="b s sm" onclick="copyText('${esc(q.url)}','คัดลอกลิงก์แล้ว')">คัดลอก</button>` : '<span class="chip">สร้างแล้ว</span>'}`
+      : `<button class="b sm" onclick="openRealtimeTplEditor('${esc(o.id)}',true)">แต่ง / สร้างเว็บ</button>`;
+    return `<div class="rw"><div><b>${esc(o.name)}</b> <span class="chip ok">รับสิทธิ์จาก ${esc(o.from)}</span><div class="mu">${fd(o.at)}</div></div><span class="ac">${btns}</span></div>`;
   }).join("");
   return `<div class="c"><h3>ประวัติสั่งซื้อ</h3>${ownRows || '<span class="mu">ยังไม่มี</span>'}</div>` +
     (trRows ? `<div class="c"><h3>สิทธิ์แต่งเว็บที่ได้รับจากผู้อื่น</h3>${trRows}</div>` : "");
