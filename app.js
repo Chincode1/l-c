@@ -1,920 +1,254 @@
-const CFG = {
-  apiKey: "AIzaSyASvuyhGLcblkYWRuHhXOuIi2Gj6zYtzJU",
-  authDomain: "chingame-ae1ce.firebaseapp.com",
-  projectId: "chingame-ae1ce",
-  appId: "1:691058862335:web:4f4597ec07c7a7245bc4ca"
-};
-const MAIN = false, SHOP = "main", B = "";
-const LS = {
-  get: k => { try { return localStorage.getItem(k + "_" + SHOP); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k + "_" + SHOP, v); } catch (e) {} }
-};
-{
-  const t = LS.get("theme");
-  if (t) document.documentElement.setAttribute("data-theme", t);
-}
-const OK = !!(window.firebase && CFG.projectId);
-if (OK) firebase.initializeApp(CFG);
-const R = OK ? firebase.firestore() : null;
-const D = p => R.doc(B + p);
-const C = c => R.collection(B + c);
-
-const withTimeout = (p, ms = 12000, msg = "หมดเวลาเชื่อมต่อฐานข้อมูล (Timeout)") =>
-  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
-
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const rs = () => Math.random().toString(36).substring(2, 10);
-const shortId = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-const sha = async (p, s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(p + s)))).map(x => x.toString(16).padStart(2, "0")).join("");
-const fd = t => new Date(t).toLocaleString("th-TH");
-const hx = (c, d) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : d;
-const lum = h => {
-  const n = parseInt(h.slice(1), 16);
-  const f = x => { x /= 255; return x <= .04 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; };
-  return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255);
-};
-const redNote = (txt, title = "หมายเหตุ") => txt ? `<div class="note-red"><b class="nh">${esc(title)}</b>${esc(txt)}</div>` : "";
-const safeUrl = u => /^https?:\/\//i.test(u || "") ? u.trim() : "";
-
-/* ===== ตัวช่วยความเสถียร & วงกลมหมุนตอนเน็ตช้า ===== */
-const CACHE_TTL = 1000 * 60 * 30;
-let slowTimer = null, isSyncing = false;
-
-function readCache(key) {
-  try {
-    const raw = LS.get("cache_" + key);
-    if (!raw) return null;
-    const obj = JSON.parse(raw);
-    if (!obj || typeof obj !== "object") return null;
-    return obj.data;
-  } catch (e) { return null; }
-}
-function writeCache(key, data) {
-  try {
-    LS.set("cache_" + key, JSON.stringify({ at: Date.now(), data }));
-  } catch (e) {}
-}
-function setNetSpinner(show, text = "เน็ตช้า กำลังโหลดข้อมูล...") {
-  let el = $("#net_loader");
-  if (!show) {
-    if (el) el.remove();
-    return;
-  }
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "net_loader";
-    el.className = "net-banner";
-    document.body.appendChild(el);
-  }
-  el.innerHTML = `<span class="mini-spn"></span><span>${esc(text)}</span>`;
-}
-function startSlowWatch(label = "เน็ตช้า กำลังโหลดข้อมูล...") {
-  clearTimeout(slowTimer);
-  slowTimer = setTimeout(() => {
-    if (isSyncing) setNetSpinner(true, label);
-  }, 1800);
-}
-function stopSlowWatch() {
-  clearTimeout(slowTimer);
-  slowTimer = null;
-  setNetSpinner(false);
-}
-function spinnerBox(label = "กำลังโหลด...") {
-  return `<div class="slow-loader"><div class="spn"></div><div class="mu">${esc(label)}</div></div>`;
-}
-async function safeGetDoc(ref, ms = 9000) {
-  try {
-    const snap = await withTimeout(ref.get(), ms);
-    return snap && snap.exists ? snap.data() : null;
-  } catch (e) {
-    return null;
-  }
-}
-async function safeGetCol(colRef, ms = 9000) {
-  try {
-    const snap = await withTimeout(colRef.get(), ms);
-    return (snap && snap.docs ? snap.docs : []).map(x => ({ id: x.id, ...x.data() }));
-  } catch (e) {
-    return null;
-  }
-}
-
-let me = null, site = {}, products = [], reviews = [], assets = [], cart = [];
-let anims = [];
-let wal = { credits: 0, orders: [], editQuota: {}, transferredIn: [] };
-let tops = [], keys = [], accts = [], wals = [], subadmins = [];
-let legacyTplCache = {};
-let tab = "", viewProdId = "", activeImgIdx = 0, activeEditorOrderId = null, activeEditorTransferred = false;
-let codeFullscreen = false, busy = false, qs = "", curCat = "", unW = null, prevC = null, lastTp = 0, popShown = false;
-
-try { me = JSON.parse(LS.get("sess") || "null"); } catch (e) {}
-try { cart = JSON.parse(LS.get("cart") || "[]"); } catch (e) {}
-let codeHist = []; try { codeHist = JSON.parse(LS.get("codehist") || "[]"); } catch (e) {}
-const saveCodeHist = () => LS.set("codehist", JSON.stringify(codeHist));
-
-const isMainAdm = () => me && me.role === "admin";
-const isSubAdm = () => me && me.role === "subadmin";
-const isAdm = () => isMainAdm() || isSubAdm();
-const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
-const nm = () => (site.name || "").trim();
-const saveCart = () => LS.set("cart", JSON.stringify(cart));
-
-const getProdTplCode = p => {
-  if (!p) return "";
-  const direct = String(p.tpl || p.html || p.code || p.template || p.previewHtml || "").trim();
-  if (direct) return direct;
-  if (p.shareId && codeHist.length) {
-    const hit = codeHist.find(x => x && x.id === p.shareId && x.code);
-    if (hit) return String(hit.code).trim();
-  }
-  return "";
-};
-async function ensureProdCode(p) {
-  if (!p) return "";
-  let c = getProdTplCode(p);
-  if (c) return c;
-  if (OK && p.shareId) {
-    isSyncing = true;
-    startSlowWatch("เน็ตช้า กำลังดึงโค้ดตัวอย่าง...");
-    try {
-      const snap = await withTimeout(D("shares/" + p.shareId).get(), 8000);
-      if (snap.exists && snap.data().html) {
-        c = snap.data().html;
-        p.tpl = c;
-        if (isAdm() && canDo("prod") && p.id) D("products/" + p.id).update({ tpl: c }).catch(() => {});
-        return c;
-      }
-    } catch (e) {} finally {
-      isSyncing = false;
-      stopSlowWatch();
-    }
-  }
-  return "";
-}
-const getRawPreviewSource = p => {
-  if (!p) return "";
-  return String(p.demoUrl || p.previewUrl || p.url || p.link || p.demoLink || "").trim();
-};
-const getProdDemoUrl = p => safeUrl(getRawPreviewSource(p));
-const isTplProduct = p => {
-  if (!p) return false;
-  if (p.isTpl === false) return false;
-  if (getProdTplCode(p) || getProdDemoUrl(p) || p.shareId) return true;
-  return !!(p.isTpl || p.customizable || (p.tplFields && Object.keys(p.tplFields).length));
-};
-
-const PH_IMG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="100%" height="100%" fill="#d9d9d4"/><text x="50%" y="50%" fill="#8a8a85" font-size="28" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">รูปตัวอย่าง</text></svg>');
-function buildPreviewHtml(code, p) {
-  if (!code) return "";
-  const f = (p && p.tplFields) || {}, meta = f.meta || {};
-  const mText = Array.isArray(meta.texts) ? meta.texts : [];
-  const mImg = Array.isArray(meta.imgs) ? meta.imgs : [];
-  const mVideo = Array.isArray(meta.videos) ? meta.videos : [];
-  const mMusic = Array.isArray(meta.musics) ? meta.musics : [];
-  const mLink = Array.isArray(meta.links) ? meta.links : [];
-  const tc = Math.max(1, +(f.textCount || 0), mText.length, detectPlaceholderMax(code, "TEXT"));
-  const ic = Math.max(1, +(f.imgCount || 0), mImg.length, detectPlaceholderMax(code, "IMG"));
-  const vc = Math.max(1, +(f.videoCount || 0), mVideo.length, detectPlaceholderMax(code, "VIDEO"));
-  const mc = Math.max(1, +(f.musicCount || 0), mMusic.length, detectPlaceholderMax(code, "MUSIC"));
-  const lc = Math.max(1, +(f.linkCount || 0), mLink.length, detectPlaceholderMax(code, "LINK"));
-  let out = code;
-  out = replacePlaceholder(out, "TITLE", esc(meta.titleExample || (p && p.name) || "หัวข้อตัวอย่าง"));
-  for (let i = 0; i < tc; i++) {
-    const v = esc((mText[i] && mText[i].example) || "ข้อความตัวอย่าง");
-    if (i === 0) out = replacePlaceholder(out, "TEXT", v);
-    out = replacePlaceholder(out, "TEXT_" + (i + 1), v);
-  }
-  for (let i = 0; i < ic; i++) {
-    const ex = mImg[i] && safeUrl(mImg[i].example);
-    const v = ex || PH_IMG;
-    if (i === 0) out = replacePlaceholder(out, "IMG", v);
-    out = replacePlaceholder(out, "IMG_" + (i + 1), v);
-  }
-  for (let i = 0; i < vc; i++) {
-    const v = safeUrl((mVideo[i] && mVideo[i].example) || meta.videoExample) || "";
-    if (i === 0) out = replacePlaceholder(out, "VIDEO", v);
-    out = replacePlaceholder(out, "VIDEO_" + (i + 1), v);
-  }
-  for (let i = 0; i < mc; i++) {
-    const v = safeUrl((mMusic[i] && mMusic[i].example) || meta.musicExample) || "";
-    if (i === 0) out = replacePlaceholder(out, "MUSIC", v);
-    out = replacePlaceholder(out, "MUSIC_" + (i + 1), v);
-  }
-  out = replacePlaceholder(out, "COLOR", "#0f766e");
-  for (let i = 0; i < lc; i++) {
-    const v = safeUrl((mLink[i] && mLink[i].example) || meta.linkExample) || "#";
-    if (i === 0) out = replacePlaceholder(out, "LINK", v);
-    out = replacePlaceholder(out, "LINK_" + (i + 1), v);
-  }
-  return out;
-}
-
-function say(m, ok) {
-  const t = document.createElement("div");
-  t.className = "ts" + (ok ? "" : " er");
-  t.textContent = m;
-  $("#tw").appendChild(t);
-  setTimeout(() => t.remove(), 3200);
-}
-const ERR = e => e && (e.code == "permission-denied" ? "ไม่มีสิทธิ์เขียนฐานข้อมูล (ตรวจ Firestore Rules)" : e.message || e.code) || "ผิดพลาด";
-const closeM = () => { $("#mo").innerHTML = ""; };
-const modal = (h, cls = "") => {
-  $("#mo").innerHTML = `<div class="ov" onclick="if(event.target==this)closeM()"><div class="md ${cls}">${h}</div></div>`;
-};
-
-const ICO = {
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  shop: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  doc: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
-  box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
-  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
-  chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
-  pal: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="10" r="1"/>',
-  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
-  wand: '<path d="M5 19L19 5M14 4v3M20 8h-3M4 9h3M7 4v3"/>',
-  code: '<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  chat: '<path d="M21 12a8 8 0 0 1-11.5 7.2L3 21l1.8-5.5A8 8 0 1 1 21 12z"/>',
-  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
-  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>',
-  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L22 7H6"/>',
-  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'
-};
-const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">${ICO[n] || ""}</svg>`;
-
-function cut(c, tol) {
-  const x = c.getContext("2d"), w = c.width, h = c.height, im = x.getImageData(0, 0, w, h), d = im.data;
-  const r0 = d[0], g0 = d[1], b0 = d[2];
-  const near = i => Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) <= tol;
-  const seen = new Uint8Array(w * h), st = [];
-  const push = p => { if (!seen[p] && near(p * 4)) { seen[p] = 1; st.push(p); } };
-  for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i); }
-  for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1); }
-  while (st.length) {
-    const p = st.pop(), X = p % w, Y = (p - X) / w;
-    d[p * 4 + 3] = 0;
-    if (X > 0) push(p - 1);
-    if (X < w - 1) push(p + 1);
-    if (Y > 0) push(p - w);
-    if (Y < h - 1) push(p + w);
-  }
-  x.putImageData(im, 0, 0);
-}
-function pic(file, max, rm) {
-  return new Promise((ok, no) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const i = new Image();
-      i.onload = () => {
-        try {
-          const k = Math.min(1, max / Math.max(i.width, i.height));
-          const c = document.createElement("canvas");
-          c.width = Math.max(1, Math.round(i.width * k));
-          c.height = Math.max(1, Math.round(i.height * k));
-          c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-          if (rm) cut(c, 90);
-          ok(c.toDataURL(rm || max <= 300 ? "image/png" : "image/jpeg", .78));
-        } catch (e) { no(e); }
-      };
-      i.onerror = () => no(Error("เปิดรูปไม่ได้"));
-      i.src = fr.result;
-    };
-    fr.onerror = () => no(Error("อ่านไฟล์ไม่ได้"));
-    fr.readAsDataURL(file);
-  });
-}
-
-function toB64(bytes) {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-function fromB64(s) {
-  s = s.replace(/-/g, "+").replace(/_/g, "/");
-  while (s.length % 4) s += "=";
-  const bin = atob(s), a = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-  return a;
-}
-function minifyCode(s) {
-  return s.replace(/<!--[\s\S]*?-->/g, "").split("\n").map(l => l.trim()).filter(Boolean).join("\n");
-}
-async function packCode(str) {
-  let bytes = new TextEncoder().encode(str), pre = "r";
-  if (window.CompressionStream) {
-    const cs = new CompressionStream("deflate-raw"), w = cs.writable.getWriter();
-    w.write(bytes); w.close();
-    bytes = new Uint8Array(await new Response(cs.readable).arrayBuffer());
-    pre = "z";
-  }
-  return pre + toB64(bytes);
-}
-async function unpackCode(s) {
-  const pre = s.charAt(0);
-  let bytes = fromB64(s.slice(1));
-  if (pre === "z") {
-    const ds = new DecompressionStream("deflate-raw"), w = ds.writable.getWriter();
-    w.write(bytes); w.close();
-    bytes = new Uint8Array(await new Response(ds.readable).arrayBuffer());
-  }
-  return new TextDecoder().decode(bytes);
-}
-async function createShortLink(html, title) {
-  const base = location.origin + location.pathname;
-  if (OK) {
-    try {
-      const id = shortId();
-      await withTimeout(D("shares/" + id).set({ html, title: title || "", at: Date.now() }), 10000);
-      return { url: base + "#p=" + id, mode: "firestore", id };
-    } catch (e) {}
-  }
-  const url = base + "#" + await packCode(html);
-  return { url, mode: "hash", id: "" };
-}
-function extractShareRef() {
-  const q = new URLSearchParams(location.search).get("p");
-  if (q) return { type: "p", val: q.trim() };
-  const h = location.hash.replace(/^#/, "").trim();
-  if (!h) return null;
-  if (h.startsWith("p=")) return { type: "p", val: h.slice(2).trim() };
-  if (h.charAt(0) === "j") return { type: "j", val: h.slice(1).trim() };
-  return { type: "pack", val: h };
-}
-async function routeHash() {
-  const ref = extractShareRef();
-  if (!ref) { document.body.classList.remove("view"); return false; }
-  document.body.classList.add("view");
-  $("#vmsg").hidden = false;
-  $("#vmsg").innerHTML = spinnerBox("กำลังโหลดหน้าเว็บ...");
-  $("#vframe").hidden = true;
-  try {
-    let html = "";
-    if (ref.type === "p") {
-      if (!OK) throw Error("no db");
-      const snap = await withTimeout(D("shares/" + ref.val).get(), 10000, "เชื่อมต่อฐานข้อมูลนานเกินไป");
-      if (!snap.exists) throw Error("not found");
-      html = snap.data().html || "";
-    } else if (ref.type === "j") {
-      const r = await withTimeout(fetch("https://jsonblob.com/api/jsonBlob/" + ref.val, { headers: { Accept: "application/json" } }), 10000);
-      if (!r.ok) throw Error("blob");
-      html = (await r.json()).h || "";
-    } else {
-      html = await unpackCode(ref.val);
-    }
-    if (!html) throw Error("empty");
-    const m = html.match(/<title[^>]*>([^<]*)<\/title>/i);
-    if (m && m[1].trim()) document.title = m[1].trim();
-    $("#vframe").srcdoc = html;
-    $("#vframe").hidden = false;
-    $("#vmsg").hidden = true;
-  } catch (e) {
-    $("#vmsg").innerHTML = `<div style="max-width:360px;margin:40px auto;padding:20px;border:1px solid #e6e6e1;border-radius:14px"><b style="color:#c62828;display:block;margin-bottom:6px">หมายเหตุ: เปิดลิงก์ไม่สำเร็จ</b>${esc(e.message || "ลิงก์อาจหมดอายุหรือถูกลบออกจากฐานข้อมูล")}<div style="margin-top:12px"><a href="${esc(location.origin + location.pathname)}" style="color:#0f766e">กลับหน้าหลักร้านค้า</a></div></div>`;
-  }
-  return true;
-}
-window.addEventListener("hashchange", routeHash);
-
-const FONTS = ["Noto Sans Thai", "Prompt", "Kanit", "Sarabun"];
-const vr = (bg, tx, ac) => `--bg:${bg};--tx:${tx};--ac:${ac};--ac2:${lum(ac) > .45 ? "#111" : "#fff"};--mu:color-mix(in srgb,${tx} 50%,${bg});--bd:color-mix(in srgb,${tx} 12%,${bg})`;
-function theme(t = site) {
-  const ac = hx(t.ac, "#0f766e"), r = +(t.radius ?? 10), f = FONTS.includes(t.font) ? t.font : "Noto Sans Thai";
-  const L = vr(hx(t.bgL, "#fafaf8"), hx(t.txL, "#161616"), ac);
-  const K = vr(hx(t.bgD, "#121212"), hx(t.txD, "#f0f0ec"), hx(t.acD, ac));
-  const css = `:root{${L};--cbd:${hx(t.cbd, "#0f766e")}}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${K}}}:root[data-theme=dark]{${K}}body{font-family:"${f}",system-ui,sans-serif}.c,.md{border-radius:${r + 4}px}.b,input,textarea,select{border-radius:${r}px}.p .im{border-radius:${r}px;aspect-ratio:${/^\d+\/\d+$/.test(t.ratio) ? t.ratio : "1/1"}}.g{grid-template-columns:repeat(auto-fill,minmax(${+t.tile || 156}px,1fr))}`;
-  let el = $("#thm");
-  if (!el) { el = document.createElement("style"); el.id = "thm"; document.head.appendChild(el); }
-  el.textContent = css;
-  let l = $("#fl");
-  if (!l) { l = document.createElement("link"); l.id = "fl"; l.rel = "stylesheet"; document.head.appendChild(l); }
-  l.href = "https://fonts.googleapis.com/css2?family=" + f.replace(/ /g, "+") + ":wght@400;500;600&display=swap";
-  document.body.classList.toggle("gl", t.cs == "glass");
-  document.title = nm() || "chincode";
-}
-function toggleTheme() {
-  const c = document.documentElement.getAttribute("data-theme");
-  const dark = c ? c == "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
-  const n = dark ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", n);
-  LS.set("theme", n);
-}
-
-function badgeHtml(role, badge, customLabel) {
-  const b = badge || (role === "admin" ? "admin" : role === "subadmin" ? "vip" : "");
-  if (!b || b === "none") return "";
-  if (b === "custom") {
-    const txt = (customLabel || "").trim();
-    return txt ? `<span class="vbadge vb-admin">${esc(txt)}</span>` : "";
-  }
-  const map = { tick: ["✓ ตรวจแล้ว", "vb-tick"], vip: ["VIP", "vb-vip"], admin: ["แอดมิน", "vb-admin"], crown: ["👑 เจ้าของ", "vb-crown"] };
-  const x = map[b];
-  return x ? `<span class="vbadge ${x[1]}">${x[0]}</span>` : "";
-}
-function frameClass(fr) {
-  if (!fr || fr === "none") return "";
-  if (fr === "rainbow") return "fr-rainbow";
-  if (fr === "neon") return "fr-neon";
-  if (fr === "color") return "fr-color";
-  return "";
-}
-function avBox(o, size, frame, color) {
-  const cls = frameClass(frame);
-  const style = color ? `style="--pfr:${esc(hx(color, "#0f766e"))}"` : "";
-  const inner = o && o.av
-    ? `<img class="av" style="width:${size}px;height:${size}px" src="${esc(o.av)}">`
-    : `<div class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .38)}px">${esc(((o && (o.dn || o.u)) || "?")[0].toUpperCase())}</div>`;
-  return cls ? `<span class="av-wrap ${cls}" ${style}>${inner}</span>` : inner;
-}
-
-function sanitizeOrders(rawOrders) {
-  const list = Array.isArray(rawOrders) ? rawOrders : [];
-  return list.map(o => {
-    if (!o || typeof o !== "object") return null;
-    if (o.tpl) legacyTplCache[o.id] = { tpl: o.tpl, tplFields: o.tplFields || {} };
-    return {
-      id: o.id || rs(),
-      name: o.name || "สินค้า",
-      price: +(o.price || 0),
-      at: +(o.at || Date.now()),
-      pid: o.pid || "",
-      isTpl: !!(o.isTpl || o.tpl),
-      built: !!(o.built || (o.editsUsed && +o.editsUsed > 0) || o.builtUrl),
-      builtUrl: o.builtUrl || "",
-      editsUsed: +(o.editsUsed || 0),
-      extraQuota: +(o.extraQuota || 0),
-      giftedTo: o.giftedTo || ""
-    };
-  }).filter(Boolean);
-}
-function compactWalletDoc(raw) {
-  const d = raw && typeof raw === "object" ? raw : {};
-  const eq = {};
-  if (d.editQuota && typeof d.editQuota === "object") {
-    for (const [k, v] of Object.entries(d.editQuota)) eq[k] = +v || 0;
-  }
-  const tr = Array.isArray(d.transferredIn) ? d.transferredIn.slice(-50).map(x => ({
-    id: x.id || rs(), name: x.name || "เทมเพลต", pid: x.pid || "", from: x.from || "",
-    at: +(x.at || Date.now()),
-    built: !!(x.built || (x.editsUsed && +x.editsUsed > 0) || x.builtUrl),
-    builtUrl: x.builtUrl || "",
-    editsUsed: +(x.editsUsed || 0), maxEdits: +(x.maxEdits || 1)
-  })) : [];
-  return {
-    credits: +(d.credits || 0),
-    orders: sanitizeOrders(d.orders).slice(-200),
-    editQuota: eq,
-    transferredIn: tr
-  };
-}
-
-function hydrateFromCache() {
-  const cSite = readCache("site");
-  const cProds = readCache("products");
-  const cRevs = readCache("reviews");
-  const cAssets = readCache("assets");
-  const cAnims = readCache("anims");
-  let had = false;
-  if (cSite) { site = cSite; theme(); had = true; }
-  if (Array.isArray(cProds)) { products = cProds; had = true; }
-  if (Array.isArray(cRevs)) { reviews = cRevs; had = true; }
-  if (Array.isArray(cAssets)) { assets = cAssets; had = true; }
-  if (Array.isArray(cAnims)) { anims = cAnims; had = true; }
-  if (me && !isAdm()) {
-    const cWal = readCache("wal_" + me.u);
-    if (cWal) wal = compactWalletDoc(cWal);
-    const cTops = readCache("tops_" + me.u);
-    if (Array.isArray(cTops)) tops = cTops;
-  }
-  return had;
-}
-
-async function load(options = {}) {
-  const silent = !!options.silent;
-  if (!silent) { isSyncing = true; startSlowWatch("เน็ตช้า กำลังซิงก์ข้อมูลร้าน..."); }
-  try {
-    const sData = await safeGetDoc(D("settings/site"), 9000);
-    if (sData) { site = sData; writeCache("site", site); }
-    theme();
-
-    const [pDocs, rDocs, aDocs, anDocs] = await Promise.all([
-      safeGetCol(C("products"), 9000),
-      safeGetCol(C("reviews"), 9000),
-      safeGetCol(C("assets"), 9000),
-      safeGetCol(C("anims"), 9000)
-    ]);
-    if (pDocs) { products = pDocs; writeCache("products", products); }
-    if (rDocs) { reviews = rDocs; writeCache("reviews", reviews); }
-    if (aDocs) { assets = aDocs; writeCache("assets", assets); }
-    if (anDocs) { anims = anDocs; writeCache("anims", anims); }
-
-    if (me && !isAdm()) {
-      const ad = await safeGetDoc(D("accounts/" + me.u), 8000);
-      if (ad) {
-        me.dn = ad.dn; me.av = ad.av; me.badge = ad.badge; me.badgeLabel = ad.badgeLabel; me.frame = ad.frame; me.frameColor = ad.frameColor;
-      }
-      const wd = await safeGetDoc(D("wallets/" + me.u), 8000);
-      if (wd) {
-        wal = compactWalletDoc(wd);
-        writeCache("wal_" + me.u, wal);
-      }
-      const tpDocs = await safeGetCol(C("topups").where("u", "==", me.u), 8000);
-      if (tpDocs) {
-        tops = tpDocs.sort((a, b) => b.at - a.at);
-        writeCache("tops_" + me.u, tops);
-      }
-    }
-    if (isAdm()) {
-      const ad = await safeGetDoc(D("admins/admin"), 8000);
-      if (ad && isMainAdm()) {
-        me.dn = ad.dn; me.av = ad.av; me.badge = ad.badge || "admin"; me.badgeLabel = ad.badgeLabel || ""; me.frame = ad.frame || "none"; me.frameColor = ad.frameColor || "";
-      }
-      const jobs = [
-        safeGetCol(C("topups"), 9000),
-        safeGetCol(C("keys"), 9000),
-        safeGetCol(C("accounts"), 9000),
-        safeGetCol(C("wallets"), 9000)
-      ];
-      if (isMainAdm()) jobs.push(safeGetCol(C("subadmins"), 9000));
-      const [tp, ky, ac, wl, sb] = await Promise.all(jobs);
-      if (tp) tops = tp.sort((a, b) => b.at - a.at);
-      if (ky) keys = ky;
-      if (ac) accts = ac;
-      if (wl) wals = wl.map(x => ({ id: x.id, ...compactWalletDoc(x) }));
-      if (sb) subadmins = sb;
-    }
-  } finally {
-    if (!silent) { isSyncing = false; stopSlowWatch(); }
-  }
-}
-function liveWallet() {
-  if (unW) { unW(); unW = null; }
-  prevC = null;
-  if (!me || isAdm()) return;
-  try {
-    unW = D("wallets/" + me.u).onSnapshot(s => {
-      if (!s.exists) return;
-      const d = compactWalletDoc(s.data());
-      writeCache("wal_" + me.u, d);
-      const c = d.credits;
-      if (prevC !== null && c > prevC) topDone(c - prevC);
-      prevC = c;
-      wal = d;
-      document.querySelectorAll(".bal").forEach(e => e.textContent = c + " บาท");
-    }, () => {});
-  } catch (e) {}
-}
-
-function authUI(up) {
-  modal(`<div class="atb"><button class="b sm ${up ? "s" : ""}" onclick="authUI(0)">เข้าสู่ระบบ</button><button class="b sm ${up ? "" : "s"}" onclick="authUI(1)">สมัครสมาชิก</button></div><input id="au" placeholder="ชื่อผู้ใช้" autocapitalize="none"><input id="ap" type="password" placeholder="รหัสผ่าน (อย่างน้อย 4 ตัว)"><button class="b f" onclick="doAuth(${up})">${up ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}</button>${redNote(site.authNote)}`);
-}
-async function doAuth(up) {
-  const u = $("#au").value.trim(), pw = $("#ap").value, adm = u.toLowerCase() === "admin";
-  if (!/^[A-Za-z0-9_.-]{4,30}$/.test(u)) return say("ชื่อผู้ใช้ 4-30 ตัว (A-Z a-z 0-9 _ . -)");
-  if (pw.length < 4) return say("รหัสผ่านอย่างน้อย 4 ตัว");
-  if (adm && up) return say("ชื่อนี้ใช้ไม่ได้");
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังตรวจสอบบัญชี...");
-  try {
-    if (adm) {
-      const s = await withTimeout(D("admins/admin").get(), 10000);
-      if (!s.exists) return say("ยังไม่ได้ตั้งรหัสผู้ดูแล");
-      const d = s.data();
-      if (d.hash !== await sha(pw, d.salt)) return say("รหัสผ่านไม่ถูกต้อง");
-      me = { u: "admin", role: "admin", badge: d.badge || "admin", badgeLabel: d.badgeLabel || "", frame: d.frame || "none", frameColor: d.frameColor || "", dn: d.dn || "", av: d.av || "" };
-      tab = "";
-    } else {
-      const sub = await withTimeout(D("subadmins/" + u.toLowerCase()).get(), 10000);
-      if (!up && sub.exists) {
-        const d = sub.data();
-        if (d.disabled) return say("บัญชีแอดมินรองนี้ถูกปิดใช้งาน");
-        if (d.hash !== await sha(pw, d.salt)) return say("รหัสผ่านไม่ถูกต้อง");
-        me = { u: u.toLowerCase(), role: "subadmin", perms: d.perms || [], badge: d.badge || "vip", badgeLabel: d.badgeLabel || "", frame: d.frame || "none", frameColor: d.frameColor || "", dn: d.dn || u, av: d.av || "" };
-        tab = "";
-      } else {
-        const r = D("accounts/" + u), s = await withTimeout(r.get(), 10000);
-        if (up) {
-          if (s.exists || sub.exists) return say("ชื่อนี้ถูกใช้แล้ว");
-          const salt = rs(), w = +site.welcome || 0;
-          await r.set({ hash: await sha(pw, salt), salt, at: Date.now() });
-          await D("wallets/" + u).set({ credits: w, orders: [], editQuota: {}, transferredIn: [] });
-          if (w > 0) setTimeout(() => topDone(w, site.welcomeMsg || "ยินดีต้อนรับสมาชิกใหม่"), 400);
-        } else {
-          if (!s.exists) return say("ไม่พบชื่อผู้ใช้");
-          const d = s.data();
-          if (d.hash !== await sha(pw, d.salt)) return say("รหัสผ่านไม่ถูกต้อง");
-          if (d.banned) return say("บัญชีนี้ถูกระงับ");
-        }
-        const ad = s.exists ? s.data() : {};
-        me = { u, role: "user", badge: ad.badge || "", badgeLabel: ad.badgeLabel || "", frame: ad.frame || "none", frameColor: ad.frameColor || "", dn: ad.dn || "", av: ad.av || "" };
-      }
-    }
-    LS.set("sess", JSON.stringify(me));
-    closeM(); await load(); liveWallet(); render();
-    say(up ? "สมัครสำเร็จ" : "เข้าสู่ระบบสำเร็จ", 1);
-  } catch (e) { say(ERR(e)); }
-  finally { isSyncing = false; stopSlowWatch(); }
-}
-function logout() {
-  if (unW) { unW(); unW = null; }
-  me = null; wal = { credits: 0, orders: [], editQuota: {}, transferredIn: [] };
-  cart = []; saveCart(); viewProdId = ""; activeEditorOrderId = null; codeFullscreen = false;
-  LS.set("sess", ""); tab = ""; closeM(); chatClose(); render();
-}
-
-let mv = null;
-const CT = () => ["shop", "top", "his", "info"];
-function NAV() {
-  const pt = tops.filter(t => t.status == "pending").length || "";
-  if (isAdm()) {
-    const prodItems = [];
-    if (canDo("prod")) {
-      prodItems.push(["a_prod", "จัดการสินค้า / สต็อก / ดูตัวอย่าง", "box"]);
-      prodItems.push(["a_assets", "คลังรูปสำเร็จรูปในร้าน", "tag"]);
-      prodItems.push(["a_anims", "คลังอนิเมชั่น (เลือกผูกสินค้าได้)", "wand"]);
-    }
-    if (canDo("code")) prodItems.push(["codetool", "วางโค้ด ได้ลิงก์ / ลงขายเว็บ", "code"]);
-    prodItems.push(["shop", "ดูหน้าร้านลูกค้า", "shop"]);
-    const finItems = [];
-    if (canDo("top")) {
-      finItems.push(["a_top", "รายการโอน / ตรวจสลิป", "bolt", pt]);
-      finItems.push(["a_pay", "บัญชีรับโอน / QR / หมายเหตุเติมเงิน", "card"]);
-      finItems.push(["a_keys", "คีย์เติมเงิน", "key"]);
-    }
-    if (canDo("gift")) finItems.push(["a_gift", "แจก / ดึงกลับ / รีเซ็ตเครดิต & สิทธิ์แต่งเว็บ", "star"]);
-    const lookItems = [];
-    if (canDo("theme")) {
-      lookItems.push(
-        ["a_brand", "ชื่อ / โลโก้ / ตำแหน่งโลโก้", "star"],
-        ["a_cats", "รูปภาพหมวดหมู่", "tag"],
-        ["a_look", "สี / ฟอนต์ / วิดีโอพื้นหลัง", "pal"],
-        ["a_card", "การ์ดสินค้า", "card"],
-        ["a_anim", "เอฟเฟกต์ / ลูกเล่น", "wand"],
-        ["a_info", "ประกาศ / ติดต่อ / หมายเหตุแดง", "info"]
-      );
-    }
-    if (canDo("staff")) lookItems.push(["a_staff", "เครื่องหมาย / กรอบ / แอดมินรอง", "user"]);
-    const out = [["ภาพรวม", [["a_dash", "สรุปร้าน", "chart"]], "chart"], ["สินค้าและเทมเพลต", prodItems, "box"]];
-    if (finItems.length) out.push(["เติมเงินและการเงิน", finItems, "bolt"]);
-    if (lookItems.length) out.push(["หน้าตาและสิทธิ์", lookItems, "pal"]);
-    out.push(["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]);
-    return out;
-  }
-  return [
-    ["ร้านค้า", [["shop", "สินค้า", "shop"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"]], "shop"],
-    ["เติมเงินและบัญชี", [["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"]], "bolt"],
-    ...(me ? [["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]] : [])
-  ];
-}
-window.__mg = window.__mg || {};
-window.mvSet = v => { mv = v; menuOpen(); };
-function menuOpen() {
-  const G = NAV();
-  const showToggle = isAdm();
-  const isCustView = isAdm() && (mv || (CT().includes(tab) ? "c" : "a")) == "c";
-  const custList = [["shop", "สินค้า", "shop"], ["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"], ["acct", "บัญชี / โปรไฟล์", "user"]];
-  $("#mo").innerHTML = `<div class="ov dr" onclick="if(event.target==this)closeM()"><div class="dw"><div class="dh">${site.logo ? `<img src="${esc(site.logo)}">` : ""}<b>${esc(nm())}</b><button class="ib" onclick="closeM()">${ico("close")}</button></div>${me ? `<div class="dme">${isAdm() ? (me.dn || me.u) : esc(me.u)}${badgeHtml(me.role, me.badge, me.badgeLabel)}${!isAdm() ? ` · <span class="bal">${wal.credits || 0} บาท</span>` : ""}</div>` : ""}${showToggle ? `<div class="mvt"><button class="b sm ${isCustView ? "" : "s"}" onclick="mvSet('c')">เมนูลูกค้า</button><button class="b sm ${isCustView ? "" : "s"}" onclick="mvSet('a')">เมนูแอดมิน</button></div>` : ""}<div class="dsc">${isCustView ? custList.map(([k, l, ic]) => `<button class="di ${tab == k ? "on" : ""}" onclick="goT('${k}')"><span class="dic">${ico(ic)}</span><span>${l}</span></button>`).join("") : G.map(([g, L, ic], gi) => { const has = L.some(x => x[0] == tab), op = window.__mg[gi] !== undefined ? window.__mg[gi] : true, bd = L.reduce((s, x) => s + (+x[3] || 0), 0); return `<details ${op || has ? "open" : ""} ontoggle="__mg[${gi}]=this.open"><summary><span class="gi">${ico(ic || "info")}</span>${g}${bd ? `<span class="gb">${bd}</span>` : ""}</summary><div class="gl">${L.map(([k, l, i2, b]) => `<button class="di ${tab == k ? "on" : ""}" onclick="goT('${k}')"><span class="dic">${ico(i2)}</span><span>${l}</span>${b ? `<span class="er ml">${b}</span>` : ""}</button>`).join("")}</div></details>`; }).join("")}</div><div class="dq"><button class="di" onclick="toggleTheme()"><span class="dic">${ico("moon")}</span><span>สลับโหมดมืด / สว่าง</span></button>${me ? `<button class="di" onclick="logout()"><span class="dic">${ico("out")}</span><span>ออกจากระบบ</span></button>` : `<button class="di" onclick="authUI(0)"><span class="dic">${ico("login")}</span><span>เข้าสู่ระบบ / สมัครสมาชิก</span></button>`}</div></div></div>`;
-}
-function goT(k) {
-  if (k === "codetool" && !canDo("code")) return say("ไม่มีสิทธิ์เข้าใช้งานเครื่องมือโค้ด");
-  if (["a_prod", "a_assets", "a_anims"].includes(k) && !canDo("prod")) return say("ไม่มีสิทธิ์จัดการสินค้า");
-  if (["a_top", "a_pay", "a_keys"].includes(k) && !canDo("top")) return say("ไม่มีสิทธิ์จัดการการเงิน");
-  if (k === "a_gift" && !canDo("gift")) return say("ไม่มีสิทธิ์จัดการเครดิต");
-  if (["a_brand", "a_cats", "a_look", "a_card", "a_anim", "a_info"].includes(k) && !canDo("theme")) return say("ไม่มีสิทธิ์ปรับหน้าตาเว็บ");
-  if (k === "a_staff" && !canDo("staff")) return say("ไม่มีสิทธิ์จัดการเครื่องหมายและแอดมินรอง");
-  if (!me && ["top", "his", "acct"].includes(k)) { authUI(0); return say("เข้าสู่ระบบก่อน"); }
-  viewProdId = ""; activeImgIdx = 0; activeEditorOrderId = null; codeFullscreen = false;
-  tab = k; closeM(); render(); scrollTo(0, 0);
-}
-
-/* ... คงโครงสร้างและฟังก์ชันทั้งหมดเหมือนเดิม ... */
-function SCH() {
-  return {
-    brand: [
-      ["t", "name", "ชื่อร้าน (เว้นว่างได้ ไม่ต้องแสดง)"],
-      ["s", "logoAlign", "ตำแหน่งโลโก้หน้าแรก", [["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]]],
-      ["r", "logoSize", "ขนาดโลโก้ (px)", 28, 20, 84, 2],
-      ["s", "rtLayout", "ตำแหน่งกรอบตัวอย่างเรียลไทม์ (หน้าแต่งเว็บ)", [["right", "ด้านขวา (ค่าเริ่มต้น)"], ["bottom", "ด้านล่าง"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ (ฟอร์ม / ตัวอย่าง)"]]],
-      ["k", "rtShowAnimFields", "แสดงช่องตั้งค่าเฉพาะของอนิเมชั่น (ข้อความ/สี/ความเร็ว)", 1],
-      ["n", "defaultEditLimit", "จำนวนครั้งที่ลูกค้าปรับแต่งเว็บได้ต่อบิล (ค่าเริ่มต้น)", 1, 1, 50],
-      ["a", "editLimitNote", "หมายเหตุสีแดงเรื่องสิทธิ์/จำนวนครั้งปรับแต่งเว็บ"],
-      ["t", "imgHostUrl", "ลิงก์เว็บฝากรูป / แปลงรูปเป็นลิงก์ (เช่น https://imgbb.com)"],
-      ["t", "imgHostLabel", "ข้อความปุ่มกดไปเว็บฝากรูป"],
-      ["a", "imgHostNote", "หมายเหตุสีแดงแนะนำวิธีแปลงรูปเป็นลิงก์"],
-      ["f", "logo", "โลโก้", 300, 1],
-      ["f", "banner", "แบนเนอร์หน้าแรก", 900],
-      ["f", "chatImg", "รูปปุ่มแชทลอย", 200, 1]
-    ],
-    look: [
-      ["c", "bgL", "พื้นหลัง · โหมดสว่าง", "#fafaf8"],
-      ["c", "txL", "ตัวอักษร · โหมดสว่าง", "#161616"],
-      ["c", "ac", "สีหลัก · โหมดสว่าง", "#0f766e"],
-      ["c", "bgD", "พื้นหลัง · โหมดมืด", "#121212"],
-      ["c", "txD", "ตัวอักษร · โหมดมืด", "#f0f0ec"],
-      ["c", "acD", "สีหลัก · โหมดมืด", site.ac || "#0f766e"],
-      ["s", "font", "ฟอนต์", FONTS.map(f => [f, f])],
-      ["r", "radius", "ความโค้งมุม (px)", 10, 0, 24],
-      ["t", "bgv", "ลิงก์วิดีโอพื้นหลัง (.mp4 https://...)"]
-    ],
-    card: [
-      ["s", "cs", "สไตล์การ์ดสินค้า", [["plain", "ธรรมดา"], ["color", "ขอบสี"], ["rb", "ขอบรุ้งเคลื่อนไหว"], ["glass", "โดมแก้ว"], ["ios", "แบบ iPhone"]]],
-      ["c", "cbd", "สีขอบ (ใช้กับสไตล์ขอบสี)", "#0f766e"],
-      ["r", "tile", "ขนาดการ์ด (px)", 156, 110, 260, 10],
-      ["s", "ratio", "สัดส่วนรูป", [["1/1", "1:1"], ["4/5", "4:5"], ["3/4", "3:4"], ["16/9", "16/9"]]],
-      ["s", "sort", "เรียงสินค้า", [["new", "ล่าสุดก่อน"], ["hot", "มาแรงก่อน"], ["lo", "ราคาต่ำ → สูง"], ["hi", "ราคาสูง → ต่ำ"]]]
-    ],
-    anim: [
-      ["s", "fxs", "เอฟเฟกต์ตกลงมา", [["", "ปิด"], ["❄️", "หิมะ"], ["🌸", "ซากุระ"], ["✨", "ประกาย"], ["🍂", "ใบไม้"], ["💖", "หัวใจ"]]],
-      ["k", "fxt", "ประกายเวลาแตะหน้าจอ", 0],
-      ["k", "cf", "พลุกระดาษตอนสำเร็จ", 1]
-    ],
-    pay: [
-      ["a", "pay", "ข้อมูลบัญชีรับโอน"],
-      ["f", "qr", "รูป QR", 500],
-      ["a", "twPay", "TrueMoney: เบอร์ / ชื่อ (ว่าง = ปิด)"],
-      ["f", "twQr", "รูป QR TrueMoney", 500],
-      ["a", "topNote", "หมายเหตุสีแดงหน้าเติมเงิน"],
-      ["k", "topDoneOn", "เปิดป๊อปอัปหมายเหตุหลังส่งสลิป / เติมเงิน", 1],
-      ["a", "topDoneNote", "ข้อความหมายเหตุสีแดงหลังส่งสลิป / เติมเงิน"],
-      ["t", "topDoneLink", "ลิงก์ปุ่มกดไปแอปอื่น (https://...)"],
-      ["t", "topDoneLinkLabel", "ข้อความบนปุ่มลิงก์ (เช่น เปิดแอป LINE)"],
-      ["f", "topDoneImg", "รูปภาพประกอบหลังส่งสลิป / เติมเงิน", 600]
-    ],
-    info: [
-      ["t", "notice", "ข้อความแถบประกาศวิ่ง"],
-      ["a", "pop", "ป๊อปอัปตอนเข้าเว็บ (ว่าง = ไม่แสดง)"],
-      ["a", "about", "เกี่ยวกับร้าน / กฎ"],
-      ["t", "line", "ลิงก์ LINE (https://...)"],
-      ["t", "ig", "ลิงก์ Instagram (https://...)"],
-      ["a", "authNote", "หมายเหตุสีแดงหน้าเข้าสู่ระบบ / สมัครสมาชิก"],
-      ["a", "buyNote", "หมายเหตุสีแดงหน้าสั่งซื้อสินค้า"]
-    ]
-  };
-}
-function fld(t, k, l, a, mn, mx, st) {
-  const id = "f_" + k, v = site[k];
-  if (t == "c") return `<label class="mu">${l}</label><input type="color" id="${id}" value="${esc(hx(v, a))}">`;
-  if (t == "t") return `<label class="mu">${l}</label><input id="${id}" value="${esc(v || "")}">`;
-  if (t == "a") return `<label class="mu">${l}</label><textarea id="${id}">${esc(v || "")}</textarea>`;
-  if (t == "n") return `<label class="mu">${l}</label><input type="number" id="${id}" value="${v ?? a}">`;
-  if (t == "s") return `<label class="mu">${l}</label><select id="${id}">${a.map(([x, n]) => `<option value="${esc(x)}" ${String(v ?? a[0][0]) == x ? "selected" : ""}>${n}</option>`).join("")}</select>`;
-  if (t == "k") return `<label class="cl">${l}<input type="checkbox" id="${id}" ${(v ?? a) ? "checked" : ""}></label>`;
-  if (t == "r") {
-    const x = v ?? a;
-    return `<label class="mu">${l}: <b id="${id}v">${x}</b></label><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st || 1}" value="${x}" oninput="document.getElementById('${id}v').textContent=this.value">`;
-  }
-  if (t == "f") {
-    return `<label class="mu">${l}${v ? " (มีอยู่แล้ว)" : ""}</label>` +
-      (v ? `<div class="img-preview-row"><img src="${esc(v)}"><button type="button" class="b d sm" onclick="clearSiteImg('${esc(k)}')">ลบรูป</button></div>` : "") +
-      `<input type="file" id="${id}" accept="image/*">` +
-      (mn ? `<label class="cl">ลบพื้นหลังรูปอัตโนมัติ<input type="checkbox" id="${id}_rm" checked></label>` : "");
-  }
-  return "";
-}
-window.clearSiteImg = async k => {
-  try {
-    site = { ...site, [k]: "" };
-    await D("settings/site").set({ [k]: "" }, { merge: true });
-    writeCache("site", site);
-    render(); say("ลบรูปแล้ว", 1);
-  } catch (e) { say(ERR(e)); }
-};
-const form = k => `<div class="c">${SCH()[k].map(f => fld(f[0], f[1], f[2], f[3], f[4], f[5], f[6])).join("")}</div><button class="b f" onclick="saveForm('${k}')">บันทึก</button>`;
-function readForm(k) {
-  const d = {};
-  for (const [t, key] of SCH()[k]) {
-    const e = $("#f_" + key);
-    if (!e || t == "f") continue;
-    d[key] = t == "k" ? e.checked : t == "r" || t == "n" ? +e.value : t == "t" || t == "a" ? e.value.trim() : e.value;
-  }
-  return d;
-}
-async function saveForm(k) {
-  try {
-    const patch = readForm(k);
-    for (const [t, key, l, mx, rm] of SCH()[k]) {
-      if (t == "f") {
-        const f = $("#f_" + key)?.files[0];
-        if (f) patch[key] = await pic(f, mx, rm && $("#f_" + key + "_rm")?.checked);
-      }
-    }
-    site = { ...site, ...patch };
-    writeCache("site", site);
-    theme(site); bgv(); fxInit(); chatBtn();
-    render();
-    say("บันทึกแล้ว", 1);
-    await D("settings/site").set(patch, { merge: true });
-  } catch (e) { say(ERR(e)); }
-}
-
-const pp = p => (+p.sale > 0 && +p.sale < +p.price) ? +p.sale : +p.price;
-const oos = p => p.stock != null && p.stock !== "" && +p.stock <= 0;
-const priceH = p => pp(p) < +p.price ? `<s>${p.price}</s><span class="sl">${pp(p)}</span> <small>บาท</small>` : `${p.price} <small>บาท</small>`;
-const prodImgs = p => {
-  const arr = Array.isArray(p.imgs) ? p.imgs.filter(Boolean) : [];
-  if (p.img && !arr.includes(p.img)) arr.unshift(p.img);
-  return arr;
-};
-function card(p) {
-  const sale = pp(p) < +p.price, pc = sale ? Math.round((1 - pp(p) / p.price) * 100) : 0;
-  const pf = p.frame && p.frame !== "none" ? " pf-" + p.frame : "";
-  const imgs = prodImgs(p);
-  return `<div class="p${pf}" ${p.id ? `onclick="openProductPage('${p.id}')"` : ""}><div class="im">${imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy">` : ""}${p.hot ? '<span class="bdg hotb">มาแรง</span>' : ""}${sale ? `<span class="bdg sb">-${pc}%</span>` : ""}${oos(p) ? '<span class="bdg ob">หมด</span>' : ""}${isTplProduct(p) ? '<span class="bdg tb">แต่งเว็บได้</span>' : ""}</div><div class="t"><b>${esc(p.name)}</b><span class="pr">${priceH(p)}</span></div></div>`;
-}
-const cats = () => [...new Set(products.map(p => p.cat).filter(Boolean))];
-function plist() {
-  const L = products.filter(p => !p.hide && (!curCat || p.cat == curCat) && (!qs || (p.name || "").toLowerCase().includes(qs.toLowerCase())));
-  const so = site.sort || "new";
-  return L.sort((a, b) => so == "lo" ? pp(a) - pp(b) : so == "hi" ? pp(b) - pp(a) : so == "hot" ? (!!b.hot - !!a.hot) || (b.at || 0) - (a.at || 0) : (b.at || 0) - (a.at || 0));
-}
-function grid() {
-  const L = plist();
-  if (L.length) return `<div class="g s-${site.cs || "plain"}">${L.map(card).join("")}</div>`;
-  if (isSyncing) return `<div class="c">${spinnerBox("เน็ตช้า กำลังโหลดสินค้า...")}</div>`;
-  return '<div class="c mu">ไม่พบสินค้า</div>';
-}
-function shopUI() {
-  const cs = cats(), cImg = site.catImg || {};
-  const tile = (c, l) => `<button class="${curCat == c ? "on" : ""}" data-c="${esc(c)}" onclick="setCat(this.dataset.c)"><div class="ci2">${c && cImg[c] ? `<img src="${esc(cImg[c])}">` : (!c ? "★" : esc(l[0].toUpperCase()))}</div>${esc(l)}</button>`;
-  return (site.banner ? `<img src="${esc(site.banner)}" style="width:100%;border-radius:12px;margin-bottom:16px;display:block">` : "") +
-    (cs.length ? `<div class="ct">${tile("", "ทั้งหมด")}${cs.map(c => tile(c, c)).join("")}</div>` : "") +
-    `<input placeholder="ค้นหาสินค้า" value="${esc(qs)}" oninput="qs=this.value;$('#gr').innerHTML=grid()"><div id="gr">${grid()}</div>`;
-}
-const setCat = c => { curCat = c; render(); };
-
-window.openProductPage = id => { viewProdId = id; activeImgIdx = 0; activeEditorOrderId = null; render(); scrollTo(0, 0); };
-window.closeProductPage = () => { viewProdId = ""; activeImgIdx = 0; render(); scrollTo(0, 0); };
-window.pickProdImg = idx => { activeImgIdx = idx; render(); };
-
-const PG = {
-  shop: ["สินค้า", shopUI], top: ["เติมเงิน", topUI], his: ["ประวัติสั่งซื้อ", hisUI], info: ["ข้อมูลร้าน / ติดต่อ", infoUI],
-  codetool: ["วางโค้ด ได้ลิงก์ / ลงขายเว็บ", codeToolUI],
-  a_dash: ["สรุปร้าน", dashUI], a_prod: ["จัดการสินค้า", prodUI], a_assets: ["คลังรูปสำเร็จรูป", assetsMgrUI], a_anims: ["คลังอนิเมชั่น", animMgrUI], a_top: ["รายการโอน", adTopUI], a_keys: ["คีย์เติมเงิน", keysUI], a_gift: ["จัดการเครดิต & สิทธิ์แต่งเว็บ", giftUI], a_staff: ["เครื่องหมาย & แอดมินรอง", staffUI],
-  a_brand: ["ชื่อและโลโก้", () => form("brand")], a_cats: ["รูปภาพหมวดหมู่", catMgrUI], a_look: ["สี / ฟอนต์ / วิดีโอพื้นหลัง", () => form("look")], a_card: ["การ์ดสินค้า", () => form("card")], a_anim: ["เอฟเฟกต์", () => form("anim")], a_pay: ["การรับเงิน", () => form("pay")], a_info: ["ประกาศและติดต่อ", () => form("info")],
-  acct: ["บัญชี / โปรไฟล์", acctUI]
-};
-function render() {
-  if (!tab) tab = isAdm() ? "a_dash" : "shop";
-  if (!PG[tab]) tab = "shop";
-  const wide = !!activeEditorOrderId || tab === "codetool";
-  document.body.classList.toggle("wide-mode", wide);
-  const pt = isAdm() ? tops.filter(t => t.status == "pending").length : 0;
-  const cartTotalQty = cart.reduce((s, x) => s + (+x.qty || 1), 0);
-  const logoAlign = ["left", "center", "right"].includes(site.logoAlign) ? site.logoAlign : "left";
-  const logoSize = Math.min(84, Math.max(20, +(site.logoSize || 28)));
-  const brandHtml = (site.logo || nm()) ? `<span class="lg">${site.logo ? `<img src="${esc(site.logo)}" style="height:${logoSize}px">` : ""}${nm() ? `<span>${esc(nm())}</span>` : ""}</span>` : "";
-
-  const header = `<header>
-    <div class="hdr-menu"><button class="ib" onclick="menuOpen()" aria-label="เมนู">${ico("menu")}${pt ? '<span class="dt"></span>' : ""}</button></div>
-    <div class="hdr-brand pos-${logoAlign}">${brandHtml}</div>
-    <div class="hdr-right">
-      ${me && !isAdm() ? `<span class="bal">${wal.credits || 0} บาท</span>` : ""}
-      ${!isAdm() ? `<button class="ib cart-btn" onclick="handleCartIconClick()" aria-label="ตะกร้า">${ico("cart")}${cartTotalQty ? `<span class="cart-cnt">${cartTotalQty}</span>` : ""}</button>` : ""}
-      ${!me ? `<button class="b sm" onclick="authUI(0)">เข้าสู่ระบบ</button>` : ""}
-    </div>
-  </header>`;
-
-  const body = activeEditorOrderId
-    ? realtimeTplPageUI()
-    : (viewProdId ? productDetailPageUI(viewProdId) : `<div class="ph">${PG[tab][0]}</div>${PG[tab][1]()}`);
-
-  $("#app").innerHTML = header + (site.notice ? `<div class="nb"><span>${esc(site.notice)}</span></div>` : "") + body;
-  bgv(); fxInit(); chatBtn(); bottomNav();
-  if (tab === "codetool" && $("#ct_code")) {
-    $("#ct_code").addEventListener("input", ctPaint);
-    $("#ct_code").addEventListener("scroll", ctPaint);
-    ctPaint();
-  }
-  if (activeEditorOrderId) rtSync();
-  if (viewProdId) hydrateProdPreview();
-  if (site.pop && !popShown && !viewProdId && !activeEditorOrderId) {
-    popShown = true;
-    modal(`<div style="white-space:pre-wrap">${esc(site.pop)}</div><button class="b f" onclick="closeM()">ตกลง</button>`);
-  }
-}
-
-(async () => {
-  if (await routeHash()) return;
-  if (!OK) { $("#app").innerHTML = '<div class="c er">กรุณาตรวจสอบค่า Firebase</div>'; return; }
-  const hadCache = hydrateFromCache();
-  if (hadCache) {
-    liveWallet();
-    render();
-    try {
-      await load({ silent: false });
-      render();
-    } catch (e) {}
-    return;
-  }
-  try {
-    await load();
-    liveWallet();
-    render();
-  } catch (e) {
-    $("#app").innerHTML = `<div class="c er"><h3>โหลดข้อมูลไม่สำเร็จ</h3><div>${esc(ERR(e))}</div><button class="b f" onclick="location.reload()">ลองใหม่</button></div>`;
-  }
-})();
+@property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
+:root{--bg:#fafaf8;--tx:#161616;--mu:#7b7b76;--bd:#e6e6e1;--ac:#0f766e;--ac2:#fff;--ok:#15803d;--er:#c62828;--cbd:#0f766e;--logosz:28px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans Thai",system-ui,sans-serif}
+body.gl{background:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--ac) 32%,transparent),transparent 45%),radial-gradient(circle at 88% 45%,color-mix(in srgb,#8b5cf6 24%,transparent),transparent 45%),var(--bg);background-attachment:fixed}
+.w{max-width:780px;margin:0 auto;padding:0 18px calc(108px + env(safe-area-inset-bottom,0px))}
+body.wide-mode .w{max-width:1180px}
+header{display:flex;align-items:center;gap:8px;padding:14px 0;border-bottom:1px solid var(--bd);margin-bottom:18px}
+.hdr-menu{flex:none}
+.hdr-brand{flex:1;display:flex;align-items:center;min-width:0}
+.hdr-brand.pos-left{justify-content:flex-start}
+.hdr-brand.pos-center{justify-content:center}
+.hdr-brand.pos-right{justify-content:flex-end}
+.hdr-right{flex:none;display:flex;align-items:center;gap:6px}
+.lg{font-weight:600;font-size:18px;display:inline-flex;align-items:center;gap:8px;min-width:0}
+.lg img{height:var(--logosz,28px);max-width:200px;object-fit:contain;border-radius:6px}
+.ib{background:none;border:0;color:var(--tx);cursor:pointer;padding:6px;display:flex;align-items:center;justify-content:center;position:relative;border-radius:8px}
+.ib:hover{background:color-mix(in srgb,var(--tx) 6%,transparent)}
+.ib .dt{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:var(--er)}
+.cart-btn{position:relative}
+.cart-cnt{position:absolute;top:-1px;right:-1px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--er);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;line-height:1}
+.bal{font-weight:600;color:var(--ac);white-space:nowrap;font-size:14px}
+.mu{color:var(--mu);font-size:14px}
+.er{color:var(--er)}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.c{border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:14px;background:color-mix(in srgb,var(--bg) 96%,var(--tx) 4%)}
+.c h3{margin:0 0 8px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.ph{font-size:18px;font-weight:600;margin:0 0 14px;letter-spacing:-.01em}
+input,textarea,select{width:100%;padding:11px 13px;margin:6px 0;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx);font:inherit;outline:0;transition:border-color .15s}
+select{background:var(--bg)}
+input[type=color]{height:44px;padding:4px}
+input:focus,textarea:focus,select:focus{border-color:var(--ac)}
+input[type=checkbox]{width:18px;height:18px;margin:0;padding:0;accent-color:var(--ac);flex:none}
+input[type=range]{padding:0;border:0;accent-color:var(--ac)}
+.cl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;cursor:pointer}
+.b{padding:10px 18px;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:var(--ac2);font:inherit;font-weight:500;letter-spacing:.01em;cursor:pointer;transition:opacity .15s,transform .12s,background .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.b:hover{opacity:.92}
+.b:active{transform:scale(.98)}
+.b.s{background:transparent;color:var(--tx);border-color:var(--bd)}
+.b.s:hover{background:color-mix(in srgb,var(--tx) 5%,transparent)}
+.b.d{background:var(--er);border-color:var(--er);color:#fff}
+.b.sm{padding:7px 13px;font-size:13px}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.b.f{width:100%;margin-top:8px}
+.note-red{margin-top:10px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--er) 45%,transparent);background:color-mix(in srgb,var(--er) 7%,transparent);color:var(--er);font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.note-red b.nh{display:block;font-size:13px;font-weight:600;margin-bottom:3px;letter-spacing:.02em}
+.fld-heading{font-size:14.5px;font-weight:600;margin:4px 0 2px}
+.fld-note{font-size:12.5px;color:var(--mu);margin:0 0 6px;white-space:pre-wrap}
+.tpl-meta-box{border:1px dashed var(--bd);border-radius:12px;padding:12px;margin:8px 0;background:color-mix(in srgb,var(--bg) 90%,var(--tx) 10%)}
+.chk-list{max-height:210px;overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:4px 10px;margin:6px 0;background:color-mix(in srgb,var(--bg) 95%,var(--tx) 5%)}
+.rw{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--bd)}
+.rw:last-child{border:0}
+.ac{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:55}
+.md{background:var(--bg);border:1px solid var(--bd);border-radius:16px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:20px;animation:pop .22s ease}
+.md.wide{max-width:680px}
+.big{width:100%;max-height:380px;object-fit:cover;border-radius:14px;margin-bottom:10px;background:var(--bd);display:block}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.thumb-box{position:relative;flex:none}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid transparent;cursor:pointer;display:block;background:var(--bd)}
+.thumbs img.on{border-color:var(--ac)}
+.thumb-del{position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;border:0;background:var(--er);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.msg{padding:12px;border-radius:10px;background:var(--bd);white-space:pre-wrap;word-break:break-word;margin:10px 0}
+.atb{display:flex;gap:6px;margin-bottom:14px}
+.atb button{flex:1}
+#tw{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:min(92vw,380px);z-index:95;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.ts{background:var(--bg);color:var(--tx);border:1px solid var(--ok);padding:11px 15px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);animation:pop .22s ease;font-size:14px}
+.ts.er{border-color:var(--er);color:var(--er)}
+.chip{font-size:12px;padding:2px 10px;border-radius:99px;border:1px solid var(--bd);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.chip.ok{color:var(--ok);border-color:var(--ok)}
+.chip.er{color:var(--er);border-color:var(--er)}
+.nb{overflow:hidden;white-space:nowrap;border:1px solid var(--bd);border-radius:10px;padding:8px 0;margin-bottom:16px;font-size:14px}
+.nb span{display:inline-block;padding-left:100%;animation:mq 14s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+@keyframes pop{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+.ov.dr{justify-content:flex-start;align-items:stretch;padding:0}
+.dw{background:var(--bg);width:min(84vw,320px);height:100%;display:flex;flex-direction:column;border-right:1px solid var(--bd);animation:din .22s ease}
+@keyframes din{from{transform:translateX(-100%)}to{transform:none}}
+.dh{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 12px;border-bottom:1px solid var(--bd)}
+.dh b{flex:1;font-size:17px;font-weight:600}
+.dh img{height:28px;max-width:80px;object-fit:contain}
+.dme{padding:10px 18px;font-size:14px;color:var(--mu);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dsc{flex:1;overflow:auto;padding:4px 12px 12px}
+.dsc details{margin-top:6px}
+.dsc summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 10px;font-size:14px;font-weight:600;cursor:pointer;border-radius:12px;user-select:none}
+.dsc summary::-webkit-details-marker{display:none}
+.dsc summary .gi{display:flex;color:var(--ac)}
+.dsc summary .gb{background:var(--er);color:#fff;font-size:11px;font-weight:600;padding:0 7px;border-radius:99px;line-height:18px}
+.dsc summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s;opacity:.5}
+.dsc details[open]>summary::after{transform:rotate(-135deg)}
+.dsc details>.gl{margin:0 0 4px 21px;padding-left:8px;border-left:2px solid color-mix(in srgb,var(--tx) 12%,transparent)}
+.di{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-radius:11px;padding:10px;color:var(--tx);font:inherit;font-size:14.5px;text-align:left;cursor:pointer;margin-top:2px}
+.di.on{background:color-mix(in srgb,var(--ac) 14%,transparent);color:var(--ac);font-weight:500}
+.di .dic{display:flex;color:var(--mu)}
+.di.on .dic{color:var(--ac)}
+.di .ml{margin-left:auto}
+.dq{padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--bd)}
+.mvt{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--bd)}
+.mvt button{flex:1}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:18px 14px}
+.p{cursor:pointer;position:relative;transition:transform .15s;border-radius:14px}
+.p:hover{transform:translateY(-2px)}
+.p:active{transform:scale(.98)}
+.p .im{aspect-ratio:1;background:var(--bd);border-radius:10px;overflow:hidden;position:relative}
+.p img{width:100%;height:100%;object-fit:cover;display:block}
+.p .t{padding:8px 4px 2px}
+.p .t b{display:block;font-weight:500;line-height:1.35}
+.p.pf-color{border:2px solid var(--cbd);padding:6px;background:color-mix(in srgb,var(--cbd) 6%,transparent)}
+.p.pf-rainbow{padding:5px;background:linear-gradient(135deg,#ff0080,#ff8c00,#ffe600,#00e676,#00b0ff,#d500f9)}
+.p.pf-rainbow .t,.p.pf-rainbow .im{background:var(--bg);border-radius:10px}
+.p.pf-neon{border:2px solid #22d3ee;box-shadow:0 0 14px rgba(34,211,238,.45);padding:6px}
+.pr{display:block;font-size:18px;font-weight:600}
+.pr small{font-size:12px;font-weight:400;color:var(--mu)}
+.pr s{font-size:13px;font-weight:400;color:var(--mu);margin-right:5px}
+.pr .sl{color:var(--er)}
+.bdg{position:absolute;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;color:#fff;z-index:3}
+.hotb{top:8px;left:8px;background:linear-gradient(135deg,#ff512f,#f09819)}
+.sb{top:8px;right:8px;background:var(--er)}
+.ob{bottom:8px;left:8px;background:#444}
+.tb{bottom:8px;right:8px;background:rgba(15,118,110,.92)}
+.s-color .p{border:2px solid var(--cbd);padding:8px;border-radius:16px}
+.s-rb .p{padding:8px;border-radius:18px}
+.s-rb .p::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:3px;background:conic-gradient(from var(--a),#ff0080,#ff8c00,#ffe600,#00e676,#00b0ff,#d500f9,#ff0080);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:rot 4s linear infinite;pointer-events:none}
+@keyframes rot{to{--a:360deg}}
+.s-glass .p{padding:10px;border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--tx) 8%,transparent),color-mix(in srgb,var(--tx) 2%,transparent));border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(12px)}
+.s-ios .p{background:color-mix(in srgb,var(--tx) 4%,var(--bg));border-radius:20px;padding:10px;border:1px solid var(--bd)}
+.s-ios .im{border-radius:14px}
+.s-ios .pr{display:inline-block;margin-top:6px;background:var(--ac);color:var(--ac2);padding:2px 12px;border-radius:99px;font-size:14px}
+.stars{display:flex;gap:6px;margin:6px 0}
+.star-btn{background:none;border:0;font-size:22px;cursor:pointer;color:#cbd5e1;padding:0}
+.star-btn.on{color:#f59e0b}
+.rev-item{padding:14px 0;border-bottom:1px solid var(--bd)}
+.rev-item:last-child{border:0}
+.rev-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.rev-user{display:flex;align-items:center;gap:10px}
+.rev-reply{margin-top:10px;margin-left:38px;padding:10px 12px;border-left:3px solid var(--ac);background:color-mix(in srgb,var(--ac) 6%,transparent);border-radius:0 10px 10px 0;font-size:13.5px}
+.av{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--bd);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;margin:0 auto 10px;flex:none}
+.av-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none}
+.av-wrap.fr-color{background:var(--pfr,var(--ac));padding:3px}
+.av-wrap.fr-rainbow{background:conic-gradient(#ff0080,#ff8c00,#ffe600,#00e676,#00b0ff,#d500f9,#ff0080);padding:3px}
+.av-wrap.fr-neon{box-shadow:0 0 0 3px #22d3ee,0 0 14px rgba(34,211,238,.65)}
+.av-wrap .av{margin:0}
+.vbadge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;vertical-align:middle;margin-left:4px}
+.vb-tick{background:#1da1f2;color:#fff}
+.vb-vip{background:#f59e0b;color:#111}
+.vb-admin{background:#0f766e;color:#fff}
+.vb-crown{background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff}
+.ed{position:relative;height:260px;background:#14130f;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin:6px 0}
+.ed.fs{height:72vh}
+.ed pre,.ed textarea{margin:0;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:2;letter-spacing:0;position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
+.ed pre{color:#f5f5f5;overflow:hidden;pointer-events:none}
+.ed textarea{background:transparent;color:transparent;caret-color:#fff;resize:none;overflow:auto;outline:0}
+.c-cm{color:#7c7a70}.c-st{color:#a5e075}.c-tg{color:#ff7b72}.c-kw{color:#d2a8ff}.c-nu{color:#ffb86c}.c-at{color:#79c0ff}
+.code-stage.is-fs{position:fixed;inset:0;z-index:110;background:var(--bg);overflow:auto;padding:16px;margin:0;border-radius:0}
+.code-area{font:12px/1.5 ui-monospace,Menlo,monospace;height:160px;white-space:pre;tab-size:2}
+.rt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;align-items:start}
+.rt-grid.pos-bottom{grid-template-columns:1fr}
+.rt-grid.pos-left{grid-template-columns:1.25fr 1fr}
+.rt-grid.pos-left .rt-edit-col{order:2}
+.rt-grid.pos-left .rt-prev-col{order:1}
+.rt-grid.pos-top{grid-template-columns:1fr}
+.rt-grid.pos-top .rt-prev-col{order:-1}
+.rt-grid.pos-tabs .rt-prev-col.hide-tab{display:none}
+.rt-grid.pos-tabs .rt-edit-col.hide-tab{display:none}
+@media(max-width:780px){.rt-grid,.rt-grid.pos-left{grid-template-columns:1fr}.rt-grid.pos-left .rt-edit-col,.rt-grid.pos-left .rt-prev-col{order:unset}}
+.rt-frame,.pv-frame{width:100%;height:520px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.rt-tabs{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 12px;margin:10px 0 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--er) 20%,var(--bd));background:color-mix(in srgb,var(--er) 5%,var(--bg));scrollbar-width:none}
+.rt-tabs::-webkit-scrollbar{display:none}
+.rt-tab{background:none;border:0;color:var(--tx);font:inherit;font-size:13px;font-weight:500;padding:5px 8px;border-radius:8px;white-space:nowrap;cursor:pointer;opacity:.75;transition:all .15s}
+.rt-tab.on{opacity:1;font-weight:600;color:var(--ac);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.rt-pane{display:none}
+.rt-pane.on{display:block}
+.anim-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ac-min,132px),1fr));gap:10px;margin:8px 0}
+.anim-cards.dir-row{display:flex;flex-direction:row;overflow-x:auto;padding-bottom:6px}
+.anim-cards.dir-row .anim-card{flex:0 0 var(--ac-min,148px)}
+.anim-cards.dir-col{grid-template-columns:1fr}
+.anim-card{border:1.5px solid var(--bd);border-radius:12px;padding:6px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s;overflow:hidden;position:relative}
+.anim-card.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.anim-card.locked{opacity:.82}
+.anim-thumb{width:100%;height:100%;border:0;border-radius:9px;background:#fafaf8;display:block;pointer-events:none;filter:blur(2.5px) saturate(.75);transform:scale(1.03);transition:filter .35s ease,transform .35s ease}
+.anim-card.play .anim-thumb,.anim-card.on .anim-thumb{filter:none;transform:none}
+.anim-lock{position:absolute;top:10px;right:10px;background:rgba(22,22,22,.78);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:2}
+.anim-card .ac-ico{font-size:18px;display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:color-mix(in srgb,var(--tx) 4%,transparent);border-radius:9px}
+.anim-stage{position:relative;width:100%;aspect-ratio:var(--ac-ratio,4/3);height:auto;max-height:var(--ac-maxh,140px);border-radius:9px;overflow:hidden;background:#fafaf8}
+.anim-stage iframe{position:absolute;top:0;left:0;width:calc(100% / var(--ac-scale,.25));height:calc(100% / var(--ac-scale,.25));transform:scale(var(--ac-scale,.25));transform-origin:top left;border:0;pointer-events:none}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
+.asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
+.asset-item:hover{border-color:var(--ac)}
+.asset-item img{width:100%;height:64px;object-fit:cover;border-radius:7px;display:block}
+.asset-item span{display:block;font-size:11px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.img-preview-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.img-preview-row img{height:52px;width:52px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)}
+/* วงกลมหมุนโหลด (รองรับทั้งโหลดหน้าแรกและโหลดระหว่างเน็ตช้า) */
+.spn{width:42px;height:42px;border-radius:50%;border:4px solid color-mix(in srgb,var(--ac) 22%,transparent);border-top-color:var(--ac);animation:spin .8s linear infinite;margin:60px auto}
+.slow-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 12px;text-align:center}
+.slow-loader .spn{width:34px;height:34px;border-width:3.5px;margin:0}
+.net-banner{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);transform:translateX(-50%);z-index:92;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--bg) 96%,#000 4%);border:1px solid var(--bd);box-shadow:0 8px 24px rgba(0,0,0,.16);font-size:12.5px;color:var(--tx)}
+.net-banner .mini-spn{width:16px;height:16px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--ac) 25%,transparent);border-top-color:var(--ac);animation:spin .75s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+#bn{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;align-items:flex-end;padding:6px 4px calc(env(safe-area-inset-bottom,0px) + 6px);background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--bd)}
+#bn button{flex:1;max-width:110px;background:none;border:0;color:var(--mu);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;cursor:pointer}
+#bn button.on{color:var(--ac);font-weight:500}
+#bn img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+#bn .ctr{margin-top:-24px;color:var(--tx)}
+#bn .cc{width:56px;height:56px;border-radius:50%;background:var(--ac);color:var(--ac2);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.22);border:4px solid var(--bg)}
+#cb{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 82px);width:56px;height:56px;border-radius:50%;border:0;padding:0;z-index:49;background:var(--ac);color:var(--ac2);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.22);cursor:pointer;overflow:hidden}
+#cb img{width:100%;height:100%;object-fit:cover}
+#cp{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;max-width:780px;margin:0 auto}
+#cp .ch{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;border-bottom:1px solid var(--bd)}
+#cp .ch b{flex:1}
+#cm{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.mr{display:flex;align-items:flex-end;gap:6px;cursor:pointer}
+.mr.me{flex-direction:row-reverse}
+.bb{max-width:74%;background:var(--bd);border-radius:18px;padding:8px 13px;word-break:break-word}
+.bb.me{background:var(--ac);color:var(--ac2)}
+.bb img{max-width:100%;border-radius:10px;display:block;margin-bottom:4px}
+.bb small{display:block;opacity:.6;font-size:10px;text-align:right}
+.rq{font-size:12px;opacity:.75;border-left:3px solid currentColor;padding:2px 8px;margin-bottom:4px}
+.ca{border-radius:50%;object-fit:cover;background:var(--bd);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+#crp{padding:8px 14px;border-top:1px solid var(--bd);font-size:13px;display:none;justify-content:space-between;align-items:center;gap:8px}
+#cp .cr{display:flex;gap:8px;align-items:center;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--bd)}
+#cp .cr input{margin:0}
+.ct{display:flex;gap:12px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px}
+.ct button{flex:none;width:78px;background:none;border:0;color:var(--tx);font:inherit;font-size:12.5px;text-align:center;cursor:pointer;padding:0}
+.ct .ci2{width:64px;height:64px;border-radius:50%;background:var(--bd);display:flex;align-items:center;justify-content:center;margin:0 auto 4px;border:2px solid transparent;font-weight:600;overflow:hidden}
+.ct .ci2 img{width:100%;height:100%;object-fit:cover;display:block}
+.ct .on .ci2{border-color:var(--ac)}
+#bgv{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+body.hv{background:transparent}
+.hv .c,.hv header,.hv .nb,.hv #bn{background:transparent!important;backdrop-filter:none!important}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#fx span{position:absolute;top:-30px;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.cf{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+.cf i{position:absolute;top:-10px;width:8px;height:12px;animation:fall linear forwards}
+.sk{position:fixed;z-index:80;pointer-events:none;transform:translate(-50%,-50%);animation:sk .7s forwards}
+@keyframes sk{to{opacity:0;transform:translate(-50%,-150%) scale(1.6)}}
+#tpo{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);cursor:pointer;text-align:center;padding:24px}
+#tpo .ci{width:110px;height:110px;border-radius:50%;background:var(--ok);display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+#tpo h2{margin:0;font-size:26px;font-weight:600}
+#tpo .am{font-size:38px;font-weight:600;color:var(--ok)}
+body.view #tw,body.view .w,body.view #mo,body.view #bn,body.view #cb,body.view #fx{display:none!important}
+#viewer{display:none;position:fixed;inset:0;z-index:200;background:#fff}
+body.view #viewer{display:block}
+#vframe{width:100%;height:100%;border:0;display:block;background:#fff}
+#vmsg{padding:28px;text-align:center;color:#555}
+/* หน้าแตะแต่งเว็บ */
+#cce{position:fixed;inset:0;z-index:54;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#cce .top,#cce .bot{display:flex;gap:8px;align-items:center;padding:8px 12px}
+#cce .bot{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+#cce .bot .b{flex:1;border-radius:99px}
+#cce iframe.main{flex:1;width:100%;min-height:0;border:0;background:#fff}
+#cce .anim{max-height:42%;overflow:auto;padding:0 12px}
