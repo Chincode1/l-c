@@ -211,8 +211,8 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .anim-card.play .anim-thumb,.anim-card.on .anim-thumb{filter:none;transform:none}
 .anim-lock{position:absolute;top:10px;right:10px;background:rgba(22,22,22,.78);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px}
 .anim-card .ac-ico{font-size:18px;line-height:78px;height:78px;background:color-mix(in srgb,var(--tx) 4%,transparent);border-radius:9px}
-.pv-frame{width:100%;height:480px;border:1px solid var(--bd);border-radius:12px;background:#fff;display:block}
-.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.anim-stage{position:relative;width:100%;height:96px;border-radius:9px;overflow:hidden;background:#fafaf8}
+.anim-stage iframe{position:absolute;top:0;left:0;width:400%;height:400%;transform:scale(.25);transform-origin:top left;border:0;pointer-events:none}
 .asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
 .asset-item:hover{border-color:var(--ac)}
 .asset-item img{width:100%;height:64px;object-fit:cover;border-radius:7px;display:block}
@@ -1197,30 +1197,35 @@ function canUseAnim(a) {
   return true;
 }
 function animThumbDoc(a, active) {
-  const body = fillAnim(a, {}, true).replace(/position:fixed/g, "position:absolute");
-  return `<!DOCTYPE html><html><head><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fafaf8}#cc_v_skip{display:none!important}${active ? "" : "#cc_v_anim{animation:none!important}*{-webkit-animation-play-state:paused!important;animation-play-state:paused!important}"}</style></head><body>${body}</body></html>`;
+  const spec = animSpec(a);
+  const body = spec
+    ? fillAnim({ ...a, spec: { ...spec, imgSize: Math.min(240, +(spec.imgSize || 190)), fontSize: Math.min(34, +(spec.fontSize || 22)), duration: 999, autoClose: false } }, {}, true).replace(/position:fixed/g, "position:absolute")
+    : fillAnim(a, {}, true).replace(/position:fixed/g, "position:absolute");
+  const pauseCss = active ? "" : "*,*::before,*::after{animation-play-state:paused!important;-webkit-animation-play-state:paused!important}";
+  return `<!DOCTYPE html><html><head><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fafaf8}#cc_v_skip,.cc-m-skip{display:none!important}${pauseCss}</style></head><body>${body}</body></html>`;
 }
 function animFieldsHtml(a) {
   if (!a) return "";
   const v = (rtState && rtState.animVals) || {}, ks = animKeys(a.code);
   if (!ks.length) return "";
-  let h = "";
-  if (ks.includes("TEXT")) h += `<div class="fld-heading">ข้อความ</div><textarea id="ra_TEXT" oninput="rtSync()">${esc(v.TEXT ?? "")}</textarea>`;
-  if (ks.includes("IMG")) h += `<div class="fld-heading">รูป</div><input type="file" accept="image/*" onchange="rtAnimImg(this)"><input id="ra_IMGU" placeholder="หรือวางลิงก์รูป https://..." value="${esc(safeUrl(v.IMG) ? v.IMG : "")}" oninput="rtAnimUrl(this.value)">`;
-  if (ks.includes("COLOR")) h += `<div class="fld-heading">สี</div><input type="color" id="ra_COLOR" value="${esc(hx(v.COLOR, ANIM_DEF.COLOR))}" oninput="rtSync()">`;
-  if (ks.includes("SPEED")) h += `<div class="fld-heading">ความเร็ว</div><input type="range" id="ra_SPEED" min="0.5" max="2" step="0.1" value="${esc(v.SPEED || 1)}" oninput="rtSync()">`;
+  let h = `<div class="tpl-meta-box" style="margin-top:8px"><div class="fld-heading">ตั้งค่าเฉพาะของอนิเมชั่นนี้</div>`;
+  if (ks.includes("TEXT")) h += `<div class="fld-heading">ข้อความในอนิเมชั่น</div><textarea id="ra_TEXT" oninput="rtSync()">${esc(v.TEXT ?? "")}</textarea>`;
+  if (ks.includes("IMG")) h += `<div class="fld-heading">รูปในอนิเมชั่น</div><input type="file" accept="image/*" onchange="rtAnimImg(this)"><input id="ra_IMGU" placeholder="หรือวางลิงก์รูป https://..." value="${esc(safeUrl(v.IMG) ? v.IMG : "")}" oninput="rtAnimUrl(this.value)">`;
+  if (ks.includes("COLOR")) h += `<div class="fld-heading">สีในอนิเมชั่น</div><input type="color" id="ra_COLOR" value="${esc(hx(v.COLOR, ANIM_DEF.COLOR))}" oninput="rtSync()">`;
+  if (ks.includes("SPEED")) h += `<div class="fld-heading">ความเร็วอนิเมชั่น</div><input type="range" id="ra_SPEED" min="0.5" max="2" step="0.1" value="${esc(v.SPEED || 1)}" oninput="rtSync()">`;
   if (ks.includes("STYLE")) {
     const so = (a.styleOpts || "").split(",").map(x => x.trim()).filter(Boolean);
-    h += `<div class="fld-heading">แบบ</div><select id="ra_STYLE" onchange="rtSync()">${so.map(o => `<option ${v.STYLE === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    h += `<div class="fld-heading">แบบอนิเมชั่น</div><select id="ra_STYLE" onchange="rtSync()">${so.map(o => `<option ${v.STYLE === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
   }
-  return h;
+  return h + `</div>`;
 }
 function animBoxHtml(rec) {
   const ok = allowedAnims(products.find(p => p.id === rec.pid));
   if (!ok.length) return "";
   const cur = anims.find(x => x.id === rtState.animId);
   return `<div class="tpl-meta-box">
-    <div class="mu" style="margin-bottom:6px">แตะเพื่อเปิดเล่นอนิเมชั่นแบบเรียลไทม์ (ภาพนิ่ง/เบลอก่อนกด)</div>
+    <div class="fld-heading">แอนิเมชันตอนเข้าเว็บ</div>
+    <div class="mu" style="margin-bottom:6px">ย่อสเกล 100% ให้เห็นทั้งฉาก — แตะเพื่อเปิดเล่น (เบลอ/ภาพนิ่งก่อนกด)</div>
     <div class="anim-cards">
       <div class="anim-card ${!rtState.animId ? "on" : ""}" data-aid="" onclick="rtAnimSelect('',this)">
         <div class="ac-ico">🚫</div>
@@ -1232,7 +1237,7 @@ function animBoxHtml(rec) {
         const lbl = reqRole === "custom" ? (a.reqLabel || "ยศ") : reqRole.toUpperCase();
         return `<div class="anim-card ${on ? "on play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
           ${unlocked ? "" : `<span class="anim-lock">🔒 ${esc(lbl)}</span>`}
-          <iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, on))}"></iframe>
+          <div class="anim-stage"><iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, on))}"></iframe></div>
         </div>`;
       }).join("")}
     </div>
