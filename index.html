@@ -1067,7 +1067,9 @@ window.saveAnimCardLayout = async () => {
       animCardRatio: $("#ac_ratio")?.value || "4/3",
       animCardMinW: +($("#ac_minw")?.value || 132),
       animCardMaxH: +($("#ac_maxh")?.value || 140),
-      animCardScale: $("#ac_scale")?.value || "0.25"
+      animCardScale: $("#ac_scale")?.value || "0.25",
+      animThumbMode: $("#ac_thumb_mode")?.value || "click",
+      rtLayout: $("#ac_rt_pos")?.value || site.rtLayout || "right"
     };
     site = { ...site, ...patch };
     await D("settings/site").set(patch, { merge: true });
@@ -1090,6 +1092,8 @@ function animMgrUI() {
   const curMinW = Math.min(340, Math.max(96, +(site.animCardMinW || 132)));
   const curMaxH = Math.min(320, Math.max(72, +(site.animCardMaxH || 140)));
   const curScale = ["0.25", "0.35", "0.5", "0.75", "1"].includes(String(site.animCardScale || "")) ? String(site.animCardScale) : "0.25";
+  const curThumbMode = site.animThumbMode === "live" ? "live" : "click";
+  const curRtPos = ["right", "bottom", "left", "top", "tabs"].includes(site.rtLayout) ? site.rtLayout : "right";
   const rows = anims.map(x => `<div class="rw"><div><b>${esc(x.name)}</b> <span class="chip">${x.kind === "code" ? "โค้ด" : "มินิมอล"}</span>${x.reqRole && x.reqRole !== "all" ? ` <span class="chip ok">ยศ: ${esc(x.reqRole === "custom" ? (x.reqLabel || "กำหนดเอง") : x.reqRole)}</span>` : ""}<div class="mu">ช่อง: ${x.kind === "code" ? (animKeys(x.code).join(", ") || "ไม่มี (เล่นอย่างเดียว)") : (((x.spec && x.spec.imgs && x.spec.imgs.length) || 0) + " รูป · " + esc((x.spec && x.spec.motion) || "zoom"))}</div></div><span class="ac"><button class="b s sm" onclick="prevAnim('${esc(x.id)}')">ตัวอย่าง</button><button class="b s sm" onclick="editAnim('${esc(x.id)}')">แก้ไข</button><button class="b d sm" onclick="delAnim('${esc(x.id)}')">ลบ</button></span></div>`).join("") || '<span class="mu">ยังไม่มีอนิเมชั่น</span>';
   return `<div class="c"><h3>ตั้งค่ากรอบโชว์อนิเมชั่น (ตอนลูกค้าเลือก)</h3>
     <div class="g" style="grid-template-columns:repeat(2,1fr);gap:8px">
@@ -1097,7 +1101,9 @@ function animMgrUI() {
       <div><label class="mu">อัตราส่วนภาพ</label><select id="ac_ratio">${[["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9:16"]].map(([k, l]) => `<option value="${k}" ${curRatio === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div><label class="mu">ความกว้างการ์ดขั้นต่ำ (px)</label><input id="ac_minw" type="number" min="96" max="340" value="${curMinW}"></div>
       <div><label class="mu">ความสูงสูงสุดของกรอบ (px)</label><input id="ac_maxh" type="number" min="72" max="320" value="${curMaxH}"></div>
-      <div style="grid-column:1/-1"><label class="mu">ขนาดย่อสเกลพรีวิว</label><select id="ac_scale">${[["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]].map(([k, l]) => `<option value="${k}" ${curScale === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label class="mu">ขนาดย่อสเกลพรีวิว</label><select id="ac_scale">${[["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]].map(([k, l]) => `<option value="${k}" ${curScale === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label class="mu">โหมดการ์ดอนิเมชั่น</label><select id="ac_thumb_mode">${[["click", "ภาพนิ่ง/เบลอ กดแล้วเล่น"], ["live", "เล่นเรียลไทม์ตลอด"]].map(([k, l]) => `<option value="${k}" ${curThumbMode === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div style="grid-column:1/-1"><label class="mu">ตำแหน่งกรอบตัวอย่างเรียลไทม์ใหญ่</label><select id="ac_rt_pos">${[["bottom", "ด้านล่าง"], ["right", "ด้านขวา"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ"]].map(([k, l]) => `<option value="${k}" ${curRtPos === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     </div>
     <button class="b f" onclick="saveAnimCardLayout()">บันทึกกรอบโชว์อนิเมชั่น</button>
   </div>
@@ -1257,10 +1263,11 @@ function animBoxHtml(rec) {
   const minW = Math.min(340, Math.max(96, +(site.animCardMinW || 132)));
   const maxH = Math.min(320, Math.max(72, +(site.animCardMaxH || 140)));
   const scale = ["0.25", "0.35", "0.5", "0.75", "1"].includes(String(site.animCardScale || "")) ? String(site.animCardScale) : "0.25";
+  const liveMode = site.animThumbMode === "live";
   const styleVars = `--ac-min:${minW}px;--ac-ratio:${ratio};--ac-maxh:${maxH}px;--ac-scale:${scale}`;
   return `<div class="tpl-meta-box">
     <div class="fld-heading">แอนิเมชันตอนเข้าเว็บ</div>
-    <div class="mu" style="margin-bottom:6px">แตะเพื่อเปิดเล่น (เบลอ/ภาพนิ่งก่อนกด)</div>
+    <div class="mu" style="margin-bottom:6px">${liveMode ? "แสดงตัวอย่างแบบเรียลไทม์" : "แตะเพื่อเปิดเล่น (ภาพนิ่ง/เบลอก่อนกด)"}</div>
     <div class="anim-cards dir-${dir}" style="${styleVars}">
       <div class="anim-card ${!rtState.animId ? "on" : ""}" data-aid="" onclick="rtAnimSelect('',this)">
         <div class="anim-stage"><div class="ac-ico">🚫</div></div>
@@ -1268,11 +1275,12 @@ function animBoxHtml(rec) {
       ${ok.map(a => {
         const unlocked = canUseAnim(a);
         const on = a.id === rtState.animId;
+        const playThumb = liveMode || on;
         const reqRole = String(a.reqRole || "all");
         const lbl = reqRole === "custom" ? (a.reqLabel || "ยศ") : reqRole.toUpperCase();
-        return `<div class="anim-card ${on ? "on play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
+        return `<div class="anim-card ${on ? "on play" : ""} ${liveMode ? "play" : ""} ${unlocked ? "" : "locked"}" data-aid="${esc(a.id)}" onclick="rtAnimSelect('${esc(a.id)}',this)">
           ${unlocked ? "" : `<span class="anim-lock">🔒 ${esc(lbl)}</span>`}
-          <div class="anim-stage"><iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, on))}"></iframe></div>
+          <div class="anim-stage"><iframe class="anim-thumb" sandbox="allow-scripts" srcdoc="${esc(animThumbDoc(a, playThumb))}"></iframe></div>
         </div>`;
       }).join("")}
     </div>
@@ -1288,15 +1296,16 @@ window.rtAnimSelect = (id, el) => {
       return say("อนิเมชั่นนี้ล็อกสำหรับยศ " + lbl);
     }
   }
+  const liveMode = site.animThumbMode === "live";
   rtState.animId = id;
   rtState.animVals = {};
   document.querySelectorAll(".anim-card").forEach(c => {
     const isSel = c.dataset.aid === id;
     c.classList.toggle("on", isSel);
-    c.classList.toggle("play", isSel && !!id);
+    c.classList.toggle("play", liveMode || (isSel && !!id));
     const fr = c.querySelector(".anim-thumb");
     const ax = anims.find(x => x.id === c.dataset.aid);
-    if (fr && ax) fr.srcdoc = animThumbDoc(ax, isSel && !!id);
+    if (fr && ax) fr.srcdoc = animThumbDoc(ax, liveMode || (isSel && !!id));
   });
   const a = anims.find(x => x.id === id);
   const fEl = $("#rt_anim_fields");
