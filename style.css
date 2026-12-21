@@ -263,10 +263,6 @@ body.view #viewer{display:block}
 #cce iframe.main{flex:1;width:100%;min-height:0;border:0;background:#fff}
 #cce .anim{max-height:42%;overflow:auto;padding:0 12px}
 
-/* ===== มินิมอล ===== */
-#app.mu{min-height:90vh;display:flex;flex-direction:column;justify-content:center;align-items:center}
-.spn{width:32px;height:32px;border-width:2px;margin:0 auto}
-.c{background:transparent;box-shadow:none}
-.steps{display:flex;gap:6px;padding:8px 12px;font-size:12px;background:var(--bg);color:var(--mu)}
-.steps span{flex:1;border-top:2px solid var(--bd);padding-top:4px}.steps .on{border-color:var(--tx);color:var(--tx)}
-#mo textarea{width:100%;min-height:180px;font:12px monospace}
+/* วงโหลดกลางจอ แบบมินิมอล */
+.spn{position:fixed;top:50%;left:50%;margin:-21px 0 0 -21px;width:42px;height:42px;border-width:3px}
+#load_hint{display:none}
