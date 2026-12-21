@@ -37,55 +37,6 @@ const lum = h => {
 const redNote = (txt, title = "หมายเหตุ") => txt ? `<div class="note-red"><b class="nh">${esc(title)}</b>${esc(txt)}</div>` : "";
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u.trim() : "";
 
-/* ===== ตัวช่วยความเสถียร & วงกลมหมุนตอนเน็ตช้า ===== */
-let slowTimer = null, isSyncing = false;
-function readCache(key) {
-  try {
-    const raw = LS.get("cache_" + key);
-    if (!raw) return null;
-    const obj = JSON.parse(raw);
-    return obj && typeof obj === "object" ? obj.data : null;
-  } catch (e) { return null; }
-}
-function writeCache(key, data) {
-  try { LS.set("cache_" + key, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
-}
-function setNetSpinner(show, text = "เน็ตช้า กำลังโหลดข้อมูล...") {
-  let el = $("#net_loader");
-  if (!show) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "net_loader";
-    el.className = "net-banner";
-    document.body.appendChild(el);
-  }
-  el.innerHTML = `<span class="mini-spn"></span><span>${esc(text)}</span>`;
-}
-function startSlowWatch(label = "เน็ตช้า กำลังโหลดข้อมูล...") {
-  clearTimeout(slowTimer);
-  slowTimer = setTimeout(() => { if (isSyncing) setNetSpinner(true, label); }, 1800);
-}
-function stopSlowWatch() {
-  clearTimeout(slowTimer);
-  slowTimer = null;
-  setNetSpinner(false);
-}
-function spinnerBox(label = "กำลังโหลด...") {
-  return `<div class="slow-loader"><div class="spn"></div><div class="mu">${esc(label)}</div></div>`;
-}
-async function safeGetDoc(ref, ms = 9000) {
-  try {
-    const snap = await withTimeout(ref.get(), ms);
-    return snap.exists ? snap.data() : null;
-  } catch (e) { return null; }
-}
-async function safeGetCol(query, ms = 9000) {
-  try {
-    const snap = await withTimeout(query.get(), ms);
-    return snap.docs.map(x => ({ id: x.id, ...x.data() }));
-  } catch (e) { return null; }
-}
-
 let me = null, site = {}, products = [], reviews = [], assets = [], cart = [];
 let anims = [];
 let wal = { credits: 0, orders: [], editQuota: {}, transferredIn: [] };
@@ -121,8 +72,6 @@ async function ensureProdCode(p) {
   let c = getProdTplCode(p);
   if (c) return c;
   if (OK && p.shareId) {
-    isSyncing = true;
-    startSlowWatch("เน็ตช้า กำลังดึงโค้ดตัวอย่าง...");
     try {
       const snap = await withTimeout(D("shares/" + p.shareId).get(), 8000);
       if (snap.exists && snap.data().html) {
@@ -131,10 +80,7 @@ async function ensureProdCode(p) {
         if (isAdm() && canDo("prod") && p.id) D("products/" + p.id).update({ tpl: c }).catch(() => {});
         return c;
       }
-    } catch (e) {} finally {
-      isSyncing = false;
-      stopSlowWatch();
-    }
+    } catch (e) {}
   }
   return "";
 }
@@ -338,7 +284,7 @@ async function routeHash() {
   if (!ref) { document.body.classList.remove("view"); return false; }
   document.body.classList.add("view");
   $("#vmsg").hidden = false;
-  $("#vmsg").innerHTML = spinnerBox("กำลังโหลดหน้าเว็บ...");
+  $("#vmsg").textContent = "กำลังโหลดหน้าเว็บ...";
   $("#vframe").hidden = true;
   try {
     let html = "";
@@ -459,83 +405,35 @@ function compactWalletDoc(raw) {
   };
 }
 
-function hydrateFromCache() {
-  const cSite = readCache("site");
-  const cProds = readCache("products");
-  const cRevs = readCache("reviews");
-  const cAssets = readCache("assets");
-  const cAnims = readCache("anims");
-  let had = false;
-  if (cSite) { site = cSite; theme(); had = true; }
-  if (Array.isArray(cProds)) { products = cProds; had = true; }
-  if (Array.isArray(cRevs)) { reviews = cRevs; had = true; }
-  if (Array.isArray(cAssets)) { assets = cAssets; had = true; }
-  if (Array.isArray(cAnims)) { anims = cAnims; had = true; }
+async function load() {
+  const g = async q => (await withTimeout(q.get(), 10000).catch(() => ({ docs: [] }))).docs.map(x => ({ id: x.id, ...x.data() }));
+  const s = await withTimeout(D("settings/site").get(), 10000).catch(() => ({ exists: false }));
+  site = s.exists ? s.data() : {};
+  theme();
+  [products, reviews, assets, anims] = await Promise.all([g(C("products")), g(C("reviews")), g(C("assets")), g(C("anims"))]);
   if (me && !isAdm()) {
-    const cWal = readCache("wal_" + me.u);
-    if (cWal) wal = compactWalletDoc(cWal);
-    const cTops = readCache("tops_" + me.u);
-    if (Array.isArray(cTops)) tops = cTops;
+    const a = await withTimeout(D("accounts/" + me.u).get(), 8000).catch(() => ({ exists: false }));
+    if (a.exists) {
+      const ad = a.data();
+      me.dn = ad.dn; me.av = ad.av; me.badge = ad.badge; me.badgeLabel = ad.badgeLabel; me.frame = ad.frame; me.frameColor = ad.frameColor;
+    }
+    const w = await withTimeout(D("wallets/" + me.u).get(), 8000).catch(() => ({ exists: false }));
+    wal = compactWalletDoc(w.exists ? w.data() : {});
+    tops = (await g(C("topups").where("u", "==", me.u))).sort((a, b) => b.at - a.at);
   }
-  return had;
-}
-
-async function load(options = {}) {
-  const silent = !!options.silent;
-  if (!silent) { isSyncing = true; startSlowWatch("เน็ตช้า กำลังซิงก์ข้อมูลร้าน..."); }
-  try {
-    const sData = await safeGetDoc(D("settings/site"), 9000);
-    if (sData) { site = sData; writeCache("site", site); }
-    theme();
-
-    const [pDocs, rDocs, aDocs, anDocs] = await Promise.all([
-      safeGetCol(C("products"), 9000),
-      safeGetCol(C("reviews"), 9000),
-      safeGetCol(C("assets"), 9000),
-      safeGetCol(C("anims"), 9000)
-    ]);
-    if (pDocs) { products = pDocs; writeCache("products", products); }
-    if (rDocs) { reviews = rDocs; writeCache("reviews", reviews); }
-    if (aDocs) { assets = aDocs; writeCache("assets", assets); }
-    if (anDocs) { anims = anDocs; writeCache("anims", anims); }
-
-    if (me && !isAdm()) {
-      const ad = await safeGetDoc(D("accounts/" + me.u), 8000);
-      if (ad) {
-        me.dn = ad.dn; me.av = ad.av; me.badge = ad.badge; me.badgeLabel = ad.badgeLabel; me.frame = ad.frame; me.frameColor = ad.frameColor;
-      }
-      const wd = await safeGetDoc(D("wallets/" + me.u), 8000);
-      if (wd) {
-        wal = compactWalletDoc(wd);
-        writeCache("wal_" + me.u, wal);
-      }
-      const tpDocs = await safeGetCol(C("topups").where("u", "==", me.u), 8000);
-      if (tpDocs) {
-        tops = tpDocs.sort((a, b) => b.at - a.at);
-        writeCache("tops_" + me.u, tops);
-      }
+  if (isAdm()) {
+    const a = await withTimeout(D("admins/admin").get(), 8000).catch(() => ({ exists: false }));
+    if (a.exists && isMainAdm()) {
+      const ad = a.data();
+      me.dn = ad.dn; me.av = ad.av; me.badge = ad.badge || "admin"; me.badgeLabel = ad.badgeLabel || ""; me.frame = ad.frame || "none"; me.frameColor = ad.frameColor || "";
     }
-    if (isAdm()) {
-      const ad = await safeGetDoc(D("admins/admin"), 8000);
-      if (ad && isMainAdm()) {
-        me.dn = ad.dn; me.av = ad.av; me.badge = ad.badge || "admin"; me.badgeLabel = ad.badgeLabel || ""; me.frame = ad.frame || "none"; me.frameColor = ad.frameColor || "";
-      }
-      const jobs = [
-        safeGetCol(C("topups"), 9000),
-        safeGetCol(C("keys"), 9000),
-        safeGetCol(C("accounts"), 9000),
-        safeGetCol(C("wallets"), 9000)
-      ];
-      if (isMainAdm()) jobs.push(safeGetCol(C("subadmins"), 9000));
-      const [tp, ky, ac, wl, sb] = await Promise.all(jobs);
-      if (tp) tops = tp.sort((a, b) => b.at - a.at);
-      if (ky) keys = ky;
-      if (ac) accts = ac;
-      if (wl) wals = wl.map(x => ({ id: x.id, ...compactWalletDoc(x) }));
-      if (sb) subadmins = sb;
-    }
-  } finally {
-    if (!silent) { isSyncing = false; stopSlowWatch(); }
+    const jobs = [g(C("topups")), g(C("keys")), g(C("accounts")), g(C("wallets"))];
+    if (isMainAdm()) jobs.push(g(C("subadmins")));
+    const [tp, ky, ac, wl, sb] = await Promise.all(jobs);
+    tops = tp.sort((a, b) => b.at - a.at);
+    keys = ky; accts = ac;
+    wals = wl.map(x => ({ id: x.id, ...compactWalletDoc(x) }));
+    if (isMainAdm()) subadmins = sb;
   }
 }
 function liveWallet() {
@@ -546,7 +444,6 @@ function liveWallet() {
     unW = D("wallets/" + me.u).onSnapshot(s => {
       if (!s.exists) return;
       const d = compactWalletDoc(s.data());
-      writeCache("wal_" + me.u, d);
       const c = d.credits;
       if (prevC !== null && c > prevC) topDone(c - prevC);
       prevC = c;
@@ -564,7 +461,6 @@ async function doAuth(up) {
   if (!/^[A-Za-z0-9_.-]{4,30}$/.test(u)) return say("ชื่อผู้ใช้ 4-30 ตัว (A-Z a-z 0-9 _ . -)");
   if (pw.length < 4) return say("รหัสผ่านอย่างน้อย 4 ตัว");
   if (adm && up) return say("ชื่อนี้ใช้ไม่ได้");
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังตรวจสอบบัญชี...");
   try {
     if (adm) {
       const s = await withTimeout(D("admins/admin").get(), 10000);
@@ -603,7 +499,6 @@ async function doAuth(up) {
     closeM(); await load(); liveWallet(); render();
     say(up ? "สมัครสำเร็จ" : "เข้าสู่ระบบสำเร็จ", 1);
   } catch (e) { say(ERR(e)); }
-  finally { isSyncing = false; stopSlowWatch(); }
 }
 function logout() {
   if (unW) { unW(); unW = null; }
@@ -709,7 +604,7 @@ function SCH() {
       ["s", "cs", "สไตล์การ์ดสินค้า", [["plain", "ธรรมดา"], ["color", "ขอบสี"], ["rb", "ขอบรุ้งเคลื่อนไหว"], ["glass", "โดมแก้ว"], ["ios", "แบบ iPhone"]]],
       ["c", "cbd", "สีขอบ (ใช้กับสไตล์ขอบสี)", "#0f766e"],
       ["r", "tile", "ขนาดการ์ด (px)", 156, 110, 260, 10],
-      ["s", "ratio", "สัดส่วนรูป", [["1/1", "1:1"], ["4/5", "4:5"], ["3/4", "3:4"], ["16/9", "16/9"]]],
+      ["s", "ratio", "สัดส่วนรูป", [["1/1", "1:1"], ["4/5", "4:5"], ["3/4", "3/4"], ["16/9", "16/9"]]],
       ["s", "sort", "เรียงสินค้า", [["new", "ล่าสุดก่อน"], ["hot", "มาแรงก่อน"], ["lo", "ราคาต่ำ → สูง"], ["hi", "ราคาสูง → ต่ำ"]]]
     ],
     anim: [
@@ -763,7 +658,6 @@ function fld(t, k, l, a, mn, mx, st) {
 window.clearSiteImg = async k => {
   try {
     site = { ...site, [k]: "" };
-    writeCache("site", site);
     await D("settings/site").set({ [k]: "" }, { merge: true });
     render(); say("ลบรูปแล้ว", 1);
   } catch (e) { say(ERR(e)); }
@@ -788,7 +682,6 @@ async function saveForm(k) {
       }
     }
     site = { ...site, ...patch };
-    writeCache("site", site);
     theme(site); bgv(); fxInit(); chatBtn();
     render();
     say("บันทึกแล้ว", 1);
@@ -900,7 +793,6 @@ window.saveAnimCardLayout = async () => {
       rtLayout: $("#ac_rt_pos")?.value || site.rtLayout || "right"
     };
     site = { ...site, ...patch };
-    writeCache("site", site);
     await D("settings/site").set(patch, { merge: true });
     render();
     say("บันทึกกรอบโชว์อนิเมชั่นแล้ว", 1);
@@ -1243,7 +1135,6 @@ window.uploadAsset = async () => {
     const url = await pic(f, 600, !!$("#as_rm")?.checked);
     const ref = await C("assets").add({ name, url, at: Date.now() });
     assets.unshift({ id: ref.id, name, url, at: Date.now() });
-    writeCache("assets", assets);
     render(); say("เพิ่มรูปลงคลังแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 };
@@ -1251,7 +1142,6 @@ window.delAsset = async id => {
   try {
     await D("assets/" + id).delete();
     assets = assets.filter(a => a.id !== id);
-    writeCache("assets", assets);
     render(); say("ลบรูปแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 };
@@ -1273,7 +1163,6 @@ window.saveCatImg = async c => {
     const dataUrl = await pic(f, 240);
     const next = { ...(site.catImg || {}), [c]: dataUrl };
     site.catImg = next;
-    writeCache("site", site);
     await D("settings/site").set({ catImg: next }, { merge: true });
     render(); say("บันทึกรูปหมวดหมู่แล้ว", 1);
   } catch (e) { say(ERR(e)); }
@@ -1282,7 +1171,6 @@ window.delCatImg = async c => {
   try {
     const next = { ...(site.catImg || {}) }; delete next[c];
     site.catImg = next;
-    writeCache("site", site);
     await D("settings/site").set({ catImg: next }, { merge: true });
     render(); say("ลบรูปหมวดหมู่แล้ว", 1);
   } catch (e) { say(ERR(e)); }
@@ -1310,9 +1198,7 @@ function plist() {
 }
 function grid() {
   const L = plist();
-  if (L.length) return `<div class="g s-${site.cs || "plain"}">${L.map(card).join("")}</div>`;
-  if (isSyncing) return `<div class="c">${spinnerBox("เน็ตช้า กำลังโหลดสินค้า...")}</div>`;
-  return '<div class="c mu">ไม่พบสินค้า</div>';
+  return L.length ? `<div class="g s-${site.cs || "plain"}">${L.map(card).join("")}</div>` : '<div class="c mu">ไม่พบสินค้า</div>';
 }
 function shopUI() {
   const cs = cats(), cImg = site.catImg || {};
@@ -1395,7 +1281,7 @@ function productDetailPageUI(id) {
 
   const liveBox = hasPreview ? `<div class="c">
       <div class="r" style="margin-bottom:8px"><h3 style="margin:0">ตัวอย่างหน้าตาเว็บ (เรียลไทม์)</h3><button class="b s sm" onclick="previewProd('${p.id}')">${ico("expand")} เต็มจอ</button></div>
-      <div id="pv_msg">${spinnerBox("กำลังโหลดตัวอย่าง...")}</div>
+      <div id="pv_msg" class="mu">กำลังโหลดตัวอย่าง...</div>
       <iframe id="pv_frame" class="pv-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="ตัวอย่างเว็บ"></iframe>
       <div class="mu" style="margin-top:6px">ตัวอย่างนี้คือเว็บเดียวกับที่คุณจะได้รับ หลังซื้อจะแก้ข้อความ/รูปเองได้</div>
     </div>` : "";
@@ -1449,7 +1335,6 @@ window.addReview = async id => {
     };
     const ref = await C("reviews").add(doc);
     reviews.unshift({ id: ref.id, ...doc });
-    writeCache("reviews", reviews);
     render(); say("บันทึกรีวิวแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 };
@@ -1463,7 +1348,6 @@ window.sendReviewReply = async (pid, rid) => {
     const nextReplies = [...(Array.isArray(rv.replies) ? rv.replies : []), reply];
     await D("reviews/" + rid).update({ replies: nextReplies });
     rv.replies = nextReplies;
-    writeCache("reviews", reviews);
     render(); say("ตอบกลับรีวิวแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 };
@@ -1513,7 +1397,6 @@ async function buy(id) {
   if (!me) { authUI(0); return say("เข้าสู่ระบบก่อนสั่งซื้อ"); }
   if (busy) return; busy = true; const b = $("#bb"); if (b) b.disabled = true;
   let noMoney = false;
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังดำเนินการสั่งซื้อ...");
   try {
     const lp = products.find(x => x.id === id);
     const localCode = lp ? await ensureProdCode(lp) : "";
@@ -1546,7 +1429,7 @@ async function buy(id) {
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
     else { if (b) b.disabled = false; say(ERR(e)); }
-  } finally { busy = false; isSyncing = false; stopSlowWatch(); }
+  } finally { busy = false; }
 }
 
 window.payCartWithCredits = async total => {
@@ -1554,7 +1437,6 @@ window.payCartWithCredits = async total => {
   if (+(wal.credits || 0) < total) return goTopUpInsufficient();
   if (busy) return; busy = true;
   let noMoney = false;
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังชำระเงิน...");
   try {
     const localCodes = {};
     for (const it of cart) {
@@ -1606,7 +1488,7 @@ window.payCartWithCredits = async total => {
   } catch (e) {
     if (noMoney) goTopUpInsufficient();
     else say(ERR(e));
-  } finally { busy = false; isSyncing = false; stopSlowWatch(); }
+  } finally { busy = false; }
 };
 
 function getOrderRecord(id) {
@@ -1937,7 +1819,6 @@ window.rtGenerateLink = async () => {
   if (!rtState || !me) return;
   const btn = $("#rt_gen_btn");
   if (btn) btn.disabled = true;
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังสร้างลิงก์เว็บ...");
   try {
     const entry = getOrderRecord(rtState.oid); if (!entry) return;
     const q = getOrderQuota(entry);
@@ -1964,7 +1845,7 @@ window.rtGenerateLink = async () => {
   } catch (e) {
     say(ERR(e));
     if (btn) btn.disabled = false;
-  } finally { isSyncing = false; stopSlowWatch(); }
+  }
 };
 
 window.openGiftEditModal = oid => {
@@ -2040,28 +1921,23 @@ async function sendSlip() {
   const a = +($("#ta").value || 0), f = $("#ts").files[0];
   if (!(a > 0)) return say("กรอกจำนวนเงิน"); if (!f) return say("แนบสลิป");
   if (busy) return; busy = true; const b = $("#tb"); if (b) b.disabled = true;
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังส่งสลิป...");
   try {
     await D("topups/" + rs()).set({ u: me.u, amount: a, img: await pic(f, 700), at: Date.now(), status: "pending" });
     await load(); render(); say("แจ้งโอนแล้ว รอแอดมินตรวจสอบ", 1); showTopDonePopup("ส่งสลิปเรียบร้อยแล้ว");
-  } catch (e) { if (b) b.disabled = false; say(ERR(e)); }
-  finally { busy = false; isSyncing = false; stopSlowWatch(); }
+  } catch (e) { if (b) b.disabled = false; say(ERR(e)); } finally { busy = false; }
 }
 window.sendTM = async () => {
   const a = +($("#tma").value || 0), f = $("#tms").files[0], l = ($("#tml").value || "").trim();
   if (!(a > 0)) return say("กรอกจำนวนเงิน"); if (!f) return say("แนบสลิป");
   if (busy) return; busy = true;
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังส่งข้อมูล...");
   try {
     await D("topups/" + rs()).set({ u: me.u, amount: a, link: l, img: await pic(f, 700), at: Date.now(), status: "pending", method: "truemoney" });
     await load(); render(); say("แจ้งเติมเงิน TrueMoney แล้ว", 1); showTopDonePopup("ส่งข้อมูลเรียบร้อยแล้ว");
-  } catch (e) { say(ERR(e)); }
-  finally { busy = false; isSyncing = false; stopSlowWatch(); }
+  } catch (e) { say(ERR(e)); } finally { busy = false; }
 };
 async function redeem() {
   const c = $("#k").value.trim().toUpperCase(); if (!c) return say("กรอกคีย์");
   if (busy) return; busy = true;
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังตรวจสอบคีย์...");
   try {
     let val = 0;
     await withTimeout(R.runTransaction(async t => {
@@ -2073,8 +1949,7 @@ async function redeem() {
       t.set(wr, { credits: x.credits + val, orders: x.orders, editQuota: x.editQuota, transferredIn: x.transferredIn });
     }), 15000);
     await load(); render(); topDone(val); confetti(); setTimeout(() => showTopDonePopup("เติมเงินสำเร็จแล้ว"), 1800);
-  } catch (e) { say(ERR(e)); }
-  finally { busy = false; isSyncing = false; stopSlowWatch(); }
+  } catch (e) { say(ERR(e)); } finally { busy = false; }
 }
 
 const RX = /(\/\/[^\n]*|<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(function|var|let|const|return|if|else|for|while|new|async|await|class|try|catch|throw|switch|case|break|true|false|null|this|document|window)\b|(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s)?|#[0-9a-fA-F]{3,8}\b)|([\w-]+)(?=\s*[:=](?!=))/g;
@@ -2422,7 +2297,6 @@ async function saveProd(id) {
     };
     if (id) { await D("products/" + id).update(d); Object.assign(existing, d); }
     else { const ref = await C("products").add({ ...d, at: Date.now() }); products.unshift({ id: ref.id, ...d, at: Date.now() }); }
-    writeCache("products", products);
     closeM(); render(); say("บันทึกแล้ว", 1);
   } catch (e) { say(ERR(e)); }
 }
@@ -2621,84 +2495,121 @@ window.changePw = async () => {
   } catch (e) { say(ERR(e)); }
 };
 
-function bgv() {
-  let e = $("#bgv");
-  const u = site.bgv && /^https:\/\//.test(site.bgv) ? site.bgv : "";
-  if (!u) { if (e) e.remove(); document.body.classList.remove("hv"); return; }
-  if (!e) { e = document.createElement("video"); e.id = "bgv"; e.muted = e.loop = e.autoplay = e.playsInline = true; e.setAttribute("playsinline", ""); document.body.prepend(e); }
-  if (e.src !== u) e.src = u; document.body.classList.add("hv");
+let CU = null, UN = null, RE = null, RM = {}, TK = 0, adm = {}, cus = {};
+const tm = t => new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+const avh = (o, s) => o && o.av ? `<img class="ca" style="width:${s}px;height:${s}px" src="${esc(o.av)}">` : `<div class="ca" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .42)}px">${esc(((o && (o.dn || o.u)) || "?")[0].toUpperCase())}</div>`;
+async function getAv(u) {
+  try {
+    const s = await withTimeout(D(u == "admin" ? "admins/admin" : "accounts/" + u).get(), 6000), d = s.exists ? s.data() : {};
+    return { u, av: d.av || (u == "admin" ? site.logo || "" : ""), dn: d.dn || "" };
+  } catch (e) { return { u, av: "", dn: "" }; }
 }
-let fxK = "";
+function shell(title, peer, back, inp) {
+  UN && UN(); UN = null; $("#cp")?.remove(); TK++;
+  const p = document.createElement("div"); p.id = "cp";
+  p.innerHTML = `<div class="ch">${back ? `<button class="ib" onclick="chatList()">←</button>` : ""}<span style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">${peer ? avh(peer, 36) : ""}<b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</b></span><button class="ib" onclick="chatClose()">${ico("close")}</button></div><div id="cm"></div>${inp ? `<div id="crp"></div><div class="cr"><label class="ib" style="cursor:pointer">${ico("tag")}<input type="file" id="cf" accept="image/*" hidden></label><input id="ci" placeholder="พิมพ์ข้อความ" onkeydown="if(event.key=='Enter')chatSend()"><button class="b sm" onclick="chatSend()">ส่ง</button></div>` : ""}`;
+  document.body.appendChild(p);
+}
+window.chatClose = () => { UN && UN(); UN = null; $("#cp")?.remove(); };
+window.chatOpen = async u => {
+  CU = u; RE = null;
+  const [A, P] = await Promise.all([getAv(isAdm() ? "admin" : me.u), getAv(isAdm() ? u : "admin")]);
+  adm = isAdm() ? A : P; cus = isAdm() ? P : A;
+  shell(P.dn || (isAdm() ? u : nm() || "แชท"), P, isAdm(), 1);
+  const my = TK;
+  UN = C("chat").where("u", "==", u).onSnapshot(s => {
+    if (my != TK) return; const m = $("#cm"); if (!m) return;
+    const L = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
+    RM = Object.fromEntries(L.map(x => [x.id, x]));
+    m.innerHTML = L.map((x, i) => {
+      const mine = (x.from == "admin") == isAdm(), who = x.from == "admin" ? adm : cus, n = L[i + 1], last = !n || n.from != x.from;
+      return `<div class="mr ${mine ? "me" : ""}" onclick="chatRe('${x.id}')">${last ? avh(who, 28) : '<span style="width:28px;flex:none"></span>'}<div class="bb ${mine ? "me" : ""}">${x.re ? `<div class="rq">${esc(x.re.n)}: ${esc(x.re.t)}</div>` : ""}${x.img ? `<img src="${esc(x.img)}">` : ""}${x.t ? `<div>${esc(x.t)}</div>` : ""}<small>${tm(x.at)}</small></div></div>`;
+    }).join("") || '<div class="mu" style="text-align:center">เริ่มคุยได้เลย</div>';
+    m.scrollTop = m.scrollHeight;
+  }, () => {});
+};
+window.chatRe = id => {
+  const x = RM[id]; if (!x) return;
+  const n = x.from == "admin" ? (adm.dn || "แอดมิน") : (cus.dn || x.u);
+  RE = { n, t: (x.t || "[รูป]").slice(0, 60) };
+  const r = $("#crp"); r.style.display = "flex";
+  r.innerHTML = `<span class="mu">ตอบ ${esc(n)}: ${esc(RE.t)}</span><button class="ib" onclick="RE=null;$('#crp').style.display='none'">${ico("close")}</button>`;
+  $("#ci").focus();
+};
+window.chatSend = async () => {
+  try {
+    const t = $("#ci").value.trim(), f = $("#cf").files[0]; if (!t && !f) return;
+    const d = { u: CU, from: isAdm() ? "admin" : me.u, t, at: Date.now() };
+    if (RE) d.re = RE; if (f) d.img = await pic(f, 700);
+    await C("chat").add(d);
+    $("#ci").value = ""; $("#cf").value = ""; RE = null; $("#crp").style.display = "none";
+  } catch (e) { say(ERR(e)); }
+};
+window.chatList = () => {
+  shell("แชทลูกค้า", null, 0, 0);
+  const my = TK;
+  UN = C("chat").onSnapshot(s => {
+    if (my != TK) return; const m = $("#cm"); if (!m) return;
+    const M = {}; s.docs.forEach(d => { const x = d.data(); if (!M[x.u] || x.at > M[x.u].at) M[x.u] = x; });
+    const L = Object.values(M).sort((a, b) => b.at - a.at);
+    m.innerHTML = L.map(x => `<div class="rw" style="cursor:pointer" onclick="chatOpen('${esc(x.u)}')"><div><b>${esc(x.u)}</b><div class="mu">${x.from == "admin" ? "คุณ: " : ""}${esc(x.t || "[รูป]")}</div></div><span class="mu">${tm(x.at)}</span></div>`).join("") || '<div class="mu" style="text-align:center">ยังไม่มีแชท</div>';
+  }, () => {});
+};
+window.chatOpenBtn = () => { if (!me) { authUI(0); return say("เข้าสู่ระบบก่อนแชท"); } isAdm() ? chatList() : chatOpen(me.u); };
+function chatBtn() {
+  let b = $("#cb");
+  if (!b) { b = document.createElement("button"); b.id = "cb"; b.onclick = chatOpenBtn; document.body.appendChild(b); }
+  b.innerHTML = site.chatImg ? `<img src="${esc(site.chatImg)}">` : ico("chat");
+}
+
+function bottomNav() {
+  let b = $("#bn");
+  if (!b) { b = document.createElement("nav"); b.id = "bn"; document.body.appendChild(b); }
+  const btn = (k, ic, l, ctr) => `<button class="${tab == k ? "on" : ""}${ctr ? " ctr" : ""}" onclick="goT('${k}')">${ctr ? `<span class="cc">${ic}</span>` : ic}<span>${l}</span></button>`;
+  const av = me && me.av ? `<img src="${esc(me.av)}">` : ico("user");
+  b.innerHTML = btn("shop", ico("shop"), "ร้าน") + btn("top", ico("bolt"), "เติมเงิน") +
+    btn(isAdm() && canDo("prod") ? "a_prod" : "shop", ico(isAdm() && canDo("prod") ? "box" : "shop"), isAdm() && canDo("prod") ? "จัดการ" : "สินค้า", 1) +
+    btn("his", ico("doc"), "ประวัติ") + btn("acct", av, "บัญชี");
+}
+
+function bgv() {
+  const u = /^https:\/\/.+\.(mp4|webm|ogg)(\?.*)?$/i.test(site.bgv || "") ? site.bgv : "";
+  let v = $("#bgv");
+  if (!u) { v && v.remove(); document.body.classList.remove("hv"); return; }
+  if (!v) { v = document.createElement("video"); v.id = "bgv"; v.muted = v.loop = v.autoplay = v.playsInline = true; document.body.prepend(v); }
+  if (v.src !== u) { v.src = u; v.play?.().catch(() => {}); }
+  document.body.classList.add("hv");
+}
 function fxInit() {
-  const s = site.fxs || ""; if (s === fxK) return; fxK = s;
-  let e = $("#fx"); if (!s) { if (e) e.remove(); return; }
-  if (!e) { e = document.createElement("div"); e.id = "fx"; document.body.appendChild(e); }
-  e.innerHTML = Array.from({ length: 16 }, () => `<span style="left:${Math.random() * 100}%;font-size:${12 + Math.random() * 14}px;animation-duration:${7 + Math.random() * 8}s;animation-delay:${-Math.random() * 15}s;opacity:${.4 + Math.random() * .5}">${s}</span>`).join("");
+  let d = $("#fx"); if (!d) { d = document.createElement("div"); d.id = "fx"; document.body.appendChild(d); }
+  d.innerHTML = "";
+  if (site.fxs) for (let i = 0; i < 16; i++) {
+    const s = document.createElement("span"); s.textContent = site.fxs;
+    s.style.cssText = `left:${Math.random() * 100}%;font-size:${12 + Math.random() * 14}px;opacity:${.4 + Math.random() * .5};animation-duration:${7 + Math.random() * 9}s;animation-delay:-${Math.random() * 10}s`;
+    d.appendChild(s);
+  }
 }
 document.addEventListener("pointerdown", e => {
-  if (!site.fxt || Date.now() - lastTp < 140) return; lastTp = Date.now();
-  const s = document.createElement("span"); s.className = "sk"; s.textContent = site.fxs || "✨";
-  s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px"; document.body.appendChild(s); setTimeout(() => s.remove(), 700);
+  if (!site.fxt) return;
+  const s = document.createElement("span"); s.className = "sk"; s.textContent = "✨";
+  s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px";
+  document.body.appendChild(s); setTimeout(() => s.remove(), 700);
 });
 function confetti() {
   if (site.cf === false) return;
-  const w = document.createElement("div"); w.className = "cf";
-  const cols = ["#f43f5e", "#f59e0b", "#10b981", "#3b82f6", "#a855f7"];
-  w.innerHTML = Array.from({ length: 42 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 5]};animation-duration:${1.8 + Math.random() * 1.4}s;animation-delay:${Math.random() * .3}s"></i>`).join("");
-  document.body.appendChild(w); setTimeout(() => w.remove(), 3500);
+  const d = document.createElement("div"); d.className = "cf";
+  for (let i = 0; i < 50; i++) {
+    const e = document.createElement("i");
+    e.style.cssText = `left:${Math.random() * 100}%;background:hsl(${Math.random() * 360},85%,55%);animation-duration:${2 + Math.random() * 2}s;animation-delay:${Math.random() * .4}s`;
+    d.appendChild(e);
+  }
+  document.body.appendChild(d); setTimeout(() => d.remove(), 4500);
 }
-function topDone(amt, ttl) {
-  let e = $("#tpo"); if (e) e.remove();
-  e = document.createElement("div"); e.id = "tpo";
-  e.innerHTML = `<div class="ci"><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></div><h2>${esc(ttl || "เติมเงินสำเร็จ")}</h2><div class="am">+${amt} บาท</div>`;
-  e.onclick = () => e.remove(); document.body.appendChild(e); confetti(); setTimeout(() => e.remove(), 3500);
-}
-
-let cUn = null, cMsgs = [], cRep = null;
-function chatBtn() {
-  let b = $("#cb");
-  if (!b) { b = document.createElement("button"); b.id = "cb"; b.onclick = chatOpen; b.setAttribute("aria-label", "แชท"); document.body.appendChild(b); }
-  b.innerHTML = site.chatImg ? `<img src="${esc(site.chatImg)}">` : ico("chat");
-}
-function chatClose() { if (cUn) { cUn(); cUn = null; } const e = $("#cp"); if (e) e.remove(); cRep = null; }
-function chatOpen() {
-  if (!me) { authUI(0); return say("เข้าสู่ระบบก่อนใช้งานแชท"); }
-  chatClose(); const e = document.createElement("div"); e.id = "cp";
-  e.innerHTML = `<div class="ch"><button class="ib" onclick="chatClose()">${ico("close")}</button><b>แชทร้าน</b><button class="ib" onclick="$('#cf').click()">${ico("tag")}</button></div><div id="cm"></div><div id="crp"><span id="crt"></span><button class="ib" onclick="cRep=null;$('#crp').style.display='none'">${ico("close")}</button></div><div class="cr"><input id="ci" placeholder="พิมพ์ข้อความ..." onkeydown="if(event.key=='Enter')chatSend()"><button class="b sm" onclick="chatSend()">ส่ง</button><input type="file" id="cf" accept="image/*" hidden onchange="chatImg(this)"></div>`;
-  document.body.appendChild(e);
-  cUn = C("chat").orderBy("at").limitToLast(100).onSnapshot(s => { cMsgs = s.docs.map(x => ({ id: x.id, ...x.data() })); chatDraw(); }, () => {});
-}
-function chatDraw() {
-  const b = $("#cm"); if (!b) return;
-  b.innerHTML = cMsgs.map(m => {
-    const mine = m.u == me.u;
-    const av = avBox({ u: m.u, dn: m.n || m.u, av: m.av || "" }, 32, m.frame, m.frameColor);
-    const rp = m.reply ? `<div class="rq">${esc(m.reply.n || "")}: ${esc((m.reply.t || "").slice(0, 40))}</div>` : "";
-    return `<div class="mr ${mine ? "me" : ""}" onclick="chatMenu('${m.id}')">${mine ? "" : av}<div class="bb ${mine ? "me" : ""}">${mine ? "" : `<small style="opacity:.85;text-align:left">${esc(m.n || m.u)}${badgeHtml(m.role, m.badge, m.badgeLabel)}</small>`}${rp}${m.img ? `<img src="${esc(m.img)}">` : ""}${m.t ? `<div>${esc(m.t)}</div>` : ""}<small>${new Date(m.at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</small></div></div>`;
-  }).join("") || '<div class="mu" style="text-align:center;margin-top:20px">ยังไม่มีข้อความ</div>';
-  b.scrollTop = b.scrollHeight;
-}
-window.chatSend = async img => {
-  const i = $("#ci"), t = i ? i.value.trim() : ""; if (!t && !img) return; if (i) i.value = "";
-  const d = { u: me.u, n: me.dn || me.u, av: me.av || "", role: me.role, badge: me.badge || "", badgeLabel: me.badgeLabel || "", frame: me.frame || "none", frameColor: me.frameColor || "", t, at: Date.now() };
-  if (img) d.img = img; if (cRep) d.reply = cRep; cRep = null; $("#crp").style.display = "none";
-  try { await C("chat").add(d); } catch (e) { say(ERR(e)); }
-};
-window.chatImg = async inp => { const f = inp.files[0]; if (!f) return; try { await chatSend(await pic(f, 700)); } catch (e) { say(ERR(e)); } inp.value = ""; };
-window.chatMenu = id => {
-  const m = cMsgs.find(x => x.id == id); if (!m) return;
-  modal(`<div class="mu" style="margin-bottom:8px">${esc(m.t || "[รูปภาพ]")}</div><button class="b f" onclick="chatRep('${id}')">ตอบกลับ</button>${(m.u == me.u || isAdm()) ? `<button class="b d f" onclick="chatDel('${id}')">ลบข้อความ</button>` : ""}<button class="b s f" onclick="closeM()">ปิด</button>`);
-};
-window.chatRep = id => { const m = cMsgs.find(x => x.id == id); if (!m) return; cRep = { id, n: m.n || m.u, t: m.t || "[รูปภาพ]" }; $("#crt").textContent = "ตอบกลับ " + cRep.n + ": " + cRep.t.slice(0, 30); $("#crp").style.display = "flex"; closeM(); };
-window.chatDel = async id => { try { await D("chat/" + id).delete(); closeM(); } catch (e) { say(ERR(e)); } };
-
-function bottomNav() {
-  let n = $("#bn"); if (!n) { n = document.createElement("nav"); n.id = "bn"; document.body.appendChild(n); }
-  const b = (l, ic, fn, on, cls) => `<button class="${on ? "on" : ""} ${cls || ""}" onclick="${fn}">${cls ? `<span class="cc">${ic}</span>` : ic}<span>${l}</span></button>`;
-  const av = me && me.av ? `<img src="${esc(me.av)}">` : ico("user");
-  n.innerHTML = isAdm()
-    ? b("สรุปร้าน", ico("chart"), "goT('a_dash')", tab == "a_dash") + b("สินค้า", ico("box"), "goT('a_prod')", tab == "a_prod") + b("โค้ด", ico("code"), "goT('codetool')", tab == "codetool", "ctr") + b("สลิป", ico("bolt"), "goT('a_top')", tab == "a_top") + b("บัญชี", av, "goT('acct')", tab == "acct")
-    : b("สินค้า", ico("shop"), "goT('shop')", tab == "shop" && !viewProdId) + b("ประวัติ", ico("doc"), "goT('his')", tab == "his") + b("เติมเงิน", ico("bolt"), "goT('top')", tab == "top", "ctr") + b("ข้อมูล", ico("info"), "goT('info')", tab == "info") + b(me ? "บัญชี" : "เข้าสู่ระบบ", av, me ? "goT('acct')" : "authUI(0)", tab == "acct");
+function topDone(amt, hd) {
+  if (Date.now() - lastTp < 1500) return; lastTp = Date.now();
+  const o = document.createElement("div"); o.id = "tpo"; o.onclick = () => o.remove();
+  o.innerHTML = `<div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="60" height="60"><path d="M5 13l4 4L19 7"/></svg></div><h2>${esc(hd || "เติมเงินสำเร็จ")}</h2><div class="am">+${amt} บาท</div><div class="mu">แตะเพื่อปิด</div>`;
+  document.body.appendChild(o); setTimeout(() => o.remove(), 4500); confetti();
 }
 
 const PG = {
@@ -2751,18 +2662,389 @@ function render() {
 (async () => {
   if (await routeHash()) return;
   if (!OK) { $("#app").innerHTML = '<div class="c er">กรุณาตรวจสอบค่า Firebase</div>'; return; }
-  const hadCache = hydrateFromCache();
-  if (hadCache) { liveWallet(); render(); }
-  isSyncing = true; startSlowWatch("เน็ตช้า กำลังซิงก์ข้อมูลร้าน...");
   try {
     await load();
-    writeCache("site", site);
-    writeCache("products", products);
     liveWallet();
     render();
   } catch (e) {
-    if (!hadCache) $("#app").innerHTML = `<div class="c er"><h3>โหลดข้อมูลไม่สำเร็จ</h3><div>${esc(ERR(e))}</div><button class="b f" onclick="location.reload()">ลองใหม่</button></div>`;
-  } finally {
-    isSyncing = false; stopSlowWatch();
+    $("#app").innerHTML = `<div class="c er"><h3>โหลดข้อมูลไม่สำเร็จ</h3><div>${esc(ERR(e))}</div><button class="b f" onclick="location.reload()">ลองใหม่</button></div>`;
   }
+})();
+
+/* ===== ตรวจสลิป ===== */
+
+// เปลี่ยนเป็นลิงก์ .workers.dev ของคุณ
+const SLIP_API = "https://chincode-slip.chincode4.workers.dev";
+
+const oldSlip = window.sendSlip;
+window.sendSlip = async function () {
+  if (SLIP_API.includes("YOUR-NAME")) return oldSlip(); // ยังไม่ใส่ลิงก์ ใช้ระบบแจ้งโอนเดิม
+  const amount = +($("#ta").value || 0);
+  const file = $("#ts").files[0];
+  if (!me) return authUI(0);
+  if (!(amount > 0)) return say("กรอกจำนวนเงิน");
+  if (!file) return say("แนบสลิป");
+  if (busy) return;
+  busy = true;
+  const btn = $("#tb");
+  if (btn) { btn.disabled = true; btn.textContent = "กำลังตรวจสลิป..."; }
+  try {
+    const body = new FormData();
+    body.append("slip", file); // ส่งรูปเต็ม ให้อ่าน QR บนสลิปได้
+    body.append("amount", amount);
+    const res = await withTimeout(fetch(SLIP_API, { method: "POST", body }), 30000, "ตรวจสลิปนานเกินไป");
+    const out = await res.json();
+    if (!out.ok) return say(out.message);
+
+    await D("topups/" + rs()).set({
+      u: me.u, amount, img: await pic(file, 700), at: Date.now(),
+      status: "pending", slipChecked: true, slipRef: out.ref || ""
+    });
+    await load();
+    render();
+    say("สลิปถูกต้อง รอแอดมินเติมเครดิต", 1);
+  } catch (e) {
+    say(ERR(e));
+  } finally {
+    busy = false;
+    if (btn) { btn.disabled = false; btn.textContent = "แจ้งโอน"; }
+  }
+};
+
+/* ===== หน้าแตะแต่งเว็บ ===== */
+(() => {
+let ed = null;
+const RX = /\{\{\s*(TITLE|TEXT|IMG|VIDEO|MUSIC|LINK|COLOR)(?:_(\d+))?\s*\}\}/gi;
+const NAME = { TITLE: "หัวข้อ", TEXT: "ข้อความ", IMG: "รูป", VIDEO: "ลิงก์วิดีโอ", MUSIC: "ลิงก์เพลง", LINK: "ลิงก์", COLOR: "สีธีม" };
+const key = (k, n) => k.toUpperCase() + "_" + (n || 1);
+const allowed = k => (ed.p.tplFields || {})[k.toLowerCase()] !== false;
+const save = () => LS.set("draft_" + ed.p.id, JSON.stringify({ animId: rtState.animId, v: Object.fromEntries(Object.entries(ed.v).filter(([k]) => !k.startsWith("IMG"))) }));
+
+// สคริปต์ที่ทำงานในกรอบเว็บ: แตะข้อความเพื่อพิมพ์ แตะรูปเพื่อเปลี่ยน
+const inner = `<style>[data-k]{outline:1.5px dashed #d9536f;outline-offset:3px;min-width:3em;display:inline-block;-webkit-user-select:text;user-select:text;white-space:pre-wrap}[data-k]:empty:before{content:"แตะเพื่อพิมพ์";opacity:.45}[data-i]{outline:2px dashed #d9536f;cursor:pointer}</style><script>
+document.addEventListener("click",function(e){
+var t=e.target.closest("[data-k]"),m=e.target.closest("[data-i]");
+if(!t&&!m)return;e.preventDefault();e.stopPropagation();
+if(t){t.focus();return}
+var f=document.createElement("input");f.type="file";f.accept="image/*";
+f.onchange=function(){if(f.files[0])parent.postMessage({cc:1,k:m.dataset.i,file:f.files[0]},"*")};f.click();
+},true);
+document.addEventListener("input",function(e){var t=e.target.closest("[data-k]");if(t)parent.postMessage({cc:1,k:t.dataset.k,v:t.innerText},"*")});
+addEventListener("message",function(e){var d=e.data;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){if(x.tagName=="IMG")x.src=d.url;else x.style.backgroundImage="url("+d.url+")"})});
+<\/script>`;
+
+function build(edit, sample) {
+  const out = ed.code.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<title[\s\S]*?<\/title>|<textarea[\s\S]*?<\/textarea>|<[^>]*>|[^<]+/gi, seg => {
+    const isText = seg[0] !== "<";
+    let img = "";
+    let s = seg.replace(RX, (m, kind, n) => {
+      const K = kind.toUpperCase(), k = key(K, n), v = ed.v[k] || "";
+      if (K === "IMG") { img = k; return v || PH_IMG; }
+      if (K === "COLOR") return v || "#0f766e";
+      const shown = esc(v || (sample && (K === "TEXT" || K === "TITLE") ? "ข้อความตัวอย่าง" : ""));
+      if (edit && isText && (K === "TEXT" || K === "TITLE") && allowed(K)) return `<span data-k="${k}" contenteditable="true">${shown}</span>`;
+      return shown;
+    });
+    if (edit && img && allowed("IMG") && /^<(?!script|style|\/)/i.test(seg)) s = s.replace(/^<([\w-]+)/, `<$1 data-i="${img}"`);
+    return s;
+  });
+  return edit ? out + inner : out;
+}
+
+function draw() {
+  let el = $("#cce");
+  if (!el) { el = document.createElement("div"); el.id = "cce"; document.body.appendChild(el); }
+  const one = ed.step === 1;
+  el.innerHTML = `<div class="top"><button class="b s sm" onclick="ccBack()">← กลับ</button><b style="flex:1">${one ? "1. เลือกอนิเมชั่น" : "2. แตะเพื่อแต่งเว็บ"}</b>${one ? "" : '<button class="b s sm" onclick="ccMore()">เพิ่มเติม</button>'}</div>
+    ${one ? `<div class="anim">${animBoxHtml({ pid: ed.p.id })}</div>` : ""}
+    <iframe class="main" sandbox="allow-scripts"></iframe>
+    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
+  el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : build(true);
+}
+
+window.ccStart = async id => {
+  const p = products.find(x => x.id === id);
+  const code = p && await ensureProdCode(p);
+  if (!code) return say("สินค้านี้ยังไม่มีโค้ดเทมเพลต");
+  let d = {};
+  try { d = JSON.parse(LS.get("draft_" + id) || "{}"); } catch (e) {}
+  ed = { p, code, v: d.v || {}, step: 1 };
+  rtState = { animId: d.animId || "", animVals: {} };
+  if (!allowedAnims(p).length) ed.step = 2;
+  draw();
+};
+window.ccStep = n => { ed.step = n; save(); draw(); };
+window.ccBack = () => {
+  if (ed.step === 2 && allowedAnims(ed.p).length) return ccStep(1);
+  save(); $("#cce").remove(); ed = null; rtState = null;
+};
+window.ccPreview = () => modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(injectAnim(build(false)))}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
+window.ccData = () => ({ pid: ed.p.id, html: injectAnim(build(false)) });
+window.ccDone = () => { save(); say("บันทึกร่างแล้ว ขั้นสมัครและจ่ายเงินจะทำในรอบสอง", 1); };
+
+window.ccSet = (k, v) => { ed.v[k] = v; save(); };
+window.ccFile = async (k, inp) => {
+  try { ed.v[k] = await pic(inp.files[0], 600); say("ใส่รูปแล้ว", 1); } catch (e) { say(ERR(e)); }
+};
+window.ccClose = () => { closeM(); draw(); };
+window.ccMore = () => {
+  const seen = new Map();
+  ed.code.replace(RX, (m, k, n) => { if (allowed(k)) seen.set(key(k, n), [k.toUpperCase(), n || 1]); return m; });
+  const rows = [...seen].map(([k, [K, n]]) => {
+    const label = `<label class="mu">${NAME[K]} ${n}</label>`;
+    if (K === "IMG") return label + `<input type="file" accept="image/*" onchange="ccFile('${k}',this)">`;
+    return label + `<input ${K === "COLOR" ? 'type="color"' : ""} value="${esc(ed.v[k] || (K === "COLOR" ? "#0f766e" : ""))}" oninput="ccSet('${k}',this.value)">`;
+  }).join("");
+  modal(`${rows || '<div class="mu">ไม่มีช่องให้แต่ง</div>'}<button class="b f" onclick="ccClose()">ตกลง</button>`);
+};
+
+addEventListener("message", async e => {
+  const f = $("#cce iframe.main"), d = e.data;
+  if (!ed || !f || e.source !== f.contentWindow || !d || !d.cc) return;
+  if (d.file) {
+    try {
+      ed.v[d.k] = await pic(d.file, 600);
+      f.contentWindow.postMessage({ k: d.k, url: ed.v[d.k] }, "*");
+    } catch (x) { say(ERR(x)); }
+  } else ccSet(d.k, d.v);
+});
+
+const oldSync = window.rtSync;
+window.rtSync = () => {
+  if (!ed) return oldSync();
+  const f = $("#cce iframe.main");
+  if (f) f.srcdoc = injectAnim(build(false, true));
+};
+
+// เปลี่ยนปุ่ม "ซื้อ" เป็น "เริ่มทำ" สำหรับสินค้าที่แต่งเว็บได้
+const oldPage = productDetailPageUI;
+window.productDetailPageUI = id => {
+  const html = oldPage(id), p = products.find(x => x.id === id);
+  if (isAdm() || !p || !isTplProduct(p)) return html;
+  return html.replace(/<button class="b s" onclick="addToCart\([\s\S]*?ซื้อเลย<\/button>/, `<button class="b" onclick="ccStart('${esc(id)}')">เริ่มทำ</button>`);
+};
+})();
+
+/* ===== รอบสอง: สมัครด้วยอีเมล จ่าย และรับลิงก์ ===== */
+(() => {
+const css = document.createElement("style");
+css.textContent = `body.cust .cart-btn,body.cust header .bal,body.cust .hdr-right .b,body.cust [onclick^="addToCart"],body.cust #bb,body.cust #bn button[onclick="goT('top')"],body.cust #bn button[onclick="goT('his')"],body.cust #bn button[onclick="goT('acct')"]{display:none!important}`;
+document.head.appendChild(css);
+
+const oldRender = render;
+window.render = () => {
+  document.body.classList.toggle("cust", !isAdm());
+  if (!isAdm() && ["top", "his", "acct"].includes(tab)) tab = "shop";
+  oldRender();
+};
+const oldNav = NAV;
+window.NAV = () => isAdm() ? oldNav() : [["ร้านค้า", [["shop", "สินค้า", "shop"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"]], "shop"]];
+
+let user = null, order = null, paying = false;
+window.ccDone = () => { order = ccData(); user ? payStep() : emailStep(); };
+
+function emailStep() {
+  modal(`<h3 style="margin:0">สมัครด้วยอีเมล</h3><input id="em" type="email" autocapitalize="none" placeholder="อีเมล"><input id="pw" type="password" placeholder="รหัสผ่าน อย่างน้อย 6 ตัว"><button class="b f" onclick="ccAuth('signUp')">สมัครแล้วไปจ่ายเงิน</button><button class="b s f" onclick="ccAuth('signInWithPassword')">มีบัญชีแล้ว เข้าสู่ระบบ</button>`);
+}
+window.ccAuth = async mode => {
+  const email = $("#em").value.trim(), password = $("#pw").value;
+  if (!email.includes("@") || password.length < 6) return say("กรอกอีเมลและรหัสผ่านอย่างน้อย 6 ตัว");
+  try {
+    const r = await (await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${mode}?key=${CFG.apiKey}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, returnSecureToken: true })
+    })).json();
+    if (!r.idToken) {
+      const c = r.error?.message || "";
+      return say(c.includes("EMAIL_EXISTS") ? "อีเมลนี้สมัครแล้ว กดเข้าสู่ระบบ" : c.includes("NOT_ALLOWED") ? "ร้านยังไม่ได้เปิดสมัครด้วยอีเมล" : "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    }
+    user = r;
+    payStep();
+  } catch (e) { say(ERR(e)); }
+};
+
+function payStep() {
+  const p = products.find(x => x.id === order.pid);
+  modal(`<h3 style="margin:0">สแกนจ่าย ${pp(p)} บาท</h3>${site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay || "")}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay()">ส่งสลิป</button>`);
+}
+window.ccPay = async () => {
+  const file = $("#slip").files[0];
+  if (!file) return say("แนบสลิป");
+  if (paying) return;
+  paying = true;
+  const btn = $("#paybtn");
+  btn.disabled = true; btn.textContent = "กำลังตรวจสลิป...";
+  try {
+    const body = new FormData();
+    body.append("idToken", user.idToken);
+    body.append("pid", order.pid);
+    body.append("html", order.html);
+    body.append("slip", file);
+    const out = await (await fetch(SLIP_API + "/order", { method: "POST", body })).json();
+    if (!out.ok) { say(out.message); btn.disabled = false; btn.textContent = "ส่งสลิป"; return; }
+    LS.set("lastsite", out.url);
+    modal(`<h3 style="margin:0">เว็บของคุณพร้อมแล้ว</h3><input readonly value="${esc(out.url)}" onclick="this.select()"><button class="b f" onclick="copyText('${esc(out.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s f" href="${esc(out.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a>`);
+  } catch (e) {
+    say("เชื่อมต่อไม่สำเร็จ ถ้าโอนแล้วให้ติดต่อร้าน"); btn.disabled = false; btn.textContent = "ส่งสลิป";
+  } finally { paying = false; }
+};
+})();
+;
+/* ===== ระบบใหม่: สมาชิก เครดิต จ่ายเงิน ตั้งค่าสินค้า ===== */
+(() => {
+const get = async q => (await withTimeout(q.get(), 10000).catch(() => ({ docs: [] }))).docs.map(x => ({ id: x.id, ...x.data() }));
+const one = async p => { const s = await withTimeout(D(p).get(), 8000).catch(() => null); return s && s.exists ? s.data() : {}; };
+let user = null, mem = {}, order = null, busyPay = false, intro = false;
+try { user = JSON.parse(sessionStorage.getItem("cu")); } catch (e) {}
+
+/* โหลดพร้อมกันทั้งหมด (เร็วขึ้น) */
+window.load = async () => {
+  const col = n => get(C(n)), adm = isAdm(), u = me && me.u;
+  const [s, p, r, a, an] = await Promise.all([one("settings/site"), col("products"), col("reviews"), col("assets"), col("anims")]);
+  site = s; products = p; reviews = r; assets = a; anims = an; theme();
+  if (user) mem = await one("members/" + user.localId);
+  if (adm) {
+    const [prof, tp, ky, ac, wl, sb] = await Promise.all([one("admins/admin"), col("topups"), col("keys"), col("accounts"), col("wallets"), isMainAdm() ? col("subadmins") : []]);
+    if (isMainAdm()) { Object.assign(me, { dn: prof.dn, av: prof.av, badge: prof.badge || "admin", badgeLabel: prof.badgeLabel || "", frame: prof.frame || "none", frameColor: prof.frameColor || "" }); subadmins = sb; }
+    tops = tp.sort((x, y) => y.at - x.at); keys = ky; accts = ac; wals = wl.map(x => ({ id: x.id, ...compactWalletDoc(x) }));
+  } else if (u) {
+    const [acc, w, tp] = await Promise.all([one("accounts/" + u), one("wallets/" + u), get(C("topups").where("u", "==", u))]);
+    Object.assign(me, acc.dn !== undefined ? { dn: acc.dn, av: acc.av, badge: acc.badge, badgeLabel: acc.badgeLabel, frame: acc.frame, frameColor: acc.frameColor } : {}); wal = compactWalletDoc(w); tops = tp.sort((x, y) => y.at - x.at);
+  }
+};
+
+/* อนิเมชั่น: ทุกสินค้าได้ทั้งหมด ยกเว้นที่แอดมินเอาออก */
+window.allowedAnims = p => p ? anims.filter(a => !(p.animOff || []).includes(a.id) && canUseAnim(a)) : [];
+const oldCan = canUseAnim;
+window.canUseAnim = a => (!me && mem.rank) ? (!a.reqRole || a.reqRole === "all" || a.reqRole === mem.rank || mem.rank === "crown") : oldCan(a);
+
+/* ลบพื้นหลัง: ค่าเริ่มต้นไม่ลบ */
+const oldPic = pic;
+window.pic = (f, max, rm) => oldPic(f, max, rm || !!($("#cce") && $("#rmbg") && $("#rmbg").checked));
+
+/* แถบขั้นตอน + สินค้าแบบใส่ลิงก์รูป */
+let cur = null, rmOn = false;
+function bar(n) {
+  const el = $("#cce"); if (!el) return;
+  const link = cur.imgMode === "link";
+  el.insertAdjacentHTML("afterbegin", `<div class="steps">${["อนิเมชั่น", "แต่งเว็บ", "จ่ายเงิน"].map((t, i) => `<span class="${i < n ? "on" : ""}">${i + 1}. ${t}</span>`).join("")}</div>` +
+    (n !== 2 ? "" : link ? `<button class="b s sm" onclick="ccLinks()">ใส่ลิงก์รูป</button>` : `<label class="steps"><input type="checkbox" id="rmbg" ${rmOn ? "checked" : ""} onchange="ccRm(this.checked)"> ลบพื้นหลังรูปที่จะเลือก</label>`));
+}
+window.ccRm = v => rmOn = v;
+const oldStart = ccStart, oldStep = ccStep;
+window.ccStart = async id => {
+  const p = products.find(x => x.id === id);
+  if (p && p.imgMode === "link") p.tplFields = { ...p.tplFields, img: false };
+  cur = p; await oldStart(id); bar(allowedAnims(p).length ? 1 : 2);
+};
+window.ccStep = n => { oldStep(n); bar(n); };
+window.ccClose = () => { closeM(); ccStep(2); };
+window.ccLinks = async () => {
+  const code = await ensureProdCode(cur), ks = [...new Set([...code.matchAll(/\{\{\s*IMG(?:_(\d+))?\s*\}\}/gi)].map(m => "IMG_" + (m[1] || 1)))];
+  const host = safeUrl(cur.hostUrl);
+  modal(`<div style="white-space:pre-wrap">${esc(cur.hostHelp || "ฝากรูปแล้วนำลิงก์มาวาง")}</div>${host ? `<a class="b s f" target="_blank" rel="noopener" href="${esc(host)}">เปิดเว็บฝากรูป</a>` : ""}${ks.map(k => `<input placeholder="ลิงก์ ${k}" onchange="if(safeUrl(this.value)){ccSet('${k}',this.value.trim().replace(/[&quot;'()<> ]/g,encodeURIComponent));ccClose()}else say('ลิงก์ต้องขึ้นต้น https://')">`).join("")}<button class="b f" onclick="ccClose()">ตกลง</button>`);
+};
+
+/* สมัคร/เข้าสู่ระบบ แล้วจ่าย */
+window.ccDone = () => {
+  order = ccData();
+  if (user) return pay();
+  modal(`<h3>สมัครหรือเข้าสู่ระบบ</h3><input id="em" type="email" placeholder="อีเมล"><input id="pw" type="password" placeholder="รหัสผ่าน 6 ตัวขึ้นไป"><button class="b f" onclick="adLogin('signUp')">สมัครสมาชิก</button><button class="b s f" onclick="adLogin('signInWithPassword')">มีบัญชีแล้ว</button>`);
+};
+window.adLogin = async mode => {
+  try {
+    const r = await (await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${mode}?key=${CFG.apiKey}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: $("#em").value.trim(), password: $("#pw").value, returnSecureToken: true }) })).json();
+    if (!r.idToken) return say(/EXISTS/.test(r.error?.message) ? "อีเมลนี้สมัครแล้ว" : "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    user = r; sessionStorage.setItem("cu", JSON.stringify(r));
+    await D("members/" + r.localId).set({ email: r.email, lastAt: Date.now() }, { merge: true });
+    mem = await one("members/" + r.localId); pay();
+  } catch (e) { say(ERR(e)); }
+};
+function promptpay(id, amt) {
+  const f = (t, v) => t + String(v.length).padStart(2, "0") + v, n = id.replace(/\D/g, "");
+  const acc = n.length === 13 ? f("02", n) : f("01", "0066" + n.slice(1));
+  const s = f("00", "01") + f("01", "12") + f("29", f("00", "A000000677010111") + acc) + f("53", "764") + f("54", amt.toFixed(2)) + f("58", "TH") + "6304";
+  let c = 0xffff;
+  for (const ch of s) { c ^= ch.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xffff; }
+  return s + c.toString(16).toUpperCase().padStart(4, "0");
+}
+function pay() {
+  const p = products.find(x => x.id === order.pid), amt = +pp(p);
+  modal(`<div class="steps"><span class="on">1</span><span class="on">2</span><span class="on">3. จ่ายเงิน</span></div><h3>ยอดชำระ ${amt} บาท</h3><div id="qr" style="width:220px;margin:auto;padding:10px;background:#fff"></div><div class="mu">แคปหน้าจอ สแกนในแอปธนาคาร แล้วแนบสลิป</div><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="adSlip()">ส่งสลิป</button>${mem.credits >= 1 ? `<button class="b s f" onclick="adCredit()">ใช้ 1 เครดิต (มี ${+mem.credits})</button>` : ""}`);
+  if (site.ppId && window.QRCode) new QRCode($("#qr"), { text: promptpay(site.ppId, amt), width: 200, height: 200 });
+  else $("#qr").innerHTML = site.qr ? `<img src="${esc(site.qr)}" style="width:100%">` : "ร้านยังไม่ได้ตั้งพร้อมเพย์";
+}
+const done = url => modal(`<h3>เว็บของคุณพร้อมแล้ว</h3><input readonly value="${esc(url)}" onclick="this.select()"><button class="b f" onclick="closeM()">ปิด</button>`);
+window.adCredit = async () => {
+  if (busyPay) return; busyPay = true;
+  const ref = D("members/" + user.localId);
+  try {
+    const link = await createShortLink(order.html, "");
+    await R.runTransaction(async t => { const c = +(await t.get(ref)).data().credits || 0; if (c < 1) throw Error("เครดิตไม่พอ"); t.update(ref, { credits: c - 1 }); });
+    mem.credits--; done(link.url);
+  } catch (e) { say(e.message); } finally { busyPay = false; }
+};
+window.adSlip = async () => {
+  const file = $("#slip").files[0];
+  if (!file) return say("แนบสลิป");
+  if (busyPay) return; busyPay = true; $("#paybtn").textContent = "กำลังตรวจสลิป...";
+  try {
+    const b = new FormData();
+    Object.entries({ idToken: user.idToken, pid: order.pid, html: order.html, slip: file }).forEach(([k, v]) => b.append(k, v));
+    const out = await (await fetch("https://chincode-slip.chincode4.workers.dev/order", { method: "POST", body: b })).json();
+    if (!out.ok) { say(out.message); $("#paybtn").textContent = "ส่งสลิป"; return; }
+    done(out.url);
+    D("payments/" + rs()).set({ email: user.email, amount: +pp(products.find(x => x.id === order.pid)), at: Date.now() }).catch(() => {});
+  } catch (e) { say("เชื่อมต่อไม่สำเร็จ ถ้าโอนแล้วให้ติดต่อร้าน"); } finally { busyPay = false; }
+};
+
+/* หน้าแอดมิน */
+const fill = (id, fn) => { fn().then(h => { const e = document.getElementById(id); if (e) e.innerHTML = h; }).catch(e => say(ERR(e))); return `<div id="${id}"><div class="spn"></div></div>`; };
+PG.a_mem = ["สมาชิก", () => fill("ml", async () => (await get(C("members"))).map(m => `<div class="c"><b>${esc(m.email)}</b><div class="mu">${esc(m.rank || "ทั่วไป")} · ${+m.credits || 0} เครดิต · เข้าล่าสุด ${m.lastAt ? fd(m.lastAt) : "-"}</div><button class="b s sm" onclick="adMem('${esc(m.id)}')">ดูโปรไฟล์</button></div>`).join("") || "ยังไม่มีสมาชิก")];
+window.adMem = async id => {
+  const m = await one("members/" + id);
+  modal(`<h3>${esc(m.email)}</h3><div class="mu">รหัสบัญชี ${esc(id)}</div>ยศ<select id="mr">${[["", "ทั่วไป"], ["tick", "ติ๊ก"], ["vip", "VIP"], ["crown", "มงกุฎ"]].map(([v, t]) => `<option value="${v}" ${v === (m.rank || "") ? "selected" : ""}>${t}</option>`).join("")}</select>เครดิต (1 เครดิต = 1 เว็บ)<input id="mc" type="number" min="0" value="${+m.credits || 0}"><button class="b f" onclick="adMemSave('${esc(id)}')">บันทึก</button><button class="b d f" onclick="adMemDel('${esc(id)}')">ลบสมาชิก</button>`);
+};
+window.adMemSave = async id => { try { await D("members/" + id).update({ rank: $("#mr").value, credits: Math.max(0, +$("#mc").value || 0) }); closeM(); render(); } catch (e) { say(ERR(e)); } };
+window.adMemDel = async id => { const b = event.target; if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "กดอีกครั้งเพื่อลบ"; return; } try { await D("members/" + id).delete(); closeM(); render(); } catch (e) { say(ERR(e)); } };
+
+PG.a_sum = ["ยอดโอนรายวัน", () => fill("sm", async () => {
+  const days = {};
+  [...await get(C("payments")), ...tops.filter(t => t.status === "approved")].sort((a, b) => b.at - a.at).forEach(x => { const d = new Date(x.at).toLocaleDateString("th-TH"); days[d] = (days[d] || 0) + +x.amount; });
+  return Object.entries(days).map(([d, v]) => `<div class="c">${d} <b style="float:right">${v.toLocaleString()} บาท</b></div>`).join("") || "ยังไม่มียอด";
+})];
+
+PG.a_easy = ["ตั้งค่าสินค้า", () => products.map(p => `<div class="c"><b>${esc(p.name || p.title || p.id)}</b> <button class="b s sm" onclick="adProd('${esc(p.id)}')">แก้ไข</button></div>`).join("") +
+  `<div class="c">เบอร์/เลขบัตรพร้อมเพย์<input id="ppid" value="${esc(site.ppId || "")}">อนิเมชั่นหน้าเว็บหลัก<select id="mainan"><option value="">ไม่มี</option>${anims.map(a => `<option value="${esc(a.id)}" ${a.id === site.mainAnim ? "selected" : ""}>${esc(a.name || a.title || a.id)}</option>`).join("")}</select><button class="b f" onclick="adSite()">บันทึก</button></div>`];
+window.adSite = async () => { try { const v = { ppId: $("#ppid").value.trim(), mainAnim: $("#mainan").value }; await D("settings/site").set(v, { merge: true }); Object.assign(site, v); say("บันทึกแล้ว", 1); } catch (e) { say(ERR(e)); } };
+window.adProd = async id => {
+  const p = products.find(x => x.id === id), code = await ensureProdCode(p);
+  modal(`<h3>แก้ไขสินค้า</h3>โค้ด (แก้ {{TEXT_1}} {{IMG_1}} ได้)<textarea id="ec">${esc(code)}</textarea>ราคา<input id="ep" type="number" value="${esc(p.price)}">วิธีใส่รูป<select id="em2"><option value="">อัปโหลดในเว็บ</option><option value="link" ${p.imgMode === "link" ? "selected" : ""}>ใส่ลิงก์จากเว็บฝากรูป</option></select><input id="eu" placeholder="ลิงก์เว็บฝากรูป https://" value="${esc(p.hostUrl || "")}"><input id="eh" placeholder="คำแนะนำลูกค้า" value="${esc(p.hostHelp || "")}"><div>อนิเมชั่น (ติ๊กอันที่ไม่เอา)</div>${anims.map(a => `<label><input type="checkbox" class="off" value="${esc(a.id)}" ${(p.animOff || []).includes(a.id) ? "checked" : ""}> ${esc(a.name || a.title || a.id)}</label><br>`).join("")}<button class="b f" onclick="adProdSave('${esc(id)}')">บันทึก</button>`);
+};
+window.adProdSave = async id => {
+  const v = { tpl: $("#ec").value, price: +$("#ep").value, imgMode: $("#em2").value, hostUrl: $("#eu").value.trim(), hostHelp: $("#eh").value, animOff: [...document.querySelectorAll(".off:checked")].map(e => e.value) };
+  try { await D("products/" + id).update(v); Object.assign(products.find(x => x.id === id), v); closeM(); say("บันทึกแล้ว", 1); } catch (e) { say(ERR(e)); }
+};
+const oldNav = NAV;
+window.NAV = () => {
+  const g = oldNav();
+  if (!isAdm()) return g;
+  g.forEach(x => x[1] = x[1].filter(i => !["a_keys", "a_gift"].includes(i[0])));
+  const mine = [];
+  if (canDo("prod")) mine.push(["a_easy", "ตั้งค่าสินค้า / พร้อมเพย์ / อนิเมชั่น", "wand"]);
+  if (isMainAdm()) mine.push(["a_mem", "สมาชิกและเครดิต", "user"], ["a_sum", "ยอดโอนรายวัน", "chart"]);
+  return [["จัดการใหม่", mine, "star"], ...g];
+};
+
+/* อนิเมชั่นเข้าเว็บหลัก */
+const oldRender = render;
+window.render = () => {
+  oldRender();
+  const a = !intro && !isAdm() && anims.find(x => x.id === site.mainAnim);
+  intro = true;
+  if (!a) return;
+  const f = document.createElement("iframe");
+  f.sandbox = "allow-scripts"; f.srcdoc = fillAnim(a, {}, false);
+  f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9000";
+  document.body.appendChild(f); setTimeout(() => f.remove(), 4000);
+};
 })();
