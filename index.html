@@ -213,16 +213,19 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .rt-tab.on{opacity:1;font-weight:600;color:var(--ac);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .rt-pane{display:none}
 .rt-pane.on{display:block}
-.anim-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin:8px 0}
+.anim-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ac-min,132px),1fr));gap:10px;margin:8px 0}
+.anim-cards.dir-row{display:flex;flex-direction:row;overflow-x:auto;padding-bottom:6px}
+.anim-cards.dir-row .anim-card{flex:0 0 var(--ac-min,148px)}
+.anim-cards.dir-col{grid-template-columns:1fr}
 .anim-card{border:1.5px solid var(--bd);border-radius:12px;padding:6px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s;overflow:hidden;position:relative}
 .anim-card.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,transparent)}
 .anim-card.locked{opacity:.82}
-.anim-thumb{width:100%;height:78px;border:0;border-radius:9px;background:#fafaf8;display:block;pointer-events:none;filter:blur(2.5px) saturate(.75);transform:scale(1.03);transition:filter .35s ease,transform .35s ease}
+.anim-thumb{width:100%;height:100%;border:0;border-radius:9px;background:#fafaf8;display:block;pointer-events:none;filter:blur(2.5px) saturate(.75);transform:scale(1.03);transition:filter .35s ease,transform .35s ease}
 .anim-card.play .anim-thumb,.anim-card.on .anim-thumb{filter:none;transform:none}
-.anim-lock{position:absolute;top:10px;right:10px;background:rgba(22,22,22,.78);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px}
-.anim-card .ac-ico{font-size:18px;line-height:78px;height:78px;background:color-mix(in srgb,var(--tx) 4%,transparent);border-radius:9px}
-.anim-stage{position:relative;width:100%;height:96px;border-radius:9px;overflow:hidden;background:#fafaf8}
-.anim-stage iframe{position:absolute;top:0;left:0;width:400%;height:400%;transform:scale(.25);transform-origin:top left;border:0;pointer-events:none}
+.anim-lock{position:absolute;top:10px;right:10px;background:rgba(22,22,22,.78);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:2}
+.anim-card .ac-ico{font-size:18px;display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:color-mix(in srgb,var(--tx) 4%,transparent);border-radius:9px}
+.anim-stage{position:relative;width:100%;aspect-ratio:var(--ac-ratio,4/3);height:auto;max-height:var(--ac-maxh,140px);border-radius:9px;overflow:hidden;background:#fafaf8}
+.anim-stage iframe{position:absolute;top:0;left:0;width:calc(100% / var(--ac-scale,.25));height:calc(100% / var(--ac-scale,.25));transform:scale(var(--ac-scale,.25));transform-origin:top left;border:0;pointer-events:none}
 .asset-item{border:1px solid var(--bd);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--bg)}
 .asset-item:hover{border-color:var(--ac)}
 .asset-item img{width:100%;height:64px;object-fit:cover;border-radius:7px;display:block}
@@ -313,7 +316,6 @@ const R = OK ? firebase.firestore() : null;
 const D = p => R.doc(B + p);
 const C = c => R.collection(B + c);
 
-/* Helper ป้องกัน Promise ค้างนานเกินกำหนด */
 const withTimeout = (p, ms = 12000, msg = "หมดเวลาเชื่อมต่อฐานข้อมูล (Timeout)") =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 
@@ -856,6 +858,11 @@ function SCH() {
       ["s", "logoAlign", "ตำแหน่งโลโก้หน้าแรก", [["left", "ซ้าย"], ["center", "กลาง"], ["right", "ขวา"]]],
       ["r", "logoSize", "ขนาดโลโก้ (px)", 28, 20, 84, 2],
       ["s", "rtLayout", "ตำแหน่งกรอบตัวอย่างเรียลไทม์ (หน้าแต่งเว็บ)", [["right", "ด้านขวา (ค่าเริ่มต้น)"], ["bottom", "ด้านล่าง"], ["left", "ด้านซ้าย"], ["top", "ด้านบน"], ["tabs", "แยกแท็บ (ฟอร์ม / ตัวอย่าง)"]]],
+      ["s", "animCardDir", "การเรียงการ์ดอนิเมชั่นตอนลูกค้าเลือก", [["grid", "ตาราง (หลายคอลัมน์)"], ["row", "แนวนอน (เลื่อนซ้าย-ขวา)"], ["col", "แนวตั้ง (เรียงลงมา)"]]],
+      ["s", "animCardRatio", "อัตราส่วนกรอบโชว์อนิเมชั่น", [["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9:16"]]],
+      ["r", "animCardMinW", "ความกว้างการ์ดอนิเมชั่นขั้นต่ำ (px)", 132, 96, 340, 8],
+      ["r", "animCardMaxH", "ความสูงสูงสุดของกรอบโชว์อนิเมชั่น (px)", 140, 72, 320, 8],
+      ["s", "animCardScale", "ขนาดย่อสเกลพรีวิวอนิเมชั่น", [["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]]],
       ["k", "rtShowAnimFields", "แสดงช่องตั้งค่าเฉพาะของอนิเมชั่น (ข้อความ/สี/ความเร็ว)", 1],
       ["n", "defaultEditLimit", "จำนวนครั้งที่ลูกค้าปรับแต่งเว็บได้ต่อบิล (ค่าเริ่มต้น)", 1, 1, 50],
       ["a", "editLimitNote", "หมายเหตุสีแดงเรื่องสิทธิ์/จำนวนครั้งปรับแต่งเว็บ"],
@@ -881,7 +888,7 @@ function SCH() {
       ["s", "cs", "สไตล์การ์ดสินค้า", [["plain", "ธรรมดา"], ["color", "ขอบสี"], ["rb", "ขอบรุ้งเคลื่อนไหว"], ["glass", "โดมแก้ว"], ["ios", "แบบ iPhone"]]],
       ["c", "cbd", "สีขอบ (ใช้กับสไตล์ขอบสี)", "#0f766e"],
       ["r", "tile", "ขนาดการ์ด (px)", 156, 110, 260, 10],
-      ["s", "ratio", "สัดส่วนรูป", [["1/1", "1:1"], ["4/5", "4:5"], ["3/4", "3/4"], ["16/9", "16/9"]]],
+      ["s", "ratio", "สัดส่วนรูป", [["1/1", "1:1"], ["4/5", "4:5"], ["3/4", "3:4"], ["16/9", "16/9"]]],
       ["s", "sort", "เรียงสินค้า", [["new", "ล่าสุดก่อน"], ["hot", "มาแรงก่อน"], ["lo", "ราคาต่ำ → สูง"], ["hi", "ราคาสูง → ต่ำ"]]]
     ],
     anim: [
@@ -1220,12 +1227,18 @@ function animBoxHtml(rec) {
   const ok = allowedAnims(products.find(p => p.id === rec.pid));
   if (!ok.length) return "";
   const cur = anims.find(x => x.id === rtState.animId);
+  const dir = ["grid", "row", "col"].includes(site.animCardDir) ? site.animCardDir : "grid";
+  const ratio = /^\d+\/\d+$/.test(site.animCardRatio || "") ? site.animCardRatio : "4/3";
+  const minW = Math.min(340, Math.max(96, +(site.animCardMinW || 132)));
+  const maxH = Math.min(320, Math.max(72, +(site.animCardMaxH || 140)));
+  const scale = ["0.25", "0.35", "0.5", "0.75", "1"].includes(String(site.animCardScale || "")) ? String(site.animCardScale) : "0.25";
+  const styleVars = `--ac-min:${minW}px;--ac-ratio:${ratio};--ac-maxh:${maxH}px;--ac-scale:${scale}`;
   return `<div class="tpl-meta-box">
     <div class="fld-heading">แอนิเมชันตอนเข้าเว็บ</div>
-    <div class="mu" style="margin-bottom:6px">ย่อสเกล 100% ให้เห็นทั้งฉาก — แตะเพื่อเปิดเล่น (เบลอ/ภาพนิ่งก่อนกด)</div>
-    <div class="anim-cards">
+    <div class="mu" style="margin-bottom:6px">แตะเพื่อเปิดเล่น (เบลอ/ภาพนิ่งก่อนกด)</div>
+    <div class="anim-cards dir-${dir}" style="${styleVars}">
       <div class="anim-card ${!rtState.animId ? "on" : ""}" data-aid="" onclick="rtAnimSelect('',this)">
-        <div class="ac-ico">🚫</div>
+        <div class="anim-stage"><div class="ac-ico">🚫</div></div>
       </div>
       ${ok.map(a => {
         const unlocked = canUseAnim(a);
@@ -1775,7 +1788,6 @@ function realtimeTplPageUI() {
     return `<div class="fld-heading">${esc(t)} <span class="mu" style="font-size:11.5px;font-weight:400">(${esc(tag)})</span></div>${n ? `<div class="fld-note">${esc(n)}</div>` : ""}`;
   };
 
-  /* สร้างแท็บเฉพาะที่มีการใช้งานจริงในสินค้านั้น */
   const tabs = [];
   if (hasAnims) tabs.push(["anim", "แอนิเมชันตอนเข้าเว็บ", animBoxHtml(rec)]);
   if (f.title !== false) {
