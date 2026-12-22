@@ -15,6 +15,15 @@ const LS = {
 }
 const OK = !!(window.firebase && CFG.projectId);
 if (OK) firebase.initializeApp(CFG);
+// โปรเจกต์ใหม่ ใช้ล็อกอิน Google อย่างเดียว (ข้อมูลร้านยังอยู่โปรเจกต์เดิม)
+const LOGIN_CFG = {
+  apiKey: "AIzaSyBFaYR6kFnFKVi63D0BsNaknWNMYpOxDm8",
+  authDomain: "chincode-login.firebaseapp.com",
+  projectId: "chincode-login",
+  appId: "1:184628714343:web:1aaa806b6db4df6135edc2"
+};
+if (OK) firebase.initializeApp(LOGIN_CFG, "login");
+const loginAuth = () => firebase.app("login").auth();
 const R = OK ? firebase.firestore() : null;
 const D = p => R.doc(B + p);
 const C = c => R.collection(B + c);
@@ -2902,9 +2911,9 @@ window.gcGive = async () => {
 };
 
 let user = null, order = null, paying = false;
-window.ccDone = () => { order = ccData(); user = firebase.auth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button>`);};
+window.ccDone = () => { order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button>`);};
 window.ccGoogle = async () => {
-  try { user = (await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())).user; payStep(); }
+  try { user = (await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" }))).user; payStep(); }
   catch (e) { say(e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e)); }
 };
 async function payStep() {
@@ -2954,7 +2963,7 @@ window.liveWallet = () => {};
 
 // ---- ยศของลูกค้าที่ล็อกอิน Google ----
 let gb = null;
-firebase.auth().onAuthStateChanged(async u => {
+loginAuth().onAuthStateChanged(async u => {
   gb = null; if (!u) return;
   try { const b = new FormData(); b.append("idToken", await u.getIdToken()); const r = await (await fetch(SLIP_API + "/me", { method: "POST", body: b })).json(); if (r.ok) gb = r; } catch (e) {}
 });
