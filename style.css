@@ -263,7 +263,7 @@ body.view #viewer{display:block}
 #cce iframe.main{flex:1;width:100%;min-height:0;border:0;background:#fff}
 #cce .anim{max-height:42%;overflow:auto;padding:0 12px}
 
-/* วงโหลดกลางจอ แบบมินิมอล */
+/* วงโหลดกลางจอ แบบมินิ มอล */
 .spn{position:fixed;top:50%;left:50%;margin:-21px 0 0 -21px;width:42px;height:42px;border-width:3px}
 #load_hint{display:none}
 
