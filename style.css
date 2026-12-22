@@ -266,3 +266,8 @@ body.view #viewer{display:block}
 /* วงโหลดกลางจอ แบบมินิมอล */
 .spn{position:fixed;top:50%;left:50%;margin:-21px 0 0 -21px;width:42px;height:42px;border-width:3px}
 #load_hint{display:none}
+
+/* ไม่มีเมนูลัดด้านล่าง */
+body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+[onclick*="goT('a_top')"],[onclick*="goT('a_keys')"],header .dt{display:none!important}
+#cce .bot{flex-wrap:wrap}
