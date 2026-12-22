@@ -3352,17 +3352,45 @@ async function decoLoad() {
   try { decos = (await C("decos").get()).docs.map(x => ({ id: x.id, ...x.data() })); }
   catch (e) { say("โหลดคลังพื้นหลังไม่สำเร็จ"); }
 }
-const decoThumb = x => x.kind === "video" ? `<video src="${esc(x.url)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(x.url)}">`;
+const decoThumb = x => x.kind === "video" ? `<video src="${esc(x.url)}" autoplay loop muted playsinline ${x.key ? 'data-key="1" crossorigin="anonymous"' : ""}></video>` : `<img src="${esc(x.url)}">`;
+/* ลบพื้นหลังวิดีโอสด ๆ (พื้นหลังต้องเป็นสีเรียบ) */
+function chroma(v) {
+  var c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), key, seen;
+  c.style.cssText = "width:100%;display:block;pointer-events:none";
+  v.parentNode.insertBefore(c, v);
+  v.style.position = "absolute"; v.style.width = "1px"; v.style.opacity = "0";
+  function fail() { c.remove(); v.style.position = v.style.opacity = ""; v.style.width = "100%"; }
+  (function frame() {
+    if (c.isConnected) seen = 1; else if (seen) return;
+    if (v.videoWidth) try {
+      var w = Math.min(240, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
+      if (c.width != w) { c.width = w; c.height = h; }
+      g.drawImage(v, 0, 0, w, h);
+      var im = g.getImageData(0, 0, w, h), p = im.data;
+      key = key || [p[0], p[1], p[2]];
+      for (var i = 0; i < p.length; i += 4) if (Math.abs(p[i] - key[0]) + Math.abs(p[i + 1] - key[1]) + Math.abs(p[i + 2] - key[2]) < 90) p[i + 3] = 0;
+      g.putImageData(im, 0, 0);
+    } catch (e) { return fail(); }
+    requestAnimationFrame(frame);
+  })();
+}
+document.addEventListener("loadeddata", e => {
+  const v = e.target;
+  if (v.tagName !== "VIDEO" || !v.closest(".dc")) return;
+  v.muted = true; v.play().catch(() => {});
+  if (v.dataset.key && !v.dataset.on) { v.dataset.on = 1; chroma(v); }
+}, true);
 function decoInject(html, edit) {
   const d = decoGet();
   if (!d.bg && !d.st.length) return html;
-  const js = `(function(d,E){var B=document.body;
+  const js = `(function(d,E){${chroma.toString()}
+var B=document.body;
 function mk(t,c){var e=document.createElement(t);e.style.cssText=c;B.appendChild(e);return e}
 function send(){parent.postMessage({deco:d.st},"*")}
 if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.src=d.bg.url;document.documentElement.style.background=B.style.background="transparent"}
 d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");
 function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%";w.style.transform="rotate("+(s.r||0)+"deg)"}put();
-var v=s.kind=="video",i=document.createElement(v?"video":"img");if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}i.src=s.url;i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(i);
+var v=s.kind=="video",i=document.createElement(v?"video":"img");if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}if(v&&s.key){i.crossOrigin="anonymous";i.onerror=function(){i.onerror=null;i.removeAttribute("crossorigin");i.src=s.url}}i.src=s.url;i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(i);if(v){i.play().catch(function(){});if(s.key)chroma(i)}
 if(!E){w.style.pointerEvents="none";return}
 w.style.outline="1px dashed #888";
 [["✕","left:-12px;top:-12px",0],["＋","right:-12px;bottom:-12px",1.15],["－","left:-12px;bottom:-12px",.87]].forEach(function(k){var n=document.createElement("button");n.textContent=k[0];n.style.cssText="position:absolute;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;"+k[1];w.appendChild(n);
@@ -3390,15 +3418,15 @@ window.decoOpen = async () => {
   modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
 <h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 };
-function decoApply(type, url, kind) {
+function decoApply(type, url, kind, key) {
   const d = decoGet();
   if (type === "bg") d.bg = url ? { url, kind } : null;
   else if (d.st.length >= 30) return say("ใส่สติกเกอร์ได้สูงสุด 30 อัน");
-  else d.st.push({ url, kind, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+  else d.st.push({ url, kind, key, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
   if (JSON.stringify(d).length > DECO_MAX) return say("ไฟล์รวมใหญ่เกินไป อัปโหลดเพิ่มไม่ได้ (จำกัดรวมประมาณ 700KB หลังย่อ) ลบบางรูปออกหรือใช้รูปเล็กลง");
-  decoPut(d); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
+  decoPut(d); ccClose(); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
-window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind); };
+window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key); };
 window.decoUp = async (type, inp) => {
   const f = inp.files[0]; if (!f || !f.type.startsWith("image/")) return say("เลือกไฟล์รูปภาพ");
   try { decoApply(type, await pic(f, type === "bg" ? 700 : 260, type === "st" && !!$("#dc_rm")?.checked), "img"); }
@@ -3411,21 +3439,26 @@ window.decoAdminUI = () => {
   const name = x => x.type === "bg" ? "พื้นหลัง" : x.type === "st" ? "สติกเกอร์" : "กรอบ QR: " + (products.find(p => p.id === x.pid)?.name || "ทุกสินค้า");
   return `<div class="c"><h3>พื้นหลัง / สติกเกอร์ / กรอบ QR</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option><option value="qr">กรอบ QR (รูปเท่านั้น)</option></select>
 <label class="mu">กรอบ QR ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
-<input id="da_file" type="file" accept="image/*,video/mp4,video/webm"><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังรูป<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
+<input id="da_file" type="file" accept="image/*,video/mp4,video/webm"><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังสติกเกอร์ (รูป/วิดีโอ)<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
 <div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<div class="mu">${esc(name(x))}</div><button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
 };
+const readUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
 window.decoAdd = async () => {
   try {
     const type = $("#da_type").value, f = $("#da_file").files[0];
     let url = safeUrl($("#da_url").value.trim()), kind = $("#da_vid").checked || /\.(mp4|webm)(\?|$)/i.test(url) ? "video" : "img";
+    const rm = $("#da_rm").checked;
     if (f) {
       kind = f.type.startsWith("video/") ? "video" : "img";
       if (kind === "video" && f.size > 500000) return say("วิดีโออัปโหลดได้ไม่เกิน 500KB ไฟล์ใหญ่กว่านี้ให้ใช้ลิงก์");
-      url = kind === "video" ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }) : await pic(f, type === "bg" ? 700 : 260, $("#da_rm").checked);
+      url = kind === "video" ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }) : f.type === "image/gif" && !rm && f.size <= 500000 ? await readUrl(f) : await pic(f, type === "bg" ? 700 : 260, rm);
+    } else if (url && rm && kind === "img") {
+      try { url = await pic(await (await fetch(url)).blob(), type === "bg" ? 700 : 260, true); }
+      catch (e) { return say("เว็บต้นทางของลิงก์ไม่อนุญาตให้ลบพื้นหลัง กรุณาบันทึกรูปแล้วอัปโหลดแทน"); }
     }
     if (!url) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
     if (type === "qr" && (kind === "video" || !url.startsWith("data:"))) return say("กรอบ QR ต้องอัปโหลดเป็นไฟล์รูป");
-    const x = { type, kind, url, pid: type === "qr" ? $("#da_pid").value : "", at: Date.now() }, ref = await C("decos").add(x);
+    const x = { type, kind, url, key: type === "st" && kind === "video" && rm, pid: type === "qr" ? $("#da_pid").value : "", at: Date.now() }, ref = await C("decos").add(x);
     (decos = decos || []).unshift({ id: ref.id, ...x }); render(); say("เพิ่มแล้ว", 1);
   } catch (e) { say(ERR(e) || "เพิ่มไม่สำเร็จ"); }
 };
