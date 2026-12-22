@@ -62,6 +62,7 @@ const saveCodeHist = () => LS.set("codehist", JSON.stringify(codeHist));
 const isMainAdm = () => me && me.role === "admin";
 const isSubAdm = () => me && me.role === "subadmin";
 const isAdm = () => isMainAdm() || isSubAdm();
+const decoOnly = () => isSubAdm() && Array.isArray(me.perms) && me.perms.join() === "deco";
 const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
@@ -524,7 +525,7 @@ function NAV() {
     const prodItems = [];
     if (canDo("prod")) {
       prodItems.push(["a_prod", "จัดการสินค้า / สต็อก / ดูตัวอย่าง", "box"]);
-      prodItems.push(["a_deco", "พื้นหลัง / สติกเกอร์ / กรอบ QR", "tag"]);
+      prodItems.push(["a_qr", "กรอบ QR", "tag"]);
 prodItems.push(["a_assets", "คลังรูปสำเร็จรูปในร้าน", "tag"]);
       prodItems.push(["a_anims", "คลังอนิเมชั่น (เลือกผูกสินค้าได้)", "wand"]);
     }
@@ -553,6 +554,9 @@ prodItems.push(["a_assets", "คลังรูปสำเร็จรูปใ
     if (finItems.length) out.push(["เติมเงินและการเงิน", finItems, "bolt"]);
     if (lookItems.length) out.push(["หน้าตาและสิทธิ์", lookItems, "pal"]);
     out.push(["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]);
+const decoItems = [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]];
+if (decoOnly()) return [["สติกเกอร์และพื้นหลัง", decoItems, "tag"], ["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]];
+if (canDo("deco") || canDo("prod")) out.splice(1, 0, ["สติกเกอร์และพื้นหลัง", decoItems, "tag"]);
     return out;
   }
   return [
@@ -2419,7 +2423,7 @@ window.grantEditQuota = async () => {
 
 function staffUI() {
   if (!isMainAdm()) return `<div class="c er">เฉพาะแอดมินหลักเท่านั้นที่จัดการเครื่องหมายและแอดมินรองได้</div>`;
-  const perms = [["prod", "จัดการสินค้า"], ["top", "ตรวจสลิป/การเงิน"], ["code", "วางโค้ด/ลงขาย"], ["gift", "จัดการเครดิต"], ["theme", "ปรับหน้าตา"], ["staff", "แอดมินรอง"]];
+  const perms = [["prod", "จัดการสินค้า"], ["top", "ตรวจสลิป/การเงิน"], ["code", "วางโค้ด/ลงขาย"], ["gift", "จัดการเครดิต"], ["theme", "ปรับหน้าตา"], ["staff", "แอดมินรอง"], ["deco", "ทำสติกเกอร์/พื้นหลัง"]];
   return `<div class="c"><h3>สร้าง / อัปเดตบัญชีแอดมินรอง</h3>
     <input id="sa_u" placeholder="ชื่อผู้ใช้แอดมินรอง">
     <input id="sa_p" type="password" placeholder="รหัสผ่าน (เว้นว่างถ้าอัปเดตสิทธิ์)">
@@ -2627,12 +2631,13 @@ function topDone(amt, hd) {
 const PG = {
   shop: ["สินค้า", shopUI], top: ["เติมเงิน", topUI], his: ["ประวัติสั่งซื้อ", hisUI], info: ["ข้อมูลร้าน / ติดต่อ", infoUI],
   codetool: ["วางโค้ด ได้ลิงก์ / ลงขายเว็บ", codeToolUI],
-  a_dash: ["สรุปร้าน", dashUI], a_deco: ["พื้นหลัง / สติกเกอร์ / กรอบ QR", () => window.decoAdminUI()], a_prod: ["จัดการสินค้า", prodUI], a_assets: ["คลังรูปสำเร็จรูป", assetsMgrUI], a_anims: ["คลังอนิเมชั่น", animMgrUI], a_top: ["รายการโอน", adTopUI], a_keys: ["คีย์เติมเงิน", keysUI], a_gift: ["จัดการเครดิต & สิทธิ์แต่งเว็บ", giftUI], a_staff: ["เครื่องหมาย & แอดมินรอง", staffUI],
+  a_dash: ["สรุปร้าน", dashUI], a_bg: ["พื้นหลัง", () => window.decoAdminUI("bg")], a_st: ["สติกเกอร์รูปนิ่ง", () => window.decoAdminUI("st")], a_anist: ["สติกเกอร์เคลื่อนไหว", () => window.decoAdminUI("anim")], a_qr: ["กรอบ QR", () => window.decoAdminUI("qr")], a_prod: ["จัดการสินค้า", prodUI], a_assets: ["คลังรูปสำเร็จรูป", assetsMgrUI], a_anims: ["คลังอนิเมชั่น", animMgrUI], a_top: ["รายการโอน", adTopUI], a_keys: ["คีย์เติมเงิน", keysUI], a_gift: ["จัดการเครดิต & สิทธิ์แต่งเว็บ", giftUI], a_staff: ["เครื่องหมาย & แอดมินรอง", staffUI],
   a_brand: ["ชื่อและโลโก้", () => form("brand")], a_cats: ["รูปภาพหมวดหมู่", catMgrUI], a_look: ["สี / ฟอนต์ / วิดีโอพื้นหลัง", () => form("look")], a_card: ["การ์ดสินค้า", () => form("card")], a_anim: ["เอฟเฟกต์", () => form("anim")], a_pay: ["การรับเงิน", () => form("pay")], a_info: ["ประกาศและติดต่อ", () => form("info")],
   acct: ["บัญชี / โปรไฟล์", acctUI]
 };
 function render() {
   if (!tab) tab = isAdm() ? "a_dash" : "shop";
+  if (decoOnly() && !["a_bg", "a_st", "a_anist", "acct", "shop"].includes(tab)) tab = "a_st";
   if (!PG[tab]) tab = "shop";
   const wide = !!activeEditorOrderId || tab === "codetool";
   document.body.classList.toggle("wide-mode", wide);
@@ -3451,9 +3456,9 @@ window.favToggle = (id, btn) => {
 window.decoOpen = async () => {
   await decoLoad();
   const fav = favGet();
-  const list = t => (decos || []).filter(x => x.type === t).sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(x => `<div class="fw"><button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button><button class="fh" aria-label="ถูกใจ" onclick="favToggle('${x.id}',this)">${fav.includes(x.id) ? "❤️" : "🤍"}</button></div>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
+  const list = (t, anim) => (decos || []).filter(x => x.type === t && (anim === undefined || isAnim(x) === anim)).sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(x => `<div class="fw"><button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button><button class="fh" aria-label="ถูกใจ" onclick="favToggle('${x.id}',this)">${fav.includes(x.id) ? "❤️" : "🤍"}</button></div>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
   modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
-<h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
+<h3>สติกเกอร์รูปนิ่ง</h3><div class="dg">${list("st", false)}</div><h3>สติกเกอร์เคลื่อนไหว</h3><div class="dg">${list("st", true)}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 };
 function decoApply(type, url, kind, key, n, ms) {
   const d = decoGet();
@@ -3471,13 +3476,22 @@ window.decoUp = async (type, inp) => {
 };
 
 /* แอดมิน */
-window.decoAdminUI = () => {
+const isAnim = x => x.kind === "frames" || x.kind === "video" || x.url.startsWith("data:image/gif");
+window.decoAdminUI = page => {
+  if (page === "qr" ? !canDo("prod") : !(canDo("deco") || canDo("prod"))) return '<div class="c">ไม่มีสิทธิ์ใช้หน้านี้</div>';
   if (!decos) decoLoad().then(() => decos && render());
-  const name = x => x.type === "bg" ? "พื้นหลัง" : x.type === "st" ? "สติกเกอร์" : "กรอบ QR: " + (products.find(p => p.id === x.pid)?.name || "ทุกสินค้า");
-  return `<div class="c"><h3>พื้นหลัง / สติกเกอร์ / กรอบ QR</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option><option value="qr">กรอบ QR (รูปเท่านั้น)</option></select>
-<label class="mu">กรอบ QR ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
-<label class="mu">เลือกได้หลายไฟล์พร้อมกัน<input id="da_file" type="file" multiple accept="image/*,video/mp4,video/webm"></label><label class="cl">รวมรูปที่เลือกเป็นสติกเกอร์ขยับ 1 อัน<input type="checkbox" id="da_join"></label><label class="mu">ความเร็วต่อเฟรม<select id="da_ms"><option value="400">ช้า</option><option value="200" selected>ปกติ</option><option value="100">เร็ว</option></select></label><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังสติกเกอร์ (รูป/วิดีโอ)<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
-<div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<div class="mu">${esc(name(x))}</div><button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
+  const type = page === "anim" ? "st" : page, anim = page === "anim", video = isMainAdm() && (anim || page === "bg");
+  const title = { bg: "พื้นหลัง", st: "สติกเกอร์รูปนิ่ง", anim: "สติกเกอร์เคลื่อนไหว", qr: "กรอบ QR" }[page];
+  const help = anim ? "เลือกรูปเฟรม 2-24 รูปพร้อมกัน ตั้งชื่อ 1, 2, 3 ตามลำดับ จะได้สติกเกอร์ขยับ 1 อัน" + (video ? " หรือเลือกไฟล์วิดีโอ / GIF" : "") : "เลือกได้หลายรูปพร้อมกัน";
+  const items = (decos || []).filter(x => x.type === type && (type !== "st" || isAnim(x) === anim));
+  return `<div class="c"><h3>${title}</h3><div class="mu">${help}</div><input type="hidden" id="da_type" value="${type}"><input type="checkbox" id="da_join" hidden ${anim ? "checked" : ""}>
+${page === "qr" ? `<label class="mu">ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>` : ""}
+<input id="da_file" type="file" multiple accept="image/*${video ? ",video/mp4,video/webm" : ""}">
+${anim ? '<label class="mu">ความเร็วต่อเฟรม<select id="da_ms"><option value="400">ช้า</option><option value="200" selected>ปกติ</option><option value="100">เร็ว</option></select></label>' : ""}
+${page === "qr" ? "" : `<input id="da_url" placeholder="${video ? "หรือวางลิงก์รูป / วิดีโอ .mp4" : "หรือวางลิงก์รูป"}">`}
+${video ? '<label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label>' : ""}
+<label class="cl">ลบพื้นหลังรูป<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button></div>
+<div class="c"><b>ที่มีอยู่ ${items.length} รายการ</b><div class="dg">${items.map(x => `<div class="dc">${decoThumb(x)}${page === "qr" ? `<div class="mu">${esc(products.find(p => p.id === x.pid)?.name || "ทุกสินค้า")}</div>` : ""}<button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
 };
 const readUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
 async function decoJoin(type, files, rm, ms) {
@@ -3500,10 +3514,12 @@ async function decoJoin(type, files, rm, ms) {
 }
 window.decoAdd = async () => {
   const type = $("#da_type").value, pid = type === "qr" ? $("#da_pid").value : "", rm = $("#da_rm").checked;
-  const files = [...$("#da_file").files], link = safeUrl($("#da_url").value.trim()), isVid = $("#da_vid").checked;
+  if (!(canDo("deco") || canDo("prod"))) return say("ไม่มีสิทธิ์");
+  const files = [...$("#da_file").files], link = safeUrl($("#da_url")?.value.trim() || ""), isVid = !!$("#da_vid")?.checked;
+  if (!isMainAdm() && (files.some(f => f.type.startsWith("video/")) || isVid || /\.(mp4|webm)(\?|$)/i.test(link))) return say("เฉพาะเจ้าของเว็บเท่านั้นที่ใส่วิดีโอได้");
   const items = files.length ? files : link ? [link] : [];
   if (!items.length) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
-  if ($("#da_join").checked) return decoJoin(type, files, rm, +$("#da_ms").value);
+  if ($("#da_join").checked && files.length && files.every(f => f.type.startsWith("image/") && f.type !== "image/gif")) return decoJoin(type, files, rm, +$("#da_ms").value);
   const max = type === "st" ? 260 : 700, failed = [];
   let done = 0;
   for (const it of items) {
