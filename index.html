@@ -4,13 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>chincode</title>
-<style>
-  /* CSS ฉุกเฉินเพื่อให้วงหมุนโหลดกลางจอขึ้นทันทีแม้เน็ตช้าจนไฟล์ style.css ยังโหลดไม่เสร็จ */
-  body{margin:0;background:#121212;color:#f0f0ec;font-family:system-ui,sans-serif}
-  @media(prefers-color-scheme:light){body{background:#fafaf8;color:#161616}}
-  .spn{position:fixed;top:50%;left:50%;margin:-21px 0 0 -21px;width:42px;height:42px;border-radius:50%;border:3px solid rgba(15,118,110,.25);border-top-color:#0f766e;animation:spin .8s linear infinite;z-index:999}
-  @keyframes spin{to{transform:rotate(360deg)}}
-</style>
 <script>
 window.showErr = function (m) {
   try {
@@ -37,7 +30,7 @@ addEventListener("unhandledrejection", function (e) {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div id="viewer">
@@ -48,6 +41,6 @@ addEventListener("unhandledrejection", function (e) {
 <div class="w"><div id="app" class="mu"><div class="spn"></div><div id="load_hint" style="text-align:center;margin-top:10px">กำลังเชื่อมต่อข้อมูลร้าน...</div></div></div>
 <div id="mo"></div>
 
-<script src="app.js?v=29"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
