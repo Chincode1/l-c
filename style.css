@@ -279,3 +279,4 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 #qrc{display:block;width:100%;max-width:300px;margin:8px auto}
 #cce .bot{flex-wrap:wrap}
 #cce .bot .b{flex:1 1 30%;border-radius:14px}
+.bill>div{display:flex;justify-content:space-between;gap:12px;margin-top:6px}
