@@ -3357,7 +3357,31 @@ async function decoLoad() {
   try { decos = (await C("decos").get()).docs.map(x => ({ id: x.id, ...x.data() })); }
   catch (e) { say("โหลดคลังพื้นหลังไม่สำเร็จ"); }
 }
-const decoThumb = x => x.kind === "video" ? `<video src="${esc(x.url)}" autoplay loop muted playsinline ${x.key ? 'data-key="1" crossorigin="anonymous"' : ""}></video>` : `<img src="${esc(x.url)}">`;
+/* เล่นเฟรมแบบนุ่ม: ผสมเฟรมปัจจุบันกับเฟรมถัดไป วนต่อเนื่อง */
+function flip(img, n, ms) {
+  var c = document.createElement("canvas"), g = c.getContext("2d"), s = img.naturalHeight, t0, seen;
+  c.width = c.height = s;
+  c.style.cssText = "width:100%;display:block;pointer-events:none";
+  img.parentNode.insertBefore(c, img);
+  img.style.display = "none";
+  requestAnimationFrame(function draw(now) {
+    if (c.isConnected) seen = 1; else if (seen) return;
+    t0 = t0 || now;
+    var p = ((now - t0) / ms) % n, i = Math.floor(p), f = p - i;
+    g.clearRect(0, 0, s, s);
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1 - f;
+    g.drawImage(img, i * s, 0, s, s, 0, 0, s, s);
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = f;
+    g.drawImage(img, ((i + 1) % n) * s, 0, s, s, 0, 0, s, s);
+    requestAnimationFrame(draw);
+  });
+}
+const framesHtml = x => `<img src="${esc(x.url)}" data-n="${x.n}" data-ms="${x.ms}" style="object-fit:cover;object-position:left">`;
+document.addEventListener("load", e => {
+  const i = e.target;
+  if (i.tagName === "IMG" && i.dataset.n && !i.dataset.on) { i.dataset.on = 1; flip(i, +i.dataset.n, +i.dataset.ms); }
+}, true);
+const decoThumb = x => x.kind === "frames" ? framesHtml(x) : x.kind === "video" ? `<video src="${esc(x.url)}" autoplay loop muted playsinline ${x.key ? 'data-key="1" crossorigin="anonymous"' : ""}></video>` : `<img src="${esc(x.url)}">`;
 /* ลบพื้นหลังวิดีโอสด ๆ (พื้นหลังต้องเป็นสีเรียบ) */
 function chroma(v) {
   var c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), key, seen;
@@ -3388,7 +3412,7 @@ document.addEventListener("loadeddata", e => {
 function decoInject(html, edit) {
   const d = decoGet();
   if (!d.bg && !d.st.length) return html;
-  const js = `(function(d,E){${chroma.toString()}
+  const js = `(function(d,E){${chroma.toString()}\n${flip.toString()}
 var B=document.body;
 function mk(t,c){var e=document.createElement(t);e.style.cssText=c;B.appendChild(e);return e}
 function src(u){if(u.slice(0,11)!="data:video/")return u;try{var p=u.split(","),s=atob(p[1]),a=new Uint8Array(s.length);for(var n=0;n<s.length;n++)a[n]=s.charCodeAt(n);return URL.createObjectURL(new Blob([a],{type:p[0].slice(5).split(";")[0]}))}catch(e){return u}}
@@ -3396,7 +3420,7 @@ function send(){parent.postMessage({deco:d.st},"*")}
 if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.src=src(d.bg.url);document.documentElement.style.background=B.style.background="transparent"}
 d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");
 function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%";w.style.transform="rotate("+(s.r||0)+"deg)"}put();
-var v=s.kind=="video",i=document.createElement(v?"video":"img");if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}if(v&&s.key){i.crossOrigin="anonymous";i.onerror=function(){i.onerror=null;i.removeAttribute("crossorigin");i.src=src(s.url)}}i.src=src(s.url);i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(i);if(v){i.play().catch(function(){});if(s.key)chroma(i)}
+var v=s.kind=="video",i=document.createElement(v?"video":"img"),o=i;if(s.kind=="frames"){o=document.createElement("div");o.style.cssText="overflow:hidden;pointer-events:none";o.appendChild(i);i.onload=function(){i.onload=null;flip(i,s.n,s.ms)}}if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}if(v&&s.key){i.crossOrigin="anonymous";i.onerror=function(){i.onerror=null;i.removeAttribute("crossorigin");i.src=src(s.url)}}i.src=src(s.url);i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(o);if(v){i.play().catch(function(){});if(s.key)chroma(i)}
 if(!E){w.style.pointerEvents="none";return}
 w.style.outline="1px dashed #888";
 [["✕","left:-12px;top:-12px",0],["＋","right:-12px;bottom:-12px",1.15],["－","left:-12px;bottom:-12px",.87]].forEach(function(k){var n=document.createElement("button");n.textContent=k[0];n.style.cssText="position:absolute;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;"+k[1];w.appendChild(n);
@@ -3431,15 +3455,15 @@ window.decoOpen = async () => {
   modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
 <h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 };
-function decoApply(type, url, kind, key) {
+function decoApply(type, url, kind, key, n, ms) {
   const d = decoGet();
   if (type === "bg") d.bg = url ? { url, kind } : null;
   else if (d.st.length >= 30) return say("ใส่สติกเกอร์ได้สูงสุด 30 อัน");
-  else d.st.push({ url, kind, key, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+  else d.st.push({ url, kind, key, n, ms, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
   if (JSON.stringify(d).length > DECO_MAX) return say("ไฟล์รวมใหญ่เกินไป อัปโหลดเพิ่มไม่ได้ (จำกัดรวมประมาณ 700KB หลังย่อ) ลบบางรูปออกหรือใช้รูปเล็กลง");
   decoPut(d); ccClose(); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
-window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key); };
+window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key, x.n, x.ms); };
 window.decoUp = async (type, inp) => {
   const f = inp.files[0]; if (!f || !f.type.startsWith("image/")) return say("เลือกไฟล์รูปภาพ");
   try { decoApply(type, await pic(f, type === "bg" ? 700 : 260, type === "st" && !!$("#dc_rm")?.checked), "img"); }
@@ -3452,15 +3476,34 @@ window.decoAdminUI = () => {
   const name = x => x.type === "bg" ? "พื้นหลัง" : x.type === "st" ? "สติกเกอร์" : "กรอบ QR: " + (products.find(p => p.id === x.pid)?.name || "ทุกสินค้า");
   return `<div class="c"><h3>พื้นหลัง / สติกเกอร์ / กรอบ QR</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option><option value="qr">กรอบ QR (รูปเท่านั้น)</option></select>
 <label class="mu">กรอบ QR ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
-<label class="mu">เลือกได้หลายไฟล์พร้อมกัน<input id="da_file" type="file" multiple accept="image/*,video/mp4,video/webm"></label><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังสติกเกอร์ (รูป/วิดีโอ)<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
+<label class="mu">เลือกได้หลายไฟล์พร้อมกัน<input id="da_file" type="file" multiple accept="image/*,video/mp4,video/webm"></label><label class="cl">รวมรูปที่เลือกเป็นสติกเกอร์ขยับ 1 อัน<input type="checkbox" id="da_join"></label><label class="mu">ความเร็วต่อเฟรม<select id="da_ms"><option value="400">ช้า</option><option value="200" selected>ปกติ</option><option value="100">เร็ว</option></select></label><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังสติกเกอร์ (รูป/วิดีโอ)<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
 <div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<div class="mu">${esc(name(x))}</div><button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
 };
 const readUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+async function decoJoin(type, files, rm, ms) {
+  const list = files.filter(f => f.type.startsWith("image/")).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (type !== "st" || list.length < 2 || list.length > 24) return say("เลือกประเภทสติกเกอร์ และเลือกรูป 2-24 รูป");
+  try {
+    const n = list.length, size = n <= 4 ? 260 : n <= 12 ? 180 : 130, c = document.createElement("canvas");
+    c.width = size * n; c.height = size;
+    const g = c.getContext("2d");
+    for (let i = 0; i < n; i++) {
+      const im = await loadImg(await pic(list[i], size, rm)), k = size / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+      g.drawImage(im, i * size + (size - w) / 2, (size - h) / 2, w, h);
+    }
+    let url = c.toDataURL("image/webp", .8);
+    if (!url.startsWith("data:image/webp")) url = c.toDataURL("image/png");
+    if (url.length > 600000) return say("ไฟล์รวมใหญ่เกินไป ลดจำนวนเฟรมหรือใช้รูปที่เรียบกว่านี้");
+    const x = { type, kind: "frames", url, n, ms, at: Date.now() }, ref = await C("decos").add(x);
+    (decos = decos || []).unshift({ id: ref.id, ...x }); render(); say(`รวม ${n} เฟรมแล้ว`, 1);
+  } catch (e) { say("รวมรูปไม่สำเร็จ"); }
+}
 window.decoAdd = async () => {
   const type = $("#da_type").value, pid = type === "qr" ? $("#da_pid").value : "", rm = $("#da_rm").checked;
   const files = [...$("#da_file").files], link = safeUrl($("#da_url").value.trim()), isVid = $("#da_vid").checked;
   const items = files.length ? files : link ? [link] : [];
   if (!items.length) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
+  if ($("#da_join").checked) return decoJoin(type, files, rm, +$("#da_ms").value);
   const max = type === "st" ? 260 : 700, failed = [];
   let done = 0;
   for (const it of items) {
