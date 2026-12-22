@@ -3418,9 +3418,16 @@ addEventListener("message", e => {
   if (!f || e.source !== f.contentWindow || !Array.isArray(e.data?.deco)) return;
   const d = decoGet(); d.st = e.data.deco; decoPut(d);
 });
+const favGet = () => { try { return JSON.parse(LS.get("deco_fav")) || []; } catch (e) { return []; } };
+window.favToggle = (id, btn) => {
+  const f = favGet(), on = !f.includes(id);
+  LS.set("deco_fav", JSON.stringify(on ? [...f, id] : f.filter(x => x !== id)));
+  btn.textContent = on ? "❤️" : "🤍";
+};
 window.decoOpen = async () => {
   await decoLoad();
-  const list = t => (decos || []).filter(x => x.type === t).map(x => `<button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
+  const fav = favGet();
+  const list = t => (decos || []).filter(x => x.type === t).sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(x => `<div class="fw"><button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button><button class="fh" aria-label="ถูกใจ" onclick="favToggle('${x.id}',this)">${fav.includes(x.id) ? "❤️" : "🤍"}</button></div>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
   modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
 <h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 };
@@ -3445,28 +3452,38 @@ window.decoAdminUI = () => {
   const name = x => x.type === "bg" ? "พื้นหลัง" : x.type === "st" ? "สติกเกอร์" : "กรอบ QR: " + (products.find(p => p.id === x.pid)?.name || "ทุกสินค้า");
   return `<div class="c"><h3>พื้นหลัง / สติกเกอร์ / กรอบ QR</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option><option value="qr">กรอบ QR (รูปเท่านั้น)</option></select>
 <label class="mu">กรอบ QR ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
-<input id="da_file" type="file" accept="image/*,video/mp4,video/webm"><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังสติกเกอร์ (รูป/วิดีโอ)<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
+<label class="mu">เลือกได้หลายไฟล์พร้อมกัน<input id="da_file" type="file" multiple accept="image/*,video/mp4,video/webm"></label><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังสติกเกอร์ (รูป/วิดีโอ)<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
 <div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<div class="mu">${esc(name(x))}</div><button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
 };
 const readUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
 window.decoAdd = async () => {
-  try {
-    const type = $("#da_type").value, f = $("#da_file").files[0];
-    let url = safeUrl($("#da_url").value.trim()), kind = $("#da_vid").checked || /\.(mp4|webm)(\?|$)/i.test(url) ? "video" : "img";
-    const rm = $("#da_rm").checked;
-    if (f) {
-      kind = f.type.startsWith("video/") ? "video" : "img";
-      if (kind === "video" && f.size > 500000) return say("วิดีโออัปโหลดได้ไม่เกิน 500KB ไฟล์ใหญ่กว่านี้ให้ใช้ลิงก์");
-      url = kind === "video" ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }) : f.type === "image/gif" && !rm && f.size <= 500000 ? await readUrl(f) : await pic(f, type === "bg" ? 700 : 260, rm);
-    } else if (url && rm && kind === "img") {
-      try { url = await pic(await (await fetch(url)).blob(), type === "bg" ? 700 : 260, true); }
-      catch (e) { return say("เว็บต้นทางของลิงก์ไม่อนุญาตให้ลบพื้นหลัง กรุณาบันทึกรูปแล้วอัปโหลดแทน"); }
-    }
-    if (!url) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
-    if (type === "qr" && (kind === "video" || !url.startsWith("data:"))) return say("กรอบ QR ต้องอัปโหลดเป็นไฟล์รูป");
-    const x = { type, kind, url, key: type === "st" && kind === "video" && rm, pid: type === "qr" ? $("#da_pid").value : "", at: Date.now() }, ref = await C("decos").add(x);
-    (decos = decos || []).unshift({ id: ref.id, ...x }); render(); say("เพิ่มแล้ว", 1);
-  } catch (e) { say(ERR(e) || "เพิ่มไม่สำเร็จ"); }
+  const type = $("#da_type").value, pid = type === "qr" ? $("#da_pid").value : "", rm = $("#da_rm").checked;
+  const files = [...$("#da_file").files], link = safeUrl($("#da_url").value.trim()), isVid = $("#da_vid").checked;
+  const items = files.length ? files : link ? [link] : [];
+  if (!items.length) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
+  const max = type === "st" ? 260 : 700, failed = [];
+  let done = 0;
+  for (const it of items) {
+    const f = typeof it === "string" ? null : it, label = f ? f.name : "ลิงก์";
+    try {
+      let url = f ? "" : it;
+      const kind = (f ? f.type.startsWith("video/") : isVid || /\.(mp4|webm)(\?|$)/i.test(url)) ? "video" : "img";
+      if (type === "qr" && (kind === "video" || !f)) { failed.push(label + " (กรอบ QR ต้องเป็นไฟล์รูป)"); continue; }
+      if (f && kind === "video") {
+        if (f.size > 500000) { failed.push(label + " (วิดีโอเกิน 500KB)"); continue; }
+        url = await readUrl(f);
+      } else if (f) {
+        url = f.type === "image/gif" && !rm && f.size <= 500000 ? await readUrl(f) : await pic(f, max, rm);
+      } else if (rm && kind === "img") {
+        url = await pic(await (await fetch(url)).blob(), max, true);
+      }
+      const x = { type, kind, url, key: type === "st" && kind === "video" && rm, pid, at: Date.now() }, ref = await C("decos").add(x);
+      (decos = decos || []).unshift({ id: ref.id, ...x }); done++;
+    } catch (e) { failed.push(label + (f ? "" : " (เว็บต้นทางอาจไม่อนุญาตให้ดึงรูป)")); }
+  }
+  if (done) render();
+  if (failed.length) alert(`เพิ่มได้ ${done} จาก ${items.length}\nไม่สำเร็จ:\n` + failed.join("\n"));
+  else say(`เพิ่มแล้ว ${done} รายการ`, 1);
 };
 window.decoDel = async id => { try { await D("decos/" + id).delete(); decos = decos.filter(x => x.id !== id); render(); } catch (e) { say("ลบไม่สำเร็จ"); } };
 
