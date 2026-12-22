@@ -2766,7 +2766,8 @@ function draw() {
 
 window.ccStart = async id => {
   const p = products.find(x => x.id === id);
-  const code = p && await ensureProdCode(p);
+  const raw = getRawPreviewSource(p);
+  const code = p && (await ensureProdCode(p) || (/^\s*</.test(raw) ? raw : ""));
   if (!code) return say("สินค้านี้ยังไม่มีโค้ดเทมเพลต");
   let d = {};
   try { d = JSON.parse(LS.get("draft_" + id) || "{}"); } catch (e) {}
@@ -2840,8 +2841,8 @@ window.rtSync = () => {
 const oldPage = productDetailPageUI;
 window.productDetailPageUI = id => {
   const html = oldPage(id), p = products.find(x => x.id === id);
-  if (isAdm() || !p || !isTplProduct(p)) return html;
-  return html.replace(/<button class="b s" onclick="addToCart\([\s\S]*?ซื้อเลย<\/button>/, `<button class="b" onclick="ccStart('${esc(id)}')">เริ่มทำ</button>`);
+  if (isAdm() || !p || !(getProdTplCode(p) || /^\s*</.test(getRawPreviewSource(p)) || p.shareId || isTplProduct(p))) return html;
+  return html.replace(/<button class="b s" onclick="addToCart\([\s\S]*?ซื้อเลย<\/button>/, `<button class="b" onclick="ccStart('${esc(id)}')">ลองทำเลย</button>`);
 };
 })();
 
