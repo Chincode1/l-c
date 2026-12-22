@@ -60,10 +60,11 @@ let codeHist = []; try { codeHist = JSON.parse(LS.get("codehist") || "[]"); } ca
 const saveCodeHist = () => LS.set("codehist", JSON.stringify(codeHist));
 
 const isMainAdm = () => me && me.role === "admin";
-const isSubAdm = () => me && me.role === "subadmin";
+// คนช่วยทำสติกเกอร์อย่างเดียว ไม่นับเป็นแอดมิน
+const isDecoHelper = () => !!me && me.role === "subadmin" && Array.isArray(me.perms) && me.perms.join() === "deco";
+const isSubAdm = () => me && me.role === "subadmin" && !isDecoHelper();
 const isAdm = () => isMainAdm() || isSubAdm();
-const decoOnly = () => isSubAdm() && Array.isArray(me.perms) && me.perms.join() === "deco";
-const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
+const canDo = p => isMainAdm() || (p === "deco" && isDecoHelper()) || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
 
@@ -555,7 +556,6 @@ prodItems.push(["a_assets", "คลังรูปสำเร็จรูปใ
     if (lookItems.length) out.push(["หน้าตาและสิทธิ์", lookItems, "pal"]);
     out.push(["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]);
 const decoItems = [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]];
-if (decoOnly()) return [["สติกเกอร์และพื้นหลัง", decoItems, "tag"], ["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]];
 if (canDo("deco") || canDo("prod")) out.splice(1, 0, ["สติกเกอร์และพื้นหลัง", decoItems, "tag"]);
     return out;
   }
@@ -564,6 +564,7 @@ if (canDo("deco") || canDo("prod")) out.splice(1, 0, ["สติกเกอร�
     ["เติมเงินและบัญชี", [["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"]], "bolt"],
     ...(me ? [["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]] : [])
   ];
+if (isDecoHelper()) nav.push(["ช่วยทำสติกเกอร์และพื้นหลัง", [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]], "tag"]);
 return nav;
 }
 window.__mg = window.__mg || {};
@@ -2638,10 +2639,9 @@ const PG = {
 };
 function render() {
   if (me?.google && tab === "acct") tab = "shop";
-  if (!isAdm() && tab.startsWith("a_")) tab = "shop";
+  if (!isAdm() && tab.startsWith("a_") && !(isDecoHelper() && ["a_bg", "a_st", "a_anist"].includes(tab))) tab = "shop";
   if (!tab) tab = isAdm() ? "a_dash" : "shop";
-  if (decoOnly() && !["a_bg", "a_st", "a_anist", "acct", "shop"].includes(tab)) tab = "a_st";
-  if (!PG[tab]) tab = "shop";
+    if (!PG[tab]) tab = "shop";
   const wide = !!activeEditorOrderId || tab === "codetool";
   document.body.classList.toggle("wide-mode", wide);
   const pt = isAdm() ? tops.filter(t => t.status == "pending").length : 0;
@@ -3314,7 +3314,7 @@ window.savePay = async () => {
     catch (e) { say(ERR(e)); }
   };
   // ล้างการล็อกอินแบบชื่อผู้ใช้เดิมของลูกค้าในเครื่อง (ข้อมูลในฐานข้อมูลยังอยู่)
-  if (me && !isAdm() && !me.google) { me = null; LS.set("sess", "null"); }
+  if (me && !isAdm() && !isDecoHelper() && !me.google) { me = null; LS.set("sess", "null"); }
   if (OK) loginAuth().onAuthStateChanged(async u => {
     if (!u || (isAdm() && !me.google)) return;
     me = { u: u.uid, google: true, role: "user", dn: u.displayName || "สมาชิก", av: u.photoURL || "", badge: "" };
