@@ -2741,11 +2741,11 @@ if(window.CCLINK){parent.postMessage({cc:1,k:m.dataset.i,link:1},"*");return}var
 f.onchange=function(){if(f.files[0])parent.postMessage({cc:1,k:m.dataset.i,file:f.files[0]},"*")};f.click();
 },true);
 document.addEventListener("input",function(e){var t=e.target.closest("[data-k]");if(t)parent.postMessage({cc:1,k:t.dataset.k,v:t.innerText},"*")});
-addEventListener("message",function(e){var d=e.data;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){if(x.tagName=="IMG")x.src=d.url;else x.style.backgroundImage="url("+d.url+")"})});
+window.CCNEW={};addEventListener("message",function(e){var d=e.data,u=d.url+"#cck-"+d.k;window.CCNEW[d.k]=u;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){x.dataset.done=1;if(x.tagName=="IMG")x.src=u;else x.style.backgroundImage="url("+u+")"})});
 <\/script>`;
 
 // ป้ายชี้บอกจุดเพิ่มรูป/ข้อความ (โผล่เฉพาะจุดที่มองเห็นอยู่ เช่น หลังเปิดซองจดหมาย)
-const guide = `<style>.cc-tip{position:fixed;z-index:2147483000;transform:translate(-50%,-50%);background:#fff;color:#a3243d;border:2px dashed #d9536f;border-radius:99px;padding:7px 12px;font:600 13px/1.2 sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}.cc-tip.up{transform:translate(-50%,-100%);margin-top:-9px}.cc-tip.up:after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#d9536f}#cc-help{position:fixed;z-index:2147483000;left:50%;top:8px;transform:translateX(-50%);width:max-content;max-width:92%;background:rgba(40,20,28,.88);color:#fff;border-radius:12px;padding:8px 14px;font:500 13px/1.4 sans-serif;text-align:center;pointer-events:none}</style><script>
+const guide = `<style>.cc-tip{position:absolute;margin:0;width:max-content;z-index:2147483000;transform:translate(-50%,-50%);background:#fff;color:#a3243d;border:2px dashed #d9536f;border-radius:99px;padding:7px 12px;font:600 13px/1.2 sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}.cc-tip.up{transform:translate(-50%,-100%);margin-top:-9px}.cc-tip.up:after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#d9536f}#cc-help{position:fixed;z-index:2147483000;left:50%;top:8px;transform:translateX(-50%);width:max-content;max-width:92%;background:rgba(40,20,28,.88);color:#fff;border-radius:12px;padding:8px 14px;font:500 13px/1.4 sans-serif;text-align:center;pointer-events:none}</style><script>
 (function(){
 var tips=new Map(),help;
 function seen(el){
@@ -2753,7 +2753,8 @@ var r=el.getBoundingClientRect();if(r.width<8||r.height<8)return null;
 for(var p=el;p&&p.nodeType==1;p=p.parentElement){var c=getComputedStyle(p);if(c.visibility=="hidden"||c.display=="none"||+c.opacity<.1)return null}
 var x=r.left+r.width/2,y=r.top+r.height/2;if(x<0||y<0||x>innerWidth||y>innerHeight)return null;
 var list=document.elementsFromPoint(x,y).filter(function(n){return !n.closest(".cc-tip,#cc-help")});
-return list[0]&&(el==list[0]||el.contains(list[0]))?r:null}
+for(var i=0;i<list.length;i++){var n=list[i];if(n==el||el.contains(n))return r;var s=getComputedStyle(n);if(n.tagName=="IMG"||s.backgroundImage!="none"||!/rgba\\(.*, 0\\)|transparent/.test(s.backgroundColor))return null}
+return null}
 function tick(){
 var all=document.querySelectorAll("[data-i],[data-k]"),hidden=0;
 all.forEach(function(el){
@@ -2763,14 +2764,33 @@ if(!r||(!isImg&&(el.innerText.trim()||document.activeElement==el))){if(t)t.style
 if(!t){t=document.createElement("div");t.className="cc-tip"+(isImg?"":" up");t.onclick=function(e){e.stopPropagation();if(isImg)el.click();else el.focus()};document.body.appendChild(t);tips.set(el,t)}
 var label=isImg?(el.dataset.done?"เปลี่ยนรูป":(r.width<110?"+ รูป":"+ เพิ่มรูป")):"+ เพิ่มข้อความ";
 if(t.textContent!=label)t.textContent=label;
-t.style.display="";t.style.left=Math.min(Math.max(r.left+r.width/2,60),innerWidth-60)+"px";
-t.style.top=(isImg?r.top+r.height/2:Math.max(r.top,90))+"px"});
+place(t,el,r,isImg)});
 if(!help){help=document.createElement("div");help.id="cc-help";document.body.appendChild(help)}
 var hasI=document.querySelector("[data-i]"),hasK=document.querySelector("[data-k]");
 var what=hasI&&hasK?"รูปและข้อความ":hasI?"รูป":"ข้อความ";
 var msg=!all.length?"":hidden?"แตะซองจดหมายเพื่อเปิด แล้วเพิ่ม"+what+"ตรงป้าย":"แตะป้ายเพื่อเพิ่ม"+what;
 help.style.display=msg?"":"none";if(help.textContent!=msg)help.textContent=msg}
-addEventListener("message",function(e){var d=e.data;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){x.dataset.done=1})});
+function scan(){
+document.querySelectorAll("body *:not(script):not(style):not(.cc-tip)").forEach(function(x){
+var img=x.tagName=="IMG",src=img?x.getAttribute("src")||"":getComputedStyle(x).backgroundImage;
+var m=src.match(/#cck-(IMG_\\d+)/);if(!m)return;
+if(x.getAttribute("data-i")!=m[1])x.setAttribute("data-i",m[1]);
+var u=window.CCNEW[m[1]];if(u){x.dataset.done=1;if(src.indexOf(u)<0){if(img)x.src=u;else x.style.backgroundImage="url("+u+")"}}})}
+// วางป้ายไว้ในกล่องที่เลื่อนได้กล่องเดียวกับช่อง ป้ายจึงเลื่อนติดไปด้วย
+function hostOf(el){
+for(var p=el.parentElement;p&&p!=document.body&&p!=document.documentElement;p=p.parentElement){
+var c=getComputedStyle(p);if(/auto|scroll/.test(c.overflowY+c.overflowX)&&(p.scrollHeight>p.clientHeight+1||p.scrollWidth>p.clientWidth+1))return p;
+if(c.position=="fixed")return p}
+return document.body}
+function place(t,el,r,isImg){
+var h=hostOf(el),cs=getComputedStyle(h);if(h!=document.body&&cs.position=="static")h.style.position="relative";
+if(t.parentNode!=h)h.appendChild(t);
+t.style.display="";
+var o=t.offsetParent||document.documentElement,b=o.getBoundingClientRect();
+var x=r.left+r.width/2-b.left+(o==document.body||o==document.documentElement?0:o.scrollLeft-o.clientLeft);
+var y=(isImg?r.top+r.height/2:r.top)-b.top+(o==document.body||o==document.documentElement?0:o.scrollTop-o.clientTop);
+t.style.left=x+"px";t.style.top=y+"px"}
+setInterval(scan,400);
 setInterval(tick,300);
 })();
 <\/script>`;
@@ -2781,7 +2801,7 @@ function build(edit, sample) {
     let img = "";
     let s = seg.replace(RX, (m, kind, n) => {
       const K = kind.toUpperCase(), k = key(K, n), v = ed.v[k] || "";
-      if (K === "IMG") { img = k; return v || PH_IMG; }
+      if (K === "IMG") { img = k; return (v || PH_IMG) + (edit && allowed(K) ? "#cck-" + k : ""); }
       if (K === "COLOR") return v || "#0f766e";
       const shown = esc(v || (sample && (K === "TEXT" || K === "TITLE") ? "ข้อความตัวอย่าง" : ""));
       if (edit && isText && (K === "TEXT" || K === "TITLE") && allowed(K)) return `<span data-k="${k}" contenteditable="true">${shown}</span>`;
