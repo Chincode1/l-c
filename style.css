@@ -271,3 +271,10 @@ body.view #viewer{display:block}
 body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 [onclick*="goT('a_top')"],[onclick*="goT('a_keys')"],header .dt{display:none!important}
 #cce .bot{flex-wrap:wrap}
+
+/* พื้นหลัง สติกเกอร์ QR */
+.dg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.dc{border:1px solid #ddd;border-radius:10px;padding:3px;background:#fff}
+.dc img,.dc video{width:100%;aspect-ratio:1;object-fit:contain}
+#qrc{display:block;width:100%;max-width:300px;margin:8px auto}
+#cce .bot{flex-wrap:wrap}
