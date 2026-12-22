@@ -564,7 +564,6 @@ if (canDo("deco") || canDo("prod")) out.splice(1, 0, ["สติกเกอร�
     ["เติมเงินและบัญชี", [["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"]], "bolt"],
     ...(me ? [["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]] : [])
   ];
-if (isDecoHelper()) nav.push(["ช่วยทำสติกเกอร์และพื้นหลัง", [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]], "tag"]);
 return nav;
 }
 window.__mg = window.__mg || {};
@@ -3641,3 +3640,7 @@ addEventListener("change", e => {
   e.stopImmediatePropagation(); inp.value = "";
   alert(`ไฟล์ใหญ่เกินไป (${(f.size / 1048576).toFixed(1)}MB) อัปโหลดไม่ได้\nรูปต้องไม่เกิน 5MB ต่อไฟล์`);
 }, true);
+
+/* ===== เมนูคนช่วยทำสติกเกอร์ (ต้องอยู่ท้ายไฟล์ เพราะมีโค้ดเขียนทับเมนูลูกค้าก่อนหน้านี้) ===== */
+const navBeforeHelper = window.NAV;
+window.NAV = () => isDecoHelper() ? [...navBeforeHelper(), ["ช่วยทำสติกเกอร์และพื้นหลัง", [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]], "tag"]] : navBeforeHelper();
