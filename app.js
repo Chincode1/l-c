@@ -1314,7 +1314,7 @@ function productDetailPageUI(id) {
         ${p.stock != null && p.stock !== "" ? `<span class="chip">คงเหลือ ${oos(p) ? 0 : p.stock} ชิ้น</span>` : '<span class="chip">ไม่จำกัดสต็อก</span>'}
       </div>
       <p class="mu" style="white-space:pre-wrap">${esc(p.desc || "ไม่มีคำอธิบายเพิ่มเติม")}</p>
-      ${me && !isAdm() ? `<div class="mu">เครดิตของคุณ: <b class="bal">${wal.credits || 0} บาท</b></div>` : ""}
+      ${me && !isAdm() ? `<div class="mu">เครดิตของคุณ: <b>${wal.credits || 0} เครดิต</b></div>` : ""}
       ${bn}
       <div class="ac" style="margin-top:14px">${actionBtns}</div>
     </div>
@@ -3163,7 +3163,7 @@ async function codeFromLink(url) {
     open();
     if (!isAdm()) document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", '<button class="di" onclick="adminLogin()"><span class="dic">' + ico("user") + '</span><span>เข้าระบบแอดมิน</span></button>');
   };
-  window.adminLogin = () => modal('<h3 style="margin:0 0 8px">เข้าระบบแอดมิน</h3><input id="au" type="hidden" value="admin"><input id="ap" type="password" placeholder="รหัสผ่านแอดมิน"><button class="b f" onclick="doAuth(0)">เข้าสู่ระบบ</button>');
+  window.adminLogin = () => modal('<h3 style="margin:0 0 8px">เข้าระบบแอดมิน</h3><input id="au" value="admin" autocapitalize="off"><input id="ap" type="password" placeholder="รหัสผ่านแอดมิน"><button class="b f" onclick="doAuth(0)">เข้าสู่ระบบ</button>');
 })();
 
 /* ===== หน้าตั้งบัญชีรับเงิน ===== */
@@ -3181,3 +3181,70 @@ window.savePay = async () => {
   try { await D("settings/site").set(d, { merge: true }); Object.assign(site, d); render(); say("บันทึกแล้ว", 1); } catch (e) { say(ERR(e)); }
 };
 (() => { const r = window.render; window.render = () => { r(); if (tab === "a_pay") drawPP(1); }; })();
+
+/* ===== ลูกค้า: สมัคร/เข้าสู่ระบบด้วยอีเมล Google อย่างเดียว ===== */
+(() => {
+  window.authUI = () => modal('<h3 style="margin:0 0 8px">เข้าสู่ระบบด้วยอีเมล</h3><div class="mu">เลือกบัญชี Gmail ของคุณ ครั้งแรกจะสมัครให้อัตโนมัติ</div><button class="b f" onclick="emailLogin()">เข้าสู่ระบบด้วย Google</button>');
+  window.emailLogin = async () => {
+    try { await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" })); closeM(); say("เข้าสู่ระบบสำเร็จ", 1); }
+    catch (e) { say(ERR(e)); }
+  };
+  // ล้างการล็อกอินแบบชื่อผู้ใช้เดิมของลูกค้าในเครื่อง (ข้อมูลในฐานข้อมูลยังอยู่)
+  if (me && !isAdm() && !me.google) { me = null; LS.set("sess", "null"); }
+  if (OK) loginAuth().onAuthStateChanged(async u => {
+    if (!u || isAdm()) return;
+    me = { u: u.uid, google: true, role: "user", dn: u.displayName || "สมาชิก", av: u.photoURL || "", badge: "" };
+    try {
+      const body = new FormData(); body.append("idToken", await u.getIdToken());
+      const r = await (await fetch(SLIP_API + "/me", { method: "POST", body })).json();
+      if (r.ok) { wal.credits = r.credits; me.badge = r.badge; me.badgeLabel = r.label; }
+    } catch (e) {}
+    if (isAdm() || !me) return;
+    LS.set("sess", JSON.stringify(me));
+    if (viewProdId) render();
+  });
+  const out = window.logout;
+  window.logout = () => { if (OK) loginAuth().signOut(); out(); };
+  const open = window.menuOpen;
+  window.menuOpen = () => {
+    open();
+    if (isAdm()) return;
+    document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", me
+      ? '<button class="di" onclick="closeM();logout()"><span class="dic">' + ico("user") + '</span><span>ออกจากระบบ</span></button>'
+      : '<button class="di" onclick="authUI()"><span class="dic">' + ico("user") + '</span><span>เข้าสู่ระบบด้วยอีเมล</span></button>');
+  };
+})();
+
+/* ===== แจกเครดิต: แตะเลือกอีเมลได้เลย ===== */
+(() => {
+  let users = [], picked = "";
+  const api = async (path, data = {}) => {
+    const key = sessionStorage.getItem("adminKey") || prompt("รหัส ADMIN_KEY ของ Cloudflare");
+    if (!key) throw Error("ยกเลิก");
+    const body = new FormData(); body.append("key", key);
+    for (const k in data) body.append(k, data[k]);
+    const r = await (await fetch(SLIP_API + path, { method: "POST", body })).json();
+    if (!r.ok) { sessionStorage.removeItem("adminKey"); throw Error(r.message); }
+    sessionStorage.setItem("adminKey", key);
+    return r;
+  };
+  PG.a_gift = ["แจกเครดิต", () => `<div class="c"><h3>แจกเครดิต (1 เครดิต = 1 เว็บ)</h3><label class="mu">จำนวน (ใส่ติดลบเพื่อดึงคืน)</label><input id="gc_n" type="number" value="1"><input placeholder="ค้นหาชื่อหรืออีเมล" oninput="gcList(this.value)"><div id="gc_list" class="mu">กำลังโหลด...</div><button class="b f" onclick="gcGive()">แจกให้คนที่เลือก</button></div>`];
+  window.gcList = (q = "") => {
+    const el = $("#gc_list"); if (!el) return;
+    const t = q.toLowerCase();
+    el.innerHTML = users.filter(u => (u.email + " " + (u.name || "")).toLowerCase().includes(t)).map(u => `<label class="cl"><span><b>${esc(u.name || "-")}</b><br>${esc(u.email)}</span><input type="radio" name="gc_u" value="${esc(u.email)}" ${picked === u.email ? "checked" : ""} onchange="gcPick(this.value)"></label>`).join("") || "ยังไม่มีสมาชิก (จะขึ้นหลังลูกค้าล็อกอินด้วย Google)";
+  };
+  window.gcPick = e => { picked = e; };
+  window.gcGive = async () => {
+    if (!picked) return say("แตะเลือกอีเมลก่อน");
+    try { say((await api("/admin/credit", { email: picked, amount: $("#gc_n").value })).message, 1); } catch (e) { say(e.message); }
+  };
+  const r = window.render;
+  window.render = () => {
+    r();
+    if (tab !== "a_gift" || !$("#gc_list")) return;
+    picked = "";
+    api("/admin/users").then(x => { users = x.users.sort((a, b) => (b.last || 0) - (a.last || 0)); gcList(); })
+      .catch(e => { const el = $("#gc_list"); if (el) el.textContent = e.message; });
+  };
+})();
