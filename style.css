@@ -278,3 +278,4 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 .dc img,.dc video{width:100%;aspect-ratio:1;object-fit:contain}
 #qrc{display:block;width:100%;max-width:300px;margin:8px auto}
 #cce .bot{flex-wrap:wrap}
+#cce .bot .b{flex:1 1 30%;border-radius:14px}
