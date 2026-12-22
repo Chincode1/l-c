@@ -202,6 +202,13 @@ input[type=range]{padding:0;border:0;accent-color:var(--ac)}
 .cc-sticker-item{flex:none;width:52px;height:52px;border:1.5px solid var(--bd);border-radius:10px;padding:4px;background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .cc-sticker-item:hover{border-color:var(--ac)}
 .cc-sticker-item img{width:100%;height:100%;object-fit:contain}
+.cc-stage{position:relative;flex:1;width:100%;min-height:0;overflow:hidden;background:#fff}
+.cc-stage iframe.main{width:100%;height:100%;border:0;display:block;background:transparent}
+.cc-st-overlay{position:absolute;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+.cc-st-box{position:absolute;pointer-events:auto;touch-action:none;cursor:grab;user-select:none;transform:translate(-50%,-50%)}
+.cc-st-box img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.cc-st-del{position:absolute;top:-10px;right:-10px;width:22px;height:22px;border-radius:50%;border:0;background:#c62828;color:#fff;font-size:12px;cursor:pointer}
+.cc-st-sz{position:absolute;bottom:-10px;right:-10px;width:22px;height:22px;border-radius:50%;border:0;background:#0f766e;color:#fff;font-size:11px;cursor:pointer}
 /* QR Code รูปทรงและสีในขั้นตอนสุดท้าย */
 .qr-shape-box{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border:1px dashed var(--bd);border-radius:14px;margin:10px 0;background:#fff}
 .qr-shape-wrap{padding:12px;display:inline-flex;align-items:center;justify-content:center;transition:all .2s ease}
@@ -263,7 +270,6 @@ body.view #viewer{display:block}
 #cce .top,#cce .bot{display:flex;gap:8px;align-items:center;padding:8px 12px}
 #cce .bot{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
 #cce .bot .b{flex:1;border-radius:99px}
-#cce iframe.main{flex:1;width:100%;min-height:0;border:0;background:#fff}
 #cce .anim{max-height:42%;overflow:auto;padding:0 12px}
 /* วงโหลดกลางจอ แบบมินิมอล */
 .spn{position:fixed;top:50%;left:50%;margin:-21px 0 0 -21px;width:42px;height:42px;border-width:3px}
