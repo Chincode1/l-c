@@ -75,6 +75,23 @@ const getProdTplCode = p => {
   }
   return "";
 };
+const escapeRegExp = s => String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const replacePlaceholder = (src, key, val) => {
+  const k = escapeRegExp(key);
+  return String(src || "")
+    .replace(new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`, "gi"), val)
+    .replace(new RegExp(`\\[\\[\\s*${k}\\s*\\]\\]`, "gi"), val);
+};
+const detectPlaceholderMax = (src, key) => {
+  const k = escapeRegExp(key);
+  const rx = new RegExp(`(?:\\{\\{|\\[\\[)\\s*${k}_(\\d+)\\s*(?:\\}\\}|\\]\\])`, "gi");
+  let max = 0, m;
+  while ((m = rx.exec(String(src || "")))) {
+    const n = parseInt(m[1], 10);
+    if (n > max) max = n;
+  }
+  return max;
+};
 async function ensureProdCode(p) {
   if (!p) return "";
   let c = getProdTplCode(p);
