@@ -63,7 +63,7 @@ const isMainAdm = () => me && me.role === "admin";
 const isSubAdm = () => me && me.role === "subadmin";
 const isAdm = () => isMainAdm() || isSubAdm();
 const decoOnly = () => isSubAdm() && Array.isArray(me.perms) && me.perms.join() === "deco";
-const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
+const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p)) || (p === "deco" && !!me?.deco);
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
 
@@ -559,11 +559,13 @@ if (decoOnly()) return [["สติกเกอร์และพื้นหล
 if (canDo("deco") || canDo("prod")) out.splice(1, 0, ["สติกเกอร์และพื้นหลัง", decoItems, "tag"]);
     return out;
   }
-  return [
+  const nav = [
     ["ร้านค้า", [["shop", "สินค้า", "shop"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"]], "shop"],
     ["เติมเงินและบัญชี", [["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"]], "bolt"],
     ...(me ? [["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]] : [])
   ];
+if (me?.deco) nav.push(["ช่วยทำสติกเกอร์และพื้นหลัง", [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]], "tag"]);
+return nav;
 }
 window.__mg = window.__mg || {};
 window.mvSet = v => { mv = v; menuOpen(); };
@@ -3101,16 +3103,31 @@ async function loadMembers() {
     box(`<h3>สมาชิก (${users.length})</h3>` + (users.map(u => `<div class="rw" style="cursor:pointer" data-e="${esc(u.email)}" onclick="memOpen(this.dataset.e)"><span style="display:flex;gap:10px;align-items:center">${u.photo ? `<img class="ca" style="width:36px;height:36px" src="${esc(u.photo)}">` : `<div class="ca" style="width:36px;height:36px">${esc((u.email[0] || "?").toUpperCase())}</div>`}<span><b>${esc(u.name || u.email)}</b><div class="mu">${esc(u.email)}</div></span></span><span style="text-align:right"><span class="chip">${esc(u.badge === "custom" ? (u.label || "กำหนดเอง") : BADGE[u.badge || ""])}</span><div class="mu">${u.last ? fd(u.last) : "-"}</div></span></div>`).join("") || '<span class="mu">ยังไม่มีสมาชิก</span>'));
   } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="render()">ลองใหม่</button>`); }
 }
+const helperRef = async email => D("helpers/" + await sha(email.toLowerCase(), "helper"));
+async function helperLoad(email) {
+  const box = $("#mb_deco"); if (!box) return;
+  try { box.checked = (await (await helperRef(email)).get()).exists; box.disabled = false; }
+  catch (e) { say("โหลดสิทธิ์ผู้ช่วยไม่สำเร็จ ตรวจกฎ Firestore ของ helpers"); }
+}
+window.helperSet = async box => {
+  if (!isMainAdm()) return;
+  try {
+    const ref = await helperRef(box.dataset.e);
+    await (box.checked ? ref.set({ deco: true, at: Date.now() }) : ref.delete());
+    say(box.checked ? "ให้สิทธิ์แล้ว ให้เขารีเฟรชหน้าเว็บ" : "ยกเลิกสิทธิ์แล้ว", 1);
+  } catch (e) { box.checked = !box.checked; say("บันทึกสิทธิ์ไม่สำเร็จ ตรวจกฎ Firestore ของ helpers"); }
+};
 window.memOpen = async email => {
   try {
     const r = await call("/admin/user", { email });
     const m = r.meta || {};
     modal(`<div style="text-align:center">${m.photo ? `<img class="av" src="${esc(m.photo)}">` : ""}<b>${esc(m.name || "-")}</b><div class="mu">${esc(email)}</div><div class="mu">เข้าล่าสุด ${m.last ? fd(m.last) : "-"}</div></div>
-      <div class="tpl-meta-box"><div class="fld-heading">ยศ</div><select id="mb_b">${Object.entries(BADGE).map(([k, v]) => `<option value="${k}" ${(m.badge || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="mb_l" placeholder="ชื่อยศกำหนดเอง" value="${esc(m.label || "")}"><button class="b sm f" data-e="${esc(email)}" onclick="memBadge(this.dataset.e)">บันทึกยศ</button></div>
+      <div class="tpl-meta-box"><div class="fld-heading">ยศ</div><select id="mb_b">${Object.entries(BADGE).map(([k, v]) => `<option value="${k}" ${(m.badge || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="mb_l" placeholder="ชื่อยศกำหนดเอง" value="${esc(m.label || "")}"><button class="b sm f" data-e="${esc(email)}" onclick="memBadge(this.dataset.e)">บันทึกยศ</button>${isMainAdm() ? `<label class="cl">ให้ช่วยทำสติกเกอร์/พื้นหลัง<input type="checkbox" id="mb_deco" disabled data-e="${esc(email)}" onchange="helperSet(this)"></label>` : ""}</div>
       <div class="tpl-meta-box"><div class="fld-heading">เครดิต: ${r.credits}</div><input id="mc_n" type="number" value="1"><button class="b sm f" data-e="${esc(email)}" onclick="memCredit(this.dataset.e)">เพิ่ม / ลดเครดิต</button></div>
       <div class="fld-heading">เว็บที่ซื้อ (${r.orders.length})</div>${r.orders.map(o => `<div class="rw"><span>${esc(pname(o.pid))}<div class="mu">${fd(o.at)} · ${o.pay === "credit" ? "เครดิต" : "โอน"}</div></span><a class="b s sm" href="${esc(SLIP_API + "/s/" + o.id)}" target="_blank" rel="noopener">เปิด</a></div>`).join("") || '<div class="mu">ยังไม่มี</div>'}
       <button class="b d f" data-e="${esc(email)}" onclick="memDel(this.dataset.e)">ลบสมาชิกนี้</button><button class="b s f" onclick="closeM()">ปิด</button>`);
-  } catch (e) { say(e.message); }
+    helperLoad(email);
+} catch (e) { say(e.message); }
 };
 window.memBadge = async e => { try { await call("/admin/setbadge", { email: e, badge: $("#mb_b").value, label: $("#mb_l").value }); say("บันทึกยศแล้ว", 1); loadMembers(); } catch (x) { say(x.message); } };
 window.memCredit = async e => { try { const r = await call("/admin/credit", { email: e, amount: $("#mc_n").value }); say(r.message, 1); memOpen(e); } catch (x) { say(x.message); } };
@@ -3298,6 +3315,7 @@ window.savePay = async () => {
       const r = await (await fetch(SLIP_API + "/me", { method: "POST", body })).json();
       if (r.ok) { wal.credits = r.credits; me.badge = r.badge; me.badgeLabel = r.label; }
     } catch (e) {}
+    try { if (u.email) me.deco = (await (await helperRef(u.email)).get()).exists; } catch (e) {}
     if (isAdm() || !me) return;
     LS.set("sess", JSON.stringify(me));
     if (viewProdId) render();
