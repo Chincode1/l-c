@@ -63,7 +63,7 @@ const isMainAdm = () => me && me.role === "admin";
 const isSubAdm = () => me && me.role === "subadmin";
 const isAdm = () => isMainAdm() || isSubAdm();
 const decoOnly = () => isSubAdm() && Array.isArray(me.perms) && me.perms.join() === "deco";
-const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p)) || (p === "deco" && !!me?.deco);
+const canDo = p => isMainAdm() || (isSubAdm() && Array.isArray(me.perms) && me.perms.includes(p));
 const nm = () => (site.name || "").trim();
 const saveCart = () => LS.set("cart", JSON.stringify(cart));
 
@@ -564,7 +564,6 @@ if (canDo("deco") || canDo("prod")) out.splice(1, 0, ["สติกเกอร�
     ["เติมเงินและบัญชี", [["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"]], "bolt"],
     ...(me ? [["บัญชี", [["acct", "บัญชี / โปรไฟล์ / รหัสผ่าน", "user"]], "user"]] : [])
   ];
-if (me?.deco) nav.push(["ช่วยทำสติกเกอร์และพื้นหลัง", [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]], "tag"]);
 return nav;
 }
 window.__mg = window.__mg || {};
@@ -2638,6 +2637,8 @@ const PG = {
   acct: ["บัญชี / โปรไฟล์", acctUI]
 };
 function render() {
+  if (me?.google && tab === "acct") tab = "shop";
+  if (!isAdm() && tab.startsWith("a_")) tab = "shop";
   if (!tab) tab = isAdm() ? "a_dash" : "shop";
   if (decoOnly() && !["a_bg", "a_st", "a_anist", "acct", "shop"].includes(tab)) tab = "a_st";
   if (!PG[tab]) tab = "shop";
@@ -3104,25 +3105,31 @@ async function loadMembers() {
   } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="render()">ลองใหม่</button>`); }
 }
 const helperRef = async email => D("helpers/" + await sha(email.toLowerCase(), "helper"));
+const HELPER_PERMS = [["deco", "ทำสติกเกอร์/พื้นหลัง"], ["prod", "จัดการสินค้า"], ["code", "วางโค้ด/ลงขาย"], ["theme", "ปรับหน้าตาร้าน"]];
+const helperBox = email => `<div class="fld-heading">ให้เป็นแอดมินช่วยงาน (ไม่ติ๊ก = สมาชิกธรรมดา)</div>${HELPER_PERMS.map(([k, v]) => `<label class="cl">${v}<input type="checkbox" class="hp" value="${k}" disabled></label>`).join("")}<button class="b sm f" id="hp_save" disabled data-e="${esc(email)}" onclick="helperSave(this.dataset.e)">บันทึกสิทธิ์แอดมิน</button>`;
 async function helperLoad(email) {
-  const box = $("#mb_deco"); if (!box) return;
-  try { box.checked = (await (await helperRef(email)).get()).exists; box.disabled = false; }
-  catch (e) { say("โหลดสิทธิ์ผู้ช่วยไม่สำเร็จ ตรวจกฎ Firestore ของ helpers"); }
-}
-window.helperSet = async box => {
-  if (!isMainAdm()) return;
+  if (!$("#hp_save")) return;
   try {
-    const ref = await helperRef(box.dataset.e);
-    await (box.checked ? ref.set({ deco: true, at: Date.now() }) : ref.delete());
-    say(box.checked ? "ให้สิทธิ์แล้ว ให้เขารีเฟรชหน้าเว็บ" : "ยกเลิกสิทธิ์แล้ว", 1);
-  } catch (e) { box.checked = !box.checked; say("บันทึกสิทธิ์ไม่สำเร็จ ตรวจกฎ Firestore ของ helpers"); }
+    const s = await (await helperRef(email)).get(), perms = (s.exists && s.data().perms) || [];
+    document.querySelectorAll(".hp").forEach(c => { c.checked = perms.includes(c.value); c.disabled = false; });
+    $("#hp_save").disabled = false;
+  } catch (e) { say("โหลดสิทธิ์ไม่สำเร็จ ตรวจกฎ Firestore ของ helpers"); }
+}
+window.helperSave = async email => {
+  if (!isMainAdm()) return;
+  const perms = [...document.querySelectorAll(".hp:checked")].map(c => c.value);
+  try {
+    const ref = await helperRef(email);
+    await (perms.length ? ref.set({ perms, at: Date.now() }) : ref.delete());
+    say(perms.length ? "บันทึกแล้ว ให้เขารีเฟรชหน้าเว็บ" : "ยกเลิกสิทธิ์แอดมินแล้ว", 1);
+  } catch (e) { say("บันทึกสิทธิ์ไม่สำเร็จ ตรวจกฎ Firestore ของ helpers"); }
 };
 window.memOpen = async email => {
   try {
     const r = await call("/admin/user", { email });
     const m = r.meta || {};
     modal(`<div style="text-align:center">${m.photo ? `<img class="av" src="${esc(m.photo)}">` : ""}<b>${esc(m.name || "-")}</b><div class="mu">${esc(email)}</div><div class="mu">เข้าล่าสุด ${m.last ? fd(m.last) : "-"}</div></div>
-      <div class="tpl-meta-box"><div class="fld-heading">ยศ</div><select id="mb_b">${Object.entries(BADGE).map(([k, v]) => `<option value="${k}" ${(m.badge || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="mb_l" placeholder="ชื่อยศกำหนดเอง" value="${esc(m.label || "")}"><button class="b sm f" data-e="${esc(email)}" onclick="memBadge(this.dataset.e)">บันทึกยศ</button>${isMainAdm() ? `<label class="cl">ให้ช่วยทำสติกเกอร์/พื้นหลัง<input type="checkbox" id="mb_deco" disabled data-e="${esc(email)}" onchange="helperSet(this)"></label>` : ""}</div>
+      <div class="tpl-meta-box"><div class="fld-heading">ยศ</div><select id="mb_b">${Object.entries(BADGE).map(([k, v]) => `<option value="${k}" ${(m.badge || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="mb_l" placeholder="ชื่อยศกำหนดเอง" value="${esc(m.label || "")}"><button class="b sm f" data-e="${esc(email)}" onclick="memBadge(this.dataset.e)">บันทึกยศ</button>${isMainAdm() ? helperBox(email) : ""}</div>
       <div class="tpl-meta-box"><div class="fld-heading">เครดิต: ${r.credits}</div><input id="mc_n" type="number" value="1"><button class="b sm f" data-e="${esc(email)}" onclick="memCredit(this.dataset.e)">เพิ่ม / ลดเครดิต</button></div>
       <div class="fld-heading">เว็บที่ซื้อ (${r.orders.length})</div>${r.orders.map(o => `<div class="rw"><span>${esc(pname(o.pid))}<div class="mu">${fd(o.at)} · ${o.pay === "credit" ? "เครดิต" : "โอน"}</div></span><a class="b s sm" href="${esc(SLIP_API + "/s/" + o.id)}" target="_blank" rel="noopener">เปิด</a></div>`).join("") || '<div class="mu">ยังไม่มี</div>'}
       <button class="b d f" data-e="${esc(email)}" onclick="memDel(this.dataset.e)">ลบสมาชิกนี้</button><button class="b s f" onclick="closeM()">ปิด</button>`);
@@ -3308,17 +3315,20 @@ window.savePay = async () => {
   // ล้างการล็อกอินแบบชื่อผู้ใช้เดิมของลูกค้าในเครื่อง (ข้อมูลในฐานข้อมูลยังอยู่)
   if (me && !isAdm() && !me.google) { me = null; LS.set("sess", "null"); }
   if (OK) loginAuth().onAuthStateChanged(async u => {
-    if (!u || isAdm()) return;
+    if (!u || (isAdm() && !me.google)) return;
     me = { u: u.uid, google: true, role: "user", dn: u.displayName || "สมาชิก", av: u.photoURL || "", badge: "" };
     try {
       const body = new FormData(); body.append("idToken", await u.getIdToken());
       const r = await (await fetch(SLIP_API + "/me", { method: "POST", body })).json();
       if (r.ok) { wal.credits = r.credits; me.badge = r.badge; me.badgeLabel = r.label; }
     } catch (e) {}
-    try { if (u.email) me.deco = (await (await helperRef(u.email)).get()).exists; } catch (e) {}
-    if (isAdm() || !me) return;
+    try {
+      const s = u.email && await (await helperRef(u.email)).get();
+      if (s && s.exists && s.data().perms?.length) { me.role = "subadmin"; me.perms = s.data().perms; tab = ""; }
+    } catch (e) {}
+    if (!me || (isAdm() && !me.google)) return;
     LS.set("sess", JSON.stringify(me));
-    if (viewProdId) render();
+    render();
   });
   const out = window.logout;
   window.logout = () => { if (OK) loginAuth().signOut(); out(); };
