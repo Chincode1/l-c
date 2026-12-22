@@ -2860,7 +2860,7 @@ window.ccSetLink = k => {
   const f = $("#cce iframe.main"); if (f) f.contentWindow.postMessage({ k, url: u }, "*");
 };
 /* ===== สินค้าเสริม ===== */
-const ADDON_SERVER_READY = false; // เปลี่ยนเป็น true หลังเซิร์ฟเวอร์คิดราคารวมสินค้าเสริมแล้วเท่านั้น
+window.ADDON_SERVER_READY = false; // เปลี่ยนเป็น true หลังเซิร์ฟเวอร์คิดราคารวมสินค้าเสริมแล้วเท่านั้น
 const addCache = {};
 const addIds = () => { try { return JSON.parse(LS.get("add_" + ed.p.id)) || []; } catch (e) { return []; } };
 const addList = () => addIds().map(id => products.find(p => p.id === id)).filter(p => p && isTplProduct(p) && !oos(p));
@@ -2875,6 +2875,7 @@ async function addLoad() {
   }
   return true;
 }
+window.addLoad = addLoad;
 function addStack(main) {
   const list = addList(); if (!list.length) return main;
   const keep = ed, pages = [main];
@@ -2890,6 +2891,7 @@ function go(n){i=n;f.srcdoc=P[i];N.textContent=(i+1)+" / "+P.length;B[0].disable
 B[0].onclick=function(){go(i-1)};B[1].onclick=function(){go(i+1)};go(0)`;
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:sans-serif}iframe{flex:1;border:0;width:100%}nav{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}button{padding:10px 18px;border:0;border-radius:20px;background:#3d4ef5;color:#fff}button:disabled{opacity:.3}</style></head><body><iframe sandbox="allow-scripts allow-popups"></iframe><nav><button>← ก่อนหน้า</button><span></span><button>ถัดไป →</button></nav><script>' + js + '<\/script></body></html>';
 }
+window.addLoad = addLoad; window.ADDON_SERVER_READY = ADDON_SERVER_READY;
 window.addOpen = () => modal(`<h3>เพิ่มสินค้าซ้อนในเว็บนี้</h3>${products.filter(p => p.id !== ed.p.id && isTplProduct(p) && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}<div id="add_sum"><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 window.addToggle = (id, on) => {
   const a = addIds().filter(x => x !== id); if (on) a.push(id);
@@ -3011,8 +3013,9 @@ async function payStep() {
     const body = new FormData(); body.append("idToken", await user.getIdToken());
     credits = (await (await fetch(SLIP_API + "/me", { method: "POST", body })).json()).credits || 0;
   } catch (e) {}
-  if (order.addons.length && !ADDON_SERVER_READY) return modal(`<h3 style="margin:0">ราคารวม ${order.total} บาท</h3><div class="mu">ยังไม่เปิดให้ชำระเงินแบบมีสินค้าเสริม กรุณาอย่าโอนเงิน</div><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);
-  modal(`<button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button><h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${order.total} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, order.total) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  const bill = `<div class="c bill"><b>บิลรายการ</b>${[p, ...order.addons.map(id => products.find(x => x.id === id))].map((x, i) => `<div><span>${i ? "สินค้าเสริม: " : ""}${esc(x.name)}</span><span>${pp(x)} บาท</span></div>`).join("")}<div><b>รวมทั้งหมด</b><b>${order.total} บาท</b></div></div>`;
+  if (order.addons.length && !ADDON_SERVER_READY) return modal(`${bill}<div class="mu">ยังไม่เปิดให้ชำระเงินแบบมีสินค้าเสริม กรุณาอย่าโอนเงิน</div><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);
+  modal(`<button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button><h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${order.total} บาท</h3>${bill}<div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, order.total) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
   drawPP(order.total);
 }
 window.ccPay = async mode => {
@@ -3383,14 +3386,15 @@ addEventListener("message", e => {
 window.decoOpen = async () => {
   await decoLoad();
   const list = t => (decos || []).filter(x => x.type === t).map(x => `<button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
-  modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
-<h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
+  modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
+<h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 };
 function decoApply(type, url, kind) {
   const d = decoGet();
   if (type === "bg") d.bg = url ? { url, kind } : null;
   else if (d.st.length >= 30) return say("ใส่สติกเกอร์ได้สูงสุด 30 อัน");
   else d.st.push({ url, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+  if (JSON.stringify(d).length > DECO_MAX) return say("ไฟล์รวมใหญ่เกินไป อัปโหลดเพิ่มไม่ได้ (จำกัดรวมประมาณ 700KB หลังย่อ) ลบบางรูปออกหรือใช้รูปเล็กลง");
   decoPut(d); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
 window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind); };
@@ -3457,3 +3461,14 @@ window.qrDraw = () => {
   g.restore();
 };
 window.qrSave = () => { const a = document.createElement("a"); a.href = $("#qrc").toDataURL(); a.download = "qr.png"; a.click(); };
+
+/* ===== จำกัดขนาดไฟล์รูป ===== */
+const IMG_MAX = 5 * 1024 * 1024, DECO_MAX = 700000;
+addEventListener("change", e => {
+  const inp = e.target;
+  if (inp?.type !== "file") return;
+  const f = [...inp.files].find(x => x.type.startsWith("image/") && x.size > IMG_MAX);
+  if (!f) return;
+  e.stopImmediatePropagation(); inp.value = "";
+  alert(`ไฟล์ใหญ่เกินไป (${(f.size / 1048576).toFixed(1)}MB) อัปโหลดไม่ได้\nรูปต้องไม่เกิน 5MB ต่อไฟล์`);
+}, true);
