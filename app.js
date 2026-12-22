@@ -557,7 +557,7 @@ function menuOpen() {
   const G = NAV();
   const showToggle = isAdm();
   const isCustView = isAdm() && (mv || (CT().includes(tab) ? "c" : "a")) == "c";
-  const custList = [["shop", "สินค้า", "shop"], ["top", "เติมเงิน", "bolt"], ["his", "ประวัติสั่งซื้อ", "doc"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"], ["acct", "บัญชี / โปรไฟล์", "user"]];
+  const custList = [["shop", "สินค้า", "shop"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"], ["acct", "บัญชี / โปรไฟล์", "user"]];
   $("#mo").innerHTML = `<div class="ov dr" onclick="if(event.target==this)closeM()"><div class="dw"><div class="dh">${site.logo ? `<img src="${esc(site.logo)}">` : ""}<b>${esc(nm())}</b><button class="ib" onclick="closeM()">${ico("close")}</button></div>${me ? `<div class="dme">${isAdm() ? (me.dn || me.u) : esc(me.u)}${badgeHtml(me.role, me.badge, me.badgeLabel)}${!isAdm() ? ` · <span class="bal">${wal.credits || 0} บาท</span>` : ""}</div>` : ""}${showToggle ? `<div class="mvt"><button class="b sm ${isCustView ? "" : "s"}" onclick="mvSet('c')">เมนูลูกค้า</button><button class="b sm ${isCustView ? "s" : ""}" onclick="mvSet('a')">เมนูแอดมิน</button></div>` : ""}<div class="dsc">${isCustView ? custList.map(([k, l, ic]) => `<button class="di ${tab == k ? "on" : ""}" onclick="goT('${k}')"><span class="dic">${ico(ic)}</span><span>${l}</span></button>`).join("") : G.map(([g, L, ic], gi) => { const has = L.some(x => x[0] == tab), op = window.__mg[gi] !== undefined ? window.__mg[gi] : true, bd = L.reduce((s, x) => s + (+x[3] || 0), 0); return `<details ${op || has ? "open" : ""} ontoggle="__mg[${gi}]=this.open"><summary><span class="gi">${ico(ic || "info")}</span>${g}${bd ? `<span class="gb">${bd}</span>` : ""}</summary><div class="gl">${L.map(([k, l, i2, b]) => `<button class="di ${tab == k ? "on" : ""}" onclick="goT('${k}')"><span class="dic">${ico(i2)}</span><span>${l}</span>${b ? `<span class="er ml">${b}</span>` : ""}</button>`).join("")}</div></details>`; }).join("")}</div><div class="dq"><button class="di" onclick="toggleTheme()"><span class="dic">${ico("moon")}</span><span>สลับโหมดมืด / สว่าง</span></button>${me ? `<button class="di" onclick="logout()"><span class="dic">${ico("out")}</span><span>ออกจากระบบ</span></button>` : `<button class="di" onclick="authUI(0)"><span class="dic">${ico("login")}</span><span>เข้าสู่ระบบ / สมัครสมาชิก</span></button>`}</div></div></div>`;
 }
 function goT(k) {
@@ -617,6 +617,7 @@ function SCH() {
       ["f", "qr", "รูป QR", 500],
       ["a", "twPay", "TrueMoney: เบอร์ / ชื่อ (ว่าง = ปิด)"],
       ["f", "twQr", "รูป QR TrueMoney", 500],
+      ["t", "ppid", "เลขพร้อมเพย์สำหรับ QR (เบอร์มือถือ 10 หลัก หรือเลขบัตร 13 หลัก)"],
       ["a", "topNote", "หมายเหตุสีแดงหน้าเติมเงิน"],
       ["k", "topDoneOn", "เปิดป๊อปอัปหมายเหตุหลังส่งสลิป / เติมเงิน", 1],
       ["a", "topDoneNote", "ข้อความหมายเหตุสีแดงหลังส่งสลิป / เติมเงิน"],
@@ -2563,6 +2564,7 @@ function chatBtn() {
 }
 
 function bottomNav() {
+  $("#bn")?.remove(); return;
   let b = $("#bn");
   if (!b) { b = document.createElement("nav"); b.id = "bn"; document.body.appendChild(b); }
   const btn = (k, ic, l, ctr) => `<button class="${tab == k ? "on" : ""}${ctr ? " ctr" : ""}" onclick="goT('${k}')">${ctr ? `<span class="cc">${ic}</span>` : ic}<span>${l}</span></button>`;
@@ -2758,7 +2760,7 @@ function draw() {
   el.innerHTML = `<div class="top"><button class="b s sm" onclick="ccBack()">← กลับ</button><b style="flex:1;font-size:13px">ขั้น ${one ? 1 : 2}/3 · ${one ? "อนิเมชั่น" : "แต่งเว็บ"}</b>${one ? "" : `<label class="mu" style="display:flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" style="width:auto" ${ed.rm ? "checked" : ""} onchange="ccRm(this.checked)">ลบพื้นหลังรูป</label><button class="b s sm" onclick="ccMore()">เพิ่มเติม</button>`}</div>
     ${one ? `<div class="anim">${animBoxHtml({ pid: ed.p.id })}</div>` : ""}
     <iframe class="main" sandbox="allow-scripts"></iframe>
-    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
+    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
   el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : build(true);
 }
 
@@ -2911,7 +2913,8 @@ async function payStep() {
     const body = new FormData(); body.append("idToken", await user.getIdToken());
     credits = (await (await fetch(SLIP_API + "/me", { method: "POST", body })).json()).credits || 0;
   } catch (e) {}
-  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay || "")}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay || "")}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  drawPP(pp(p));
 }
 window.ccPay = async mode => {
   const file = $("#slip")?.files[0];
@@ -3097,4 +3100,38 @@ window.render = () => {
     if (a) { sessionStorage.setItem("mainAnim", "1"); playMain(a); }
   }
 };
+})();
+
+/* ===== พร้อมเพย์ QR ตามยอด ===== */
+function ppPayload(id, amount) {
+  const n = String(id || "").replace(/\D/g, "");
+  if (!(n.length === 10 || n.length === 13) || !(+amount > 0)) return "";
+  const f = (t, v) => t + String(v.length).padStart(2, "0") + v;
+  const acc = n.length === 10 ? f("01", "0066" + n.slice(1)) : f("02", n);
+  const s = f("00", "01") + f("01", "12") + f("29", f("00", "A000000677010111") + acc) +
+    f("53", "764") + f("54", (+amount).toFixed(2)) + f("58", "TH") + "6304";
+  let c = 0xFFFF;
+  for (const ch of s) {
+    c ^= ch.charCodeAt(0) << 8;
+    for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF;
+  }
+  return s + c.toString(16).toUpperCase().padStart(4, "0");
+}
+function drawPP(amount) {
+  const el = document.getElementById("ppqr");
+  if (!el) return;
+  if (!window.QRCode) { el.textContent = "โหลด QR ไม่สำเร็จ กรุณารีเฟรชหน้า"; return; }
+  new QRCode(el, { text: ppPayload(site.ppid, amount), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+}
+
+/* ===== ปิดระบบเติมเงินเก่า (ข้อมูลในฐานข้อมูลยังอยู่ครบ) ===== */
+(() => {
+  delete PG.top; delete PG.a_top; delete PG.a_keys;
+  const prev = window.NAV;
+  window.NAV = () => prev().map(([g, items, ic]) => [
+    g === "เติมเงินและการเงิน" ? "การเงินและเครดิต" : g,
+    items.filter(x => !["top", "a_top", "a_keys"].includes(x[0]))
+      .map(x => x[0] === "a_pay" ? ["a_pay", "บัญชีรับเงิน / พร้อมเพย์ QR", x[2]] : x),
+    ic
+  ]);
 })();
