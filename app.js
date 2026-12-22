@@ -2767,8 +2767,8 @@ function draw() {
 window.ccStart = async id => {
   const p = products.find(x => x.id === id);
   const raw = getRawPreviewSource(p);
-  const code = p && (await ensureProdCode(p) || (/^\s*</.test(raw) ? raw : ""));
-  if (!code) return say("สินค้านี้ยังไม่มีโค้ดเทมเพลต");
+  const code = p && (await ensureProdCode(p) || (/^\s*</.test(raw) ? raw : await codeFromLink(raw)));
+  if (!code) return say("สินค้านี้มีแค่ลิงก์ตัวอย่าง แอดมินต้องวางโค้ด HTML ในหน้าจัดการสินค้าก่อน");
   let d = {};
   try { d = JSON.parse(LS.get("draft_" + id) || "{}"); } catch (e) {}
   ed = { p, code, v: d.v || {}, step: 1, rm: false };
@@ -2841,7 +2841,7 @@ window.rtSync = () => {
 const oldPage = productDetailPageUI;
 window.productDetailPageUI = id => {
   const html = oldPage(id), p = products.find(x => x.id === id);
-  if (isAdm() || !p || !(getProdTplCode(p) || /^\s*</.test(getRawPreviewSource(p)) || p.shareId || isTplProduct(p))) return html;
+  if (isAdm() || !p) return html;
   return html.replace(/<button class="b s" onclick="addToCart\([\s\S]*?ซื้อเลย<\/button>/, `<button class="b" onclick="ccStart('${esc(id)}')">ลองทำเลย</button>`);
 };
 })();
@@ -2914,7 +2914,7 @@ async function payStep() {
     const body = new FormData(); body.append("idToken", await user.getIdToken());
     credits = (await (await fetch(SLIP_API + "/me", { method: "POST", body })).json()).credits || 0;
   } catch (e) {}
-  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc(site.pay || "")}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
   drawPP(pp(p));
 }
 window.ccPay = async mode => {
@@ -3136,3 +3136,39 @@ function drawPP(amount) {
     ic
   ]);
 })();
+
+/* ===== อ่านโค้ดจากลิงก์ตัวอย่างของเว็บเราเอง ===== */
+async function codeFromLink(url) {
+  try {
+    const u = new URL(url), h = u.hash.slice(1);
+    const id = u.searchParams.get("p") || (h.startsWith("p=") ? h.slice(2) : "");
+    if (id) { const d = await D("shares/" + id).get(); return d.exists ? d.data().html || "" : ""; }
+    return h && u.origin === location.origin ? await unpackCode(h) : "";
+  } catch (e) { return ""; }
+}
+
+/* ===== ปุ่มเข้าระบบแอดมิน ในเมนู 3 ขีด ===== */
+(() => {
+  const open = window.menuOpen;
+  window.menuOpen = () => {
+    open();
+    if (!isAdm()) document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", '<button class="di" onclick="adminLogin()"><span class="dic">' + ico("user") + '</span><span>เข้าระบบแอดมิน</span></button>');
+  };
+  window.adminLogin = () => modal('<h3 style="margin:0 0 8px">เข้าระบบแอดมิน</h3><input id="au" type="hidden" value="admin"><input id="ap" type="password" placeholder="รหัสผ่านแอดมิน"><button class="b f" onclick="doAuth(0)">เข้าสู่ระบบ</button>');
+})();
+
+/* ===== หน้าตั้งบัญชีรับเงิน ===== */
+PG.a_pay = ["บัญชีรับเงิน", () => {
+  const row = (id, label, v, mode) => `<label class="mu">${label}</label><input id="${id}" inputmode="${mode || "text"}" value="${esc(v || "")}">`;
+  return `<div class="c"><h3>1. พร้อมเพย์ (ทำ QR ใส่ยอดเงินให้เอง)</h3><div class="mu">ผูกพร้อมเพย์กับบัญชีกสิกรในแอป K PLUS ก่อน แล้วกรอกเบอร์หรือเลขบัตรที่ผูกไว้</div>${row("p_pp", "เบอร์มือถือหรือเลขบัตรประชาชน", site.ppid, "numeric")}</div>
+  <div class="c"><h3>2. บัญชีธนาคาร (แสดงให้ลูกค้าเห็น)</h3>${row("p_bn", "ธนาคาร", site.bankName || "กสิกรไทย")}${row("p_no", "เลขบัญชี", site.bankNo, "numeric")}${row("p_ow", "ชื่อบัญชี", site.bankOwner)}</div>
+  <button class="b f" onclick="savePay()">บันทึก</button>
+  ${ppPayload(site.ppid, 1) ? '<div class="c"><h3>ทดสอบ QR ยอด 1 บาท</h3><div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div class="mu">สแกนแล้วเช็กชื่อผู้รับให้ตรง</div></div>' : ""}`;
+}];
+window.savePay = async () => {
+  const v = id => $("#" + id).value.trim();
+  const d = { ppid: v("p_pp").replace(/\D/g, ""), bankName: v("p_bn"), bankNo: v("p_no"), bankOwner: v("p_ow") };
+  if (d.ppid && !ppPayload(d.ppid, 1)) return say("พร้อมเพย์ต้องเป็นเบอร์ 10 หลัก หรือเลขบัตร 13 หลัก");
+  try { await D("settings/site").set(d, { merge: true }); Object.assign(site, d); render(); say("บันทึกแล้ว", 1); } catch (e) { say(ERR(e)); }
+};
+(() => { const r = window.render; window.render = () => { r(); if (tab === "a_pay") drawPP(1); }; })();
