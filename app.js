@@ -2820,7 +2820,7 @@ function draw() {
   el.innerHTML = `<div class="top"><button class="b s sm" onclick="ccBack()">← กลับ</button><b style="flex:1;font-size:13px">ขั้น ${one ? 1 : 2}/3 · ${one ? "อนิเมชั่น" : "แต่งเว็บ"}</b>${one ? "" : `<label class="mu" style="display:flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" style="width:auto" ${ed.rm ? "checked" : ""} onchange="ccRm(this.checked)">ลบพื้นหลังรูป</label><button class="b s sm" onclick="ccMore()">เพิ่มเติม</button>`}</div>
     ${one ? `<div class="anim">${animBoxHtml({ pid: ed.p.id })}</div>` : ""}
     <iframe class="main" sandbox="allow-scripts"></iframe>
-    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
+    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="addOpen()">+ สินค้าเสริม</button><button class="b s" onclick="decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
   el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : (decoPid = ed.p.id, decoInject(build(true), true));
 }
 
@@ -2841,7 +2841,7 @@ window.ccBack = () => {
   if (ed.step === 2 && allowedAnims(ed.p).length) return ccStep(1);
   save(); $("#cce").remove(); ed = null; rtState = null;
 };
-window.ccPreview = () => modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(decoInject(injectAnim(build(false))))}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
+window.ccPreview = async () => (await addLoad()) && modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(addStack(decoInject(injectAnim(build(false)))))}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
 const metaOf = (K, n) => {
   const m = (ed.p.tplFields || {}).meta || {};
   if (K === "TITLE") return { label: m.titleLabel, note: m.titleNote };
@@ -2859,7 +2859,44 @@ window.ccSetLink = k => {
   ed.v[k] = u; closeM();
   const f = $("#cce iframe.main"); if (f) f.contentWindow.postMessage({ k, url: u }, "*");
 };
-window.ccData = () => ({ pid: ed.p.id, html: decoInject(injectAnim(build(false))) });
+/* ===== สินค้าเสริม ===== */
+const ADDON_SERVER_READY = false; // เปลี่ยนเป็น true หลังเซิร์ฟเวอร์คิดราคารวมสินค้าเสริมแล้วเท่านั้น
+const addCache = {};
+const addIds = () => { try { return JSON.parse(LS.get("add_" + ed.p.id)) || []; } catch (e) { return []; } };
+const addList = () => addIds().map(id => products.find(p => p.id === id)).filter(p => p && isTplProduct(p) && !oos(p));
+const addTotal = () => pp(ed.p) + addList().reduce((s, p) => s + pp(p), 0);
+async function addLoad() {
+  for (const p of addList()) {
+    if (addCache[p.id]) continue;
+    const raw = getRawPreviewSource(p);
+    const c = await ensureProdCode(p) || (/^\s*</.test(raw) ? raw : await codeFromLink(raw));
+    if (!c) { say("โหลด " + p.name + " ไม่สำเร็จ"); return false; }
+    addCache[p.id] = c;
+  }
+  return true;
+}
+function addStack(main) {
+  const list = addList(); if (!list.length) return main;
+  const keep = ed, pages = [main];
+  try {
+    for (const p of list) {
+      let d = {}; try { d = JSON.parse(LS.get("draft_" + p.id) || "{}"); } catch (e) {}
+      ed = { p, code: addCache[p.id], v: d.v || {}, step: 2, rm: false };
+      pages.push(build(false));
+    }
+  } finally { ed = keep; }
+  const js = `var P=${JSON.stringify(pages).replace(/</g, "\\u003c")},i=0,f=document.querySelector("iframe"),B=document.querySelectorAll("button"),N=document.querySelector("span");
+function go(n){i=n;f.srcdoc=P[i];N.textContent=(i+1)+" / "+P.length;B[0].disabled=i==0;B[1].disabled=i==P.length-1}
+B[0].onclick=function(){go(i-1)};B[1].onclick=function(){go(i+1)};go(0)`;
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:sans-serif}iframe{flex:1;border:0;width:100%}nav{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}button{padding:10px 18px;border:0;border-radius:20px;background:#3d4ef5;color:#fff}button:disabled{opacity:.3}</style></head><body><iframe sandbox="allow-scripts allow-popups"></iframe><nav><button>← ก่อนหน้า</button><span></span><button>ถัดไป →</button></nav><script>' + js + '<\/script></body></html>';
+}
+window.addOpen = () => modal(`<h3>เพิ่มสินค้าซ้อนในเว็บนี้</h3>${products.filter(p => p.id !== ed.p.id && isTplProduct(p) && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}<div id="add_sum"><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="ccClose()">เสร็จ</button>`);
+window.addToggle = (id, on) => {
+  const a = addIds().filter(x => x !== id); if (on) a.push(id);
+  LS.set("add_" + ed.p.id, JSON.stringify(a));
+  $("#add_sum").innerHTML = `<b>รวม ${addTotal()} บาท</b>`;
+};
+window.ccData = () => ({ pid: ed.p.id, html: addStack(decoInject(injectAnim(build(false)))), addons: addList().map(p => p.id), total: addTotal() });
 window.ccDone = () => { save(); say("บันทึกร่างแล้ว ขั้นสมัครและจ่ายเงินจะทำในรอบสอง", 1); };
 
 window.ccSet = (k, v) => { ed.v[k] = v; save(); };
@@ -2962,7 +2999,7 @@ window.gcGive = async () => {
 };
 
 let user = null, order = null, paying = false;
-window.ccDone = () => { order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button>`);};
+window.ccDone = async () => { if (!await addLoad()) return; order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);};
 window.ccGoogle = async () => {
   try { user = (await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" }))).user; payStep(); }
   catch (e) { say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e))); }
@@ -2974,8 +3011,9 @@ async function payStep() {
     const body = new FormData(); body.append("idToken", await user.getIdToken());
     credits = (await (await fetch(SLIP_API + "/me", { method: "POST", body })).json()).credits || 0;
   } catch (e) {}
-  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
-  drawPP(pp(p));
+  if (order.addons.length && !ADDON_SERVER_READY) return modal(`<h3 style="margin:0">ราคารวม ${order.total} บาท</h3><div class="mu">ยังไม่เปิดให้ชำระเงินแบบมีสินค้าเสริม กรุณาอย่าโอนเงิน</div><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);
+  modal(`<button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button><h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${order.total} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, order.total) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  drawPP(order.total);
 }
 window.ccPay = async mode => {
   const file = $("#slip")?.files[0];
@@ -2986,7 +3024,7 @@ window.ccPay = async mode => {
   try {
     const body = new FormData();
     body.append("idToken", await user.getIdToken());
-    body.append("pid", order.pid); body.append("html", order.html); body.append("pay", mode);
+    body.append("pid", order.pid); body.append("addons", JSON.stringify(order.addons)); body.append("html", order.html); body.append("pay", mode);
     if (file) body.append("slip", file);
     const out = await (await fetch(SLIP_API + "/order", { method: "POST", body })).json();
     if (!out.ok) { say(out.message); btns.forEach(b => b.disabled = false); return; }
@@ -3319,13 +3357,18 @@ function mk(t,c){var e=document.createElement(t);e.style.cssText=c;B.appendChild
 function send(){parent.postMessage({deco:d.st},"*")}
 if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.src=d.bg.url;document.documentElement.style.background=B.style.background="transparent"}
 d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");
-function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%"}put();
+function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%";w.style.transform="rotate("+(s.r||0)+"deg)"}put();
 var i=document.createElement("img");i.src=s.url;i.draggable=false;i.style.cssText="width:100%;display:block";w.appendChild(i);
 if(!E){w.style.pointerEvents="none";return}
 w.style.outline="1px dashed #888";
 [["✕","left:-12px;top:-12px",0],["＋","right:-12px;bottom:-12px",1.15],["－","left:-12px;bottom:-12px",.87]].forEach(function(k){var n=document.createElement("button");n.textContent=k[0];n.style.cssText="position:absolute;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;"+k[1];w.appendChild(n);
 n.onpointerdown=function(e){e.stopPropagation()};
 n.onclick=function(){if(!k[2]){d.st.splice(d.st.indexOf(s),1);w.remove()}else{s.w=Math.max(6,Math.min(90,s.w*k[2]));put()}send()}});
+var h=document.createElement("button"),a;h.textContent="⟳";h.style.cssText="position:absolute;right:-12px;top:-12px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;touch-action:none";w.appendChild(h);
+function ang(e){var c=w.getBoundingClientRect();return Math.atan2(e.clientY-c.top-c.height/2,e.clientX-c.left-c.width/2)*180/Math.PI}
+h.onpointerdown=function(e){e.stopPropagation();a=ang(e)-(s.r||0);h.setPointerCapture(e.pointerId)};
+h.onpointermove=function(e){if(a==null)return;s.r=Math.round(ang(e)-a);put()};
+h.onpointerup=h.onpointercancel=function(){a=null;send()};
 var p;w.onpointerdown=function(e){p=[e.clientX,e.clientY,s.x,s.y];w.setPointerCapture(e.pointerId)};
 w.onpointermove=function(e){if(!p)return;s.x=p[2]+(e.clientX-p[0])/innerWidth*100;s.y=p[3]+(e.clientY-p[1])/innerHeight*100;s.x=Math.max(0,Math.min(92,s.x));s.y=Math.max(0,Math.min(92,s.y));put()};
 w.onpointerup=w.onpointercancel=function(){p=null;send()}})})(${JSON.stringify(d).replace(/</g, "\\u003c")},${!!edit})`;
