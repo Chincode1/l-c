@@ -691,7 +691,7 @@ async function saveForm(k) {
     const patch = readForm(k);
     for (const [t, key, l, mx, rm] of SCH()[k]) {
       if (t == "f") {
-        const f = $("#f_" + key)?.files[0];
+        const f = $("#f_" + key)?.files?.[0];
         if (f) patch[key] = await pic(f, mx, rm && $("#f_" + key + "_rm")?.checked);
       }
     }
@@ -699,7 +699,7 @@ async function saveForm(k) {
     theme(site); bgv(); fxInit(); chatBtn();
     render();
     say("บันทึกแล้ว", 1);
-    await D("settings/site").set(patch, { merge: true });
+    if (OK) await D("settings/site").set(patch, { merge: true });
   } catch (e) { say(ERR(e)); }
 }
 
@@ -1274,12 +1274,12 @@ async function prodForm(id) {
 window.prodForm = prodForm;
 async function saveProd(id) {
   try {
-    const price = +$("#eq").value, name = $("#en").value.trim(), sk = $("#ek").value.trim(), sale = +$("#es").value || 0;
+    const price = +($("#eq")?.value || 0), name = ($("#en")?.value || "").trim(), sk = ($("#ek")?.value || "").trim(), sale = +($("#es")?.value || 0);
     if (!name || !(price > 0)) return say("กรอกชื่อและราคา");
-    const existing = products.find(x => x.id == id) || {}, tplOn = $("#etpl_on").checked, tplCode = ($("#etpl_code")?.value || "").trim();
-    let imgs = [...editProdImgs]; const files = [...($("#ei").files || [])];
+    const existing = products.find(x => x.id == id) || {}, tplOn = !!$("#etpl_on")?.checked, tplCode = ($("#etpl_code")?.value || "").trim();
+    let imgs = [...editProdImgs]; const files = [...($("#ei")?.files || [])];
     if (files.length) { const uploaded = await Promise.all(files.slice(0, 8).map(f => pic(f, 700))); imgs = [...uploaded, ...imgs].slice(0, 8); }
-    const d = { name, price, sale, stock: sk === "" ? null : Math.max(0, +sk), cat: $("#ec").value.trim(), frame: $("#efr").value, hot: $("#eh").checked, hide: $("#ehide").checked, desc: $("#ed").value.trim(), img: imgs[0] || "", imgs, isTpl: tplOn, tpl: tplCode };
+    const d = { name, price, sale, stock: sk === "" ? null : Math.max(0, +sk), cat: ($("#ec")?.value || "").trim(), frame: $("#efr")?.value || "none", hot: !!$("#eh")?.checked, hide: !!$("#ehide")?.checked, desc: ($("#ed")?.value || "").trim(), img: imgs[0] || "", imgs, isTpl: tplOn, tpl: tplCode };
     if (id) { await D("products/" + id).update(d); Object.assign(existing, d); }
     else { const ref = await C("products").add({ ...d, at: Date.now() }); products.unshift({ id: ref.id, ...d, at: Date.now() }); }
     closeM(); render(); say("บันทึกแล้ว", 1);
@@ -1572,9 +1572,13 @@ window.ccGoogle = async () => {
   catch (e) { say(ERR(e)); }
 };
 function renderFinalQr(url) {
-  const box = $("#final_qr_box"); if (!box || !window.QRCode) return;
+  const box = $("#final_qr_box"); if (!box) return;
   box.innerHTML = "";
-  new QRCode(box, { text: url, width: 176, height: 176, colorDark: qrColor, colorLight: qrBg, correctLevel: QRCode.CorrectLevel.M });
+  if (window.QRCode) {
+    new QRCode(box, { text: url, width: 176, height: 176, colorDark: qrColor, colorLight: qrBg, correctLevel: QRCode.CorrectLevel.M });
+  } else {
+    box.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=176x176&data=${encodeURIComponent(url)}" alt="QR" style="width:176px;height:176px;display:block">`;
+  }
   const wrap = $("#final_qr_wrap"); if (wrap) { wrap.className = "qr-shape-wrap qr-" + qrShape; wrap.style.background = qrBg; }
 }
 window.setFinalQrStyle = (url, shape, color, bg) => {
