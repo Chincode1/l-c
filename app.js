@@ -5,9 +5,30 @@ const CFG = {
   appId: "1:691058862335:web:4f4597ec07c7a7245bc4ca"
 };
 const MAIN = false, SHOP = "main", B = "";
+const bigMem = {};
+const bigDB = new Promise(ok => {
+  try {
+    const r = indexedDB.open("shopBig", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
+  } catch (e) { ok(null); }
+});
+const bigOp = async (k, v) => {
+  const db = await bigDB; if (!db) return;
+  try { const st = db.transaction("kv", "readwrite").objectStore("kv"); v === undefined ? st.delete(k) : st.put(v, k); } catch (e) {}
+};
+bigDB.then(db => {
+  if (!db) return;
+  const q = db.transaction("kv").objectStore("kv").openCursor();
+  q.onsuccess = () => { const c = q.result; if (c) { if (!(c.key in bigMem)) bigMem[c.key] = c.value; c.continue(); } };
+});
 const LS = {
-  get: k => { try { return localStorage.getItem(k + "_" + SHOP); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k + "_" + SHOP, v); } catch (e) {} }
+  get: k => { const key = k + "_" + SHOP; if (key in bigMem) return bigMem[key]; try { return localStorage.getItem(key); } catch (e) { return null; } },
+  set: (k, v) => {
+    const key = k + "_" + SHOP;
+    try { localStorage.setItem(key, v); delete bigMem[key]; bigOp(key); }
+    catch (e) { bigMem[key] = String(v); bigOp(key, String(v)); }
+  }
 };
 {
   const t = LS.get("theme");
@@ -154,6 +175,7 @@ function buildPreviewHtml(code, p) {
 }
 
 function say(m, ok) {
+  if ([...$("#tw").children].some(x => x.textContent === String(m))) return;
   const t = document.createElement("div");
   t.className = "ts" + (ok ? "" : " er");
   t.textContent = m;
@@ -2886,25 +2908,42 @@ async function addLoad() {
 window.addLoad = addLoad;
 function addStack(main) {
   const list = addList(); if (!list.length) return main;
-  const keep = ed, pages = [main];
+  const keep = ed, seq = addSeq(), made = { [ed.p.id]: main };
   try {
     for (const p of list) {
       let d = {}; try { d = JSON.parse(LS.get("draft_" + p.id) || "{}"); } catch (e) {}
       ed = { p, code: addCache[p.id], v: d.v || {}, step: 2, rm: false };
-      pages.push(build(false));
+      made[p.id] = build(false);
     }
   } finally { ed = keep; }
+  const pages = seq.map(id => made[id]).filter(Boolean), nb = NEXT[nextKey()];
   const js = `var P=${JSON.stringify(pages).replace(/</g, "\\u003c")},i=0,f=document.querySelector("iframe"),B=document.querySelectorAll("button"),N=document.querySelector("span");
 function go(n){i=n;f.srcdoc=P[i];N.textContent=(i+1)+" / "+P.length;B[0].disabled=i==0;B[1].disabled=i==P.length-1}
 B[0].onclick=function(){go(i-1)};B[1].onclick=function(){go(i+1)};go(0)`;
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:sans-serif}iframe{flex:1;border:0;width:100%}nav{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}button{padding:10px 18px;border:0;border-radius:20px;background:#3d4ef5;color:#fff}button:disabled{opacity:.3}</style></head><body><iframe sandbox="allow-scripts allow-popups"></iframe><nav><button>← ก่อนหน้า</button><span></span><button>ถัดไป →</button></nav><script>' + js + '<\/script></body></html>';
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:sans-serif}iframe{flex:1;border:0;width:100%}nav{display:flex;align-items:center;justify-content:space-between;padding:8px 14px calc(8px + env(safe-area-inset-bottom))}button{font-size:16px;padding:12px 24px}.bk{background:none;border:0;padding:12px 4px;color:#666}button:disabled{visibility:hidden}</style></head><body><iframe sandbox="allow-scripts allow-popups"></iframe><nav><button class="bk">‹ กลับ</button><span></span><button style="' + nb[2] + '">' + nb[1] + '</button></nav><script>' + js + '<\/script></body></html>';
 }
 window.addLoad = addLoad; window.ADDON_SERVER_READY = ADDON_SERVER_READY;
-window.addOpen = () => modal(`<h3>เพิ่มสินค้าซ้อนในเว็บนี้</h3>${products.filter(p => p.id !== ed.p.id && isTplProduct(p) && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}<div id="add_sum"><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="ccClose()">เสร็จ</button>`);
+const NEXT = { min: ["มินิมอล", "ไปต่อ", "background:none;border:0;color:#222"], pill: ["แคปซูล", "ไปต่อ", "background:#222;color:#fff;border:0;border-radius:99px"], line: ["เส้นขอบ", "ไปต่อ", "background:#fff;color:#222;border:1.5px solid #222;border-radius:10px"], heart: ["หัวใจ", "ไปต่อ ♥", "background:#ffe3ec;color:#c2185b;border:0;border-radius:99px"], arrow: ["ลูกศร", "→", "background:#3340f5;color:#fff;border:0;border-radius:50%;width:52px;height:52px;padding:0"] };
+const nextKey = () => NEXT[LS.get("addbtn_" + ed.p.id)] ? LS.get("addbtn_" + ed.p.id) : "min";
+function addSeq() {
+  let o = []; try { o = JSON.parse(LS.get("ord_" + ed.p.id)) || []; } catch (e) {}
+  const all = [ed.p.id, ...addList().map(p => p.id)];
+  return [...o.filter(id => all.includes(id)), ...all.filter(id => !o.includes(id))];
+}
+window.addOpen = () => {
+  const seq = addSeq(), name = id => esc(id === ed.p.id ? ed.p.name + " (สินค้าหลัก)" : products.find(p => p.id === id).name);
+  modal(`<h3>สินค้าเสริม</h3>${products.filter(p => p.id !== ed.p.id && isTplProduct(p) && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}
+  <b>ลำดับการแสดง</b>${seq.map((id, i) => `<div class="rw"><span>${i + 1}. ${name(id)}</span><span class="ac"><button class="b s sm" ${i ? "" : "disabled"} onclick="addMove(${i},-1)">↑</button><button class="b s sm" ${i < seq.length - 1 ? "" : "disabled"} onclick="addMove(${i},1)">↓</button></span></div>`).join("")}
+  <label class="mu">แบบปุ่มไปต่อ<select onchange="LS.set('addbtn_'+'${ed.p.id}',this.value)">${Object.entries(NEXT).map(([k, v]) => `<option value="${k}" ${k === nextKey() ? "selected" : ""}>${v[0]} — ${v[1]}</option>`).join("")}</select></label>
+  <div><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="ccClose()">ไปต่อ</button>`);
+};
 window.addToggle = (id, on) => {
   const a = addIds().filter(x => x !== id); if (on) a.push(id);
-  LS.set("add_" + ed.p.id, JSON.stringify(a));
-  $("#add_sum").innerHTML = `<b>รวม ${addTotal()} บาท</b>`;
+  LS.set("add_" + ed.p.id, JSON.stringify(a)); addOpen();
+};
+window.addMove = (i, step) => {
+  const o = addSeq(); [o[i], o[i + step]] = [o[i + step], o[i]];
+  LS.set("ord_" + ed.p.id, JSON.stringify(o)); addOpen();
 };
 window.ccData = () => ({ pid: ed.p.id, html: addStack(decoInject(injectAnim(build(false)))), addons: addList().map(p => p.id), total: addTotal() });
 window.ccDone = () => { save(); say("บันทึกร่างแล้ว ขั้นสมัครและจ่ายเงินจะทำในรอบสอง", 1); };
@@ -2962,11 +3001,11 @@ document.head.appendChild(css);
 const oldRender = render;
 window.render = () => {
   document.body.classList.toggle("cust", !isAdm());
-  if (!isAdm() && ["top", "his", "acct"].includes(tab)) tab = "shop";
+  if (!isAdm() && ["top", "acct"].includes(tab)) tab = "shop";
   oldRender();
 };
 const oldNav = NAV;
-window.NAV = () => isAdm() ? oldNav() : [["ร้านค้า", [["shop", "สินค้า", "shop"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"]], "shop"]];
+window.NAV = () => isAdm() ? oldNav() : [["ร้านค้า", [["shop", "สินค้า", "shop"], ["his", "ประวัติการซื้อ", "doc"], ["info", "ข้อมูลร้าน / ติดต่อ", "info"]], "shop"]];
 
 // อนิเมชั่น: ทุกสินค้าได้ครบ ยกเว้นอันที่แอดมินติ๊กปิด
 window.allowedAnims = p => p ? anims.filter(a => !(Array.isArray(p.animOff) && p.animOff.includes(a.id))) : [];
@@ -3040,6 +3079,7 @@ window.ccPay = async mode => {
     const out = await (await fetch(SLIP_API + "/order", { method: "POST", body })).json();
     if (!out.ok) { say(out.message); btns.forEach(b => b.disabled = false); return; }
     LS.set("lastsite", out.url);
+    orderSave(user.uid, [{ pid: order.pid, addons: order.addons, total: order.total, url: out.url, pay: mode, at: Date.now() }]);
     modal(`<h3 style="margin:0">เว็บของคุณพร้อมแล้ว</h3><div id="dqr"></div><input readonly value="${esc(out.url)}" onclick="this.select()"><button class="b f" onclick="copyText('${esc(out.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s f" href="${esc(out.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a>`);
     decoQR(out.url);
   } catch (e) { say("เชื่อมต่อไม่สำเร็จ ถ้าโอนแล้วให้ติดต่อร้าน"); btns.forEach(b => b.disabled = false); }
@@ -3382,8 +3422,7 @@ const decoMem = {};
 const decoGet = () => { try { return JSON.parse(decoMem[decoPid] || LS.get("deco_" + decoPid)) || { st: [] }; } catch (e) { return { st: [] }; } };
 const decoPut = d => {
   decoMem[decoPid] = JSON.stringify(d);
-  try { localStorage.setItem("deco_" + decoPid + "_" + SHOP, decoMem[decoPid]); }
-  catch (e) { say("พื้นที่เก็บในเครื่องเต็ม สติกเกอร์ยังใช้ได้ แต่จะหายถ้ารีเฟรชหน้า"); }
+  LS.set("deco_" + decoPid, decoMem[decoPid]);
 };
 async function decoLoad() {
   if (decos) return;
@@ -3399,7 +3438,8 @@ function flip(img, n, ms) {
   img.style.display = "none";
   requestAnimationFrame(function draw(now) {
     if (c.isConnected) seen = 1; else if (seen) return;
-    t0 = t0 || now;
+    if (now - (c.last || 0) < 33) return requestAnimationFrame(draw);
+    c.last = now; t0 = t0 || now;
     var p = ((now - t0) / ms) % n, i = Math.floor(p), f = p - i;
     g.clearRect(0, 0, s, s);
     g.globalCompositeOperation = "source-over"; g.globalAlpha = 1 - f;
@@ -3485,15 +3525,16 @@ window.decoOpen = async () => {
   await decoLoad();
   const fav = favGet();
   const list = (t, anim) => (decos || []).filter(x => x.type === t && (anim === undefined || isAnim(x) === anim)).sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(x => `<div class="fw"><button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button><button class="fh" aria-label="ถูกใจ" onclick="favToggle('${x.id}',this)">${fav.includes(x.id) ? "❤️" : "🤍"}</button></div>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
-  modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
+  modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
 <h3>สติกเกอร์รูปนิ่ง</h3><div class="dg">${list("st", false)}</div><h3>สติกเกอร์เคลื่อนไหว</h3><div class="dg">${list("st", true)}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
 };
 function decoApply(type, url, kind, key, n, ms) {
   const d = decoGet();
   if (type === "bg") d.bg = url ? { url, kind } : null;
-  else if (d.st.length >= 30) return say("ใส่สติกเกอร์ได้สูงสุด 30 อัน");
-  else d.st.push({ url, kind, key, n, ms, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
-  if (JSON.stringify(d).length > DECO_MAX) return say("ไฟล์รวมใหญ่เกินไป อัปโหลดเพิ่มไม่ได้ (จำกัดรวมประมาณ 700KB หลังย่อ) ลบบางรูปออกหรือใช้รูปเล็กลง");
+  else {
+    d.st.push({ url, kind, key, n, ms, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+    if (JSON.stringify(d.st).length > STICKER_MAX) return say("สติกเกอร์เต็มแล้ว (1MB) ลบบางอันก่อน");
+  }
   decoPut(d); ccClose(); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
 window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key, x.n, x.ms); };
@@ -3519,7 +3560,7 @@ ${anim ? '<label class="mu">ความเร็วต่อเฟรม<select
 ${page === "qr" ? "" : `<input id="da_url" placeholder="${video ? "หรือวางลิงก์รูป / วิดีโอ .mp4" : "หรือวางลิงก์รูป"}">`}
 ${video ? '<label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label>' : ""}
 <label class="cl">ลบพื้นหลังรูป<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button></div>
-<div class="c"><b>ที่มีอยู่ ${items.length} รายการ</b><div class="dg">${items.map(x => `<div class="dc">${decoThumb(x)}${page === "qr" ? `<div class="mu">${esc(products.find(p => p.id === x.pid)?.name || "ทุกสินค้า")}</div>` : ""}<button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
+<div class="c"><b>ที่มีอยู่ ${items.length} รายการ</b><div class="dg">${items.map(x => `<div class="dc">${decoThumb(x)}${page === "qr" ? `<div class="mu">${esc(products.find(p => p.id === x.pid)?.name || "ทุกสินค้า")}</div>` : ""}${decoBtns(x)}</div>`).join("")}</div></div>`;
 };
 const readUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
 async function decoJoin(type, files, rm, ms) {
@@ -3536,7 +3577,7 @@ async function decoJoin(type, files, rm, ms) {
     let url = c.toDataURL("image/webp", .8);
     if (!url.startsWith("data:image/webp")) url = c.toDataURL("image/png");
     if (url.length > 600000) return say("ไฟล์รวมใหญ่เกินไป ลดจำนวนเฟรมหรือใช้รูปที่เรียบกว่านี้");
-    const x = { type, kind: "frames", url, n, ms, at: Date.now() }, ref = await C("decos").add(x);
+    const x = { type, kind: "frames", url, n, ms, by: me.u, at: Date.now() }, ref = await C("decos").add(x);
     (decos = decos || []).unshift({ id: ref.id, ...x }); render(); say(`รวม ${n} เฟรมแล้ว`, 1);
   } catch (e) { say("รวมรูปไม่สำเร็จ"); }
 }
@@ -3564,7 +3605,7 @@ window.decoAdd = async () => {
       } else if (rm && kind === "img") {
         url = await pic(await (await fetch(url)).blob(), max, true);
       }
-      const x = { type, kind, url, key: type === "st" && kind === "video" && rm, pid, at: Date.now() }, ref = await C("decos").add(x);
+      const x = { type, kind, url, key: type === "st" && kind === "video" && rm, pid, by: me.u, at: Date.now() }, ref = await C("decos").add(x);
       (decos = decos || []).unshift({ id: ref.id, ...x }); done++;
     } catch (e) { failed.push(label + (f ? "" : " (เว็บต้นทางอาจไม่อนุญาตให้ดึงรูป)")); }
   }
@@ -3572,7 +3613,21 @@ window.decoAdd = async () => {
   if (failed.length) alert(`เพิ่มได้ ${done} จาก ${items.length}\nไม่สำเร็จ:\n` + failed.join("\n"));
   else say(`เพิ่มแล้ว ${done} รายการ`, 1);
 };
-window.decoDel = async id => { try { await D("decos/" + id).delete(); decos = decos.filter(x => x.id !== id); render(); } catch (e) { say("ลบไม่สำเร็จ"); } };
+const canDelDeco = x => isMainAdm() || (!!me && x.by === me.u && !x.locked);
+const decoBtns = x => (isMainAdm() ? `<button class="b s sm" onclick="decoLock('${x.id}')">${x.locked ? "🔒 ปลดล็อก" : "🔓 ล็อก"}</button>` : x.locked ? '<div class="mu">🔒 ถูกล็อก</div>' : "") +
+  (canDelDeco(x) ? `<button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button>` : "");
+window.decoLock = async id => {
+  const x = decos.find(a => a.id === id); if (!x || !isMainAdm()) return;
+  try { await D("decos/" + id).set({ locked: !x.locked }, { merge: true }); x.locked = !x.locked; render(); }
+  catch (e) { say("ล็อกไม่สำเร็จ"); }
+};
+window.decoDel = async id => {
+  try {
+    const snap = await D("decos/" + id).get();
+    if (snap.exists && !canDelDeco(snap.data())) return say("ลบไม่ได้ (ไม่ใช่ของคุณ หรือถูกล็อกไว้)");
+    await D("decos/" + id).delete(); decos = decos.filter(x => x.id !== id); render();
+  } catch (e) { say("ลบไม่สำเร็จ"); }
+};
 
 /* QR */
 let qrUrl = "", qrFrame = null, qrLogo = null, qrLogoFile = null;
@@ -3631,10 +3686,10 @@ window.qrDraw = () => {
 window.qrSave = () => { const a = document.createElement("a"); a.href = $("#qrc").toDataURL(); a.download = "qr.png"; a.click(); };
 
 /* ===== จำกัดขนาดไฟล์รูป ===== */
-const IMG_MAX = 5 * 1024 * 1024, DECO_MAX = 700000;
+const IMG_MAX = 5 * 1024 * 1024, STICKER_MAX = 1024 * 1024;
 addEventListener("change", e => {
   const inp = e.target;
-  if (inp?.type !== "file") return;
+  if (inp?.type !== "file" || !(inp.getAttribute("onchange") || "").includes("'st'")) return;
   const f = [...inp.files].find(x => x.type.startsWith("image/") && x.size > IMG_MAX);
   if (!f) return;
   e.stopImmediatePropagation(); inp.value = "";
@@ -3644,3 +3699,29 @@ addEventListener("change", e => {
 /* ===== เมนูคนช่วยทำสติกเกอร์ (ต้องอยู่ท้ายไฟล์ เพราะมีโค้ดเขียนทับเมนูลูกค้าก่อนหน้านี้) ===== */
 const navBeforeHelper = window.NAV;
 window.NAV = () => isDecoHelper() ? [...navBeforeHelper(), ["ช่วยทำสติกเกอร์และพื้นหลัง", [["a_bg", "พื้นหลัง", "pal"], ["a_st", "สติกเกอร์รูปนิ่ง", "tag"], ["a_anist", "สติกเกอร์เคลื่อนไหว", "wand"]], "tag"]] : navBeforeHelper();
+
+/* ===== ประวัติการซื้อ ===== */
+const orderGet = u => { try { return JSON.parse(LS.get("orders_" + u)) || []; } catch (e) { return []; } };
+function orderSave(u, list) {
+  const m = new Map();
+  [...orderGet(u), ...list].forEach(o => { const k = o.url || o.pid + "_" + o.at; m.set(k, { ...m.get(k), ...o }); });
+  LS.set("orders_" + u, JSON.stringify([...m.values()]));
+}
+let orderSynced = "";
+async function orderSync() {
+  const u = loginAuth().currentUser; if (!u || orderSynced === u.uid) return;
+  orderSynced = u.uid;
+  try {
+    const body = new FormData(); body.append("idToken", await u.getIdToken());
+    const r = await (await withTimeout(fetch(SLIP_API + "/me", { method: "POST", body }), 10000)).json();
+    if (Array.isArray(r.orders)) { orderSave(u.uid, r.orders); if (tab === "his") render(); }
+  } catch (e) { orderSynced = ""; }
+}
+PG.his = ["ประวัติการซื้อ", () => {
+  if (!me) return '<div class="c">เข้าสู่ระบบก่อน</div>';
+  orderSync();
+  const name = id => esc((products.find(p => p.id === id) || {}).name || "สินค้า");
+  const rows = orderGet(me.u).sort((a, b) => b.at - a.at).map(o => `<div class="rw"><div><b>${[o.pid, ...(Array.isArray(o.addons) ? o.addons : [])].map(name).join(" + ")}</b><div class="mu">${fd(o.at)} · ${o.total ?? o.price ?? "-"} บาท</div></div>${o.url ? `<span class="ac"><a class="b sm" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">เปิดเว็บ</a></span>` : ""}</div>`).join("");
+  const old = (wal.orders || []).length || (wal.transferredIn || []).length ? hisUI() : "";
+  return `<div class="c"><h3>ประวัติการซื้อ</h3>${rows || '<span class="mu">ยังไม่มีรายการ</span>'}</div>` + old;
+}];
