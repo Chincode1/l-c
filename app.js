@@ -524,7 +524,8 @@ function NAV() {
     const prodItems = [];
     if (canDo("prod")) {
       prodItems.push(["a_prod", "จัดการสินค้า / สต็อก / ดูตัวอย่าง", "box"]);
-      prodItems.push(["a_assets", "คลังรูปสำเร็จรูปในร้าน", "tag"]);
+      prodItems.push(["a_deco", "พื้นหลัง / สติกเกอร์ / กรอบ QR", "tag"]);
+prodItems.push(["a_assets", "คลังรูปสำเร็จรูปในร้าน", "tag"]);
       prodItems.push(["a_anims", "คลังอนิเมชั่น (เลือกผูกสินค้าได้)", "wand"]);
     }
     if (canDo("code")) prodItems.push(["codetool", "วางโค้ด ได้ลิงก์ / ลงขายเว็บ", "code"]);
@@ -2626,7 +2627,7 @@ function topDone(amt, hd) {
 const PG = {
   shop: ["สินค้า", shopUI], top: ["เติมเงิน", topUI], his: ["ประวัติสั่งซื้อ", hisUI], info: ["ข้อมูลร้าน / ติดต่อ", infoUI],
   codetool: ["วางโค้ด ได้ลิงก์ / ลงขายเว็บ", codeToolUI],
-  a_dash: ["สรุปร้าน", dashUI], a_prod: ["จัดการสินค้า", prodUI], a_assets: ["คลังรูปสำเร็จรูป", assetsMgrUI], a_anims: ["คลังอนิเมชั่น", animMgrUI], a_top: ["รายการโอน", adTopUI], a_keys: ["คีย์เติมเงิน", keysUI], a_gift: ["จัดการเครดิต & สิทธิ์แต่งเว็บ", giftUI], a_staff: ["เครื่องหมาย & แอดมินรอง", staffUI],
+  a_dash: ["สรุปร้าน", dashUI], a_deco: ["พื้นหลัง / สติกเกอร์ / กรอบ QR", () => window.decoAdminUI()], a_prod: ["จัดการสินค้า", prodUI], a_assets: ["คลังรูปสำเร็จรูป", assetsMgrUI], a_anims: ["คลังอนิเมชั่น", animMgrUI], a_top: ["รายการโอน", adTopUI], a_keys: ["คีย์เติมเงิน", keysUI], a_gift: ["จัดการเครดิต & สิทธิ์แต่งเว็บ", giftUI], a_staff: ["เครื่องหมาย & แอดมินรอง", staffUI],
   a_brand: ["ชื่อและโลโก้", () => form("brand")], a_cats: ["รูปภาพหมวดหมู่", catMgrUI], a_look: ["สี / ฟอนต์ / วิดีโอพื้นหลัง", () => form("look")], a_card: ["การ์ดสินค้า", () => form("card")], a_anim: ["เอฟเฟกต์", () => form("anim")], a_pay: ["การรับเงิน", () => form("pay")], a_info: ["ประกาศและติดต่อ", () => form("info")],
   acct: ["บัญชี / โปรไฟล์", acctUI]
 };
@@ -3361,7 +3362,7 @@ function send(){parent.postMessage({deco:d.st},"*")}
 if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.src=d.bg.url;document.documentElement.style.background=B.style.background="transparent"}
 d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");
 function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%";w.style.transform="rotate("+(s.r||0)+"deg)"}put();
-var i=document.createElement("img");i.src=s.url;i.draggable=false;i.style.cssText="width:100%;display:block";w.appendChild(i);
+var v=s.kind=="video",i=document.createElement(v?"video":"img");if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}i.src=s.url;i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(i);
 if(!E){w.style.pointerEvents="none";return}
 w.style.outline="1px dashed #888";
 [["✕","left:-12px;top:-12px",0],["＋","right:-12px;bottom:-12px",1.15],["－","left:-12px;bottom:-12px",.87]].forEach(function(k){var n=document.createElement("button");n.textContent=k[0];n.style.cssText="position:absolute;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;"+k[1];w.appendChild(n);
@@ -3393,7 +3394,7 @@ function decoApply(type, url, kind) {
   const d = decoGet();
   if (type === "bg") d.bg = url ? { url, kind } : null;
   else if (d.st.length >= 30) return say("ใส่สติกเกอร์ได้สูงสุด 30 อัน");
-  else d.st.push({ url, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+  else d.st.push({ url, kind, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
   if (JSON.stringify(d).length > DECO_MAX) return say("ไฟล์รวมใหญ่เกินไป อัปโหลดเพิ่มไม่ได้ (จำกัดรวมประมาณ 700KB หลังย่อ) ลบบางรูปออกหรือใช้รูปเล็กลง");
   decoPut(d); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
@@ -3405,12 +3406,13 @@ window.decoUp = async (type, inp) => {
 };
 
 /* แอดมิน */
-const _assetsUI = assetsMgrUI;
-assetsMgrUI = () => {
+window.decoAdminUI = () => {
   if (!decos) decoLoad().then(() => decos && render());
-  return _assetsUI() + `<div class="c"><h3>พื้นหลัง & สติกเกอร์</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option></select>
+  const name = x => x.type === "bg" ? "พื้นหลัง" : x.type === "st" ? "สติกเกอร์" : "กรอบ QR: " + (products.find(p => p.id === x.pid)?.name || "ทุกสินค้า");
+  return `<div class="c"><h3>พื้นหลัง / สติกเกอร์ / กรอบ QR</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option><option value="qr">กรอบ QR (รูปเท่านั้น)</option></select>
+<label class="mu">กรอบ QR ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
 <input id="da_file" type="file" accept="image/*,video/mp4,video/webm"><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังรูป<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
-<div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
+<div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<div class="mu">${esc(name(x))}</div><button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
 };
 window.decoAdd = async () => {
   try {
@@ -3422,43 +3424,66 @@ window.decoAdd = async () => {
       url = kind === "video" ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }) : await pic(f, type === "bg" ? 700 : 260, $("#da_rm").checked);
     }
     if (!url) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
-    if (type === "st" && kind === "video") return say("สติกเกอร์ต้องเป็นรูปภาพ");
-    const x = { type, kind, url, at: Date.now() }, ref = await C("decos").add(x);
+    if (type === "qr" && (kind === "video" || !url.startsWith("data:"))) return say("กรอบ QR ต้องอัปโหลดเป็นไฟล์รูป");
+    const x = { type, kind, url, pid: type === "qr" ? $("#da_pid").value : "", at: Date.now() }, ref = await C("decos").add(x);
     (decos = decos || []).unshift({ id: ref.id, ...x }); render(); say("เพิ่มแล้ว", 1);
   } catch (e) { say(ERR(e) || "เพิ่มไม่สำเร็จ"); }
 };
 window.decoDel = async id => { try { await D("decos/" + id).delete(); decos = decos.filter(x => x.id !== id); render(); } catch (e) { say("ลบไม่สำเร็จ"); } };
 
 /* QR */
-let qrUrl = "", qrFrame = null;
-window.decoQR = url => {
-  qrUrl = url; qrFrame = null;
+let qrUrl = "", qrFrame = null, qrLogo = null, qrLogoFile = null;
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+window.decoQR = async url => {
+  qrUrl = url; qrFrame = qrLogo = qrLogoFile = null;
   const el = $("#dqr"); if (!el || !window.QRCode) return;
   el.innerHTML = `<canvas id="qrc" width="600" height="600"></canvas><select id="qr_shape" onchange="qrDraw()"><option value="heart">หัวใจ</option><option value="circle">วงกลม</option><option value="square">สี่เหลี่ยม</option></select>
-<label class="cl">จุดกลม<input type="checkbox" id="qr_dot" onchange="qrDraw()"></label><label class="cl">สี QR<input type="color" id="qr_fg" value="#b0003a" oninput="qrDraw()"></label><label class="cl">สีพื้น<input type="color" id="qr_bg" value="#ffe3ec" oninput="qrDraw()"></label>
-<label class="mu">รูปกรอบ<input type="file" accept="image/*" onchange="qrPic(this)"></label><button class="b f" onclick="qrSave()">บันทึกรูป QR</button>`;
+<select id="qr_style" onchange="qrDraw()"><option value="solid">สีเดียว</option><option value="rainbow">สีรุ้ง</option><option value="neon">นีออน</option></select>
+<label class="cl">จุดกลม<input type="checkbox" id="qr_dot" onchange="qrDraw()"></label><label class="cl">สี QR / สีเรืองแสง<input type="color" id="qr_fg" value="#b0003a" oninput="qrDraw()"></label><label class="cl">สีพื้น<input type="color" id="qr_bg" value="#ffe3ec" oninput="qrDraw()"></label>
+<label class="mu">โลโก้ตรงกลาง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="qrPic(this)"></label><label class="cl">ลบพื้นหลังโลโก้<input type="checkbox" id="qr_rm" onchange="qrPic()"></label><button class="b f" onclick="qrSave()">บันทึกรูป QR</button>`;
   qrDraw();
+  await decoLoad();
+  const all = (decos || []).filter(x => x.type === "qr");
+  const fr = all.find(x => x.pid === decoPid) || all.find(x => !x.pid);
+  if (fr) try { qrFrame = await loadImg(fr.url); qrDraw(); } catch (e) {}
 };
-window.qrPic = async inp => { if (!inp.files[0]) return; const i = new Image(); i.onload = () => { qrFrame = i; qrDraw(); }; i.src = await pic(inp.files[0], 700, false); };
+window.qrPic = async inp => {
+  if (inp) qrLogoFile = inp.files[0] || null;
+  try { qrLogo = qrLogoFile ? await loadImg(await pic(qrLogoFile, 300, $("#qr_rm").checked)) : null; qrDraw(); }
+  catch (e) { say("ใส่โลโก้ไม่สำเร็จ"); }
+};
 window.qrDraw = () => {
   const cv = $("#qrc"); if (!cv) return;
-  const q = new QRCode(document.createElement("div"), { text: qrUrl, correctLevel: QRCode.CorrectLevel.M })._oQRCode, n = q.getModuleCount();
-  const g = cv.getContext("2d"), fg = $("#qr_fg").value, bg = $("#qr_bg").value, shape = $("#qr_shape").value, dot = $("#qr_dot").checked;
-  g.clearRect(0, 0, 600, 600); g.save(); g.beginPath();
-  if (shape === "circle") g.arc(300, 300, 298, 0, 7);
-  else if (shape === "heart") { g.moveTo(300, 595); g.bezierCurveTo(-30, 390, -60, 90, 150, 25); g.bezierCurveTo(230, 5, 285, 45, 300, 90); g.bezierCurveTo(315, 45, 370, 5, 450, 25); g.bezierCurveTo(660, 90, 630, 390, 300, 595); }
-  else g.rect(0, 0, 600, 600);
-  g.clip(); g.fillStyle = bg; g.fillRect(0, 0, 600, 600);
-  if (qrFrame) { const k = Math.max(600 / qrFrame.width, 600 / qrFrame.height); g.drawImage(qrFrame, 0, 0, qrFrame.width * k, qrFrame.height * k); }
+  let q; try { q = new QRCode(document.createElement("div"), { text: qrUrl, correctLevel: QRCode.CorrectLevel.H })._oQRCode; } catch (e) { return say("ลิงก์ยาวเกินไป สร้าง QR ไม่ได้"); }
+  const n = q.getModuleCount(), g = cv.getContext("2d"), fg = $("#qr_fg").value, bg = $("#qr_bg").value, shape = $("#qr_shape").value, style = $("#qr_style").value, dot = $("#qr_dot").checked;
+  const path = () => {
+    g.beginPath();
+    if (shape === "circle") g.arc(300, 300, 290, 0, 7);
+    else if (shape === "heart") { g.moveTo(300, 590); g.bezierCurveTo(-28, 390, -55, 92, 152, 28); g.bezierCurveTo(230, 8, 285, 48, 300, 92); g.bezierCurveTo(315, 48, 370, 8, 448, 28); g.bezierCurveTo(655, 92, 628, 390, 300, 590); }
+    else g.rect(8, 8, 584, 584);
+  };
+  g.clearRect(0, 0, 600, 600); g.save(); path(); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, 600, 600);
+  if (qrFrame) { const k = Math.max(600 / qrFrame.width, 600 / qrFrame.height), w = qrFrame.width * k, h = qrFrame.height * k; g.drawImage(qrFrame, (600 - w) / 2, (600 - h) / 2, w, h); }
   const size = shape === "square" ? 480 : shape === "circle" ? 360 : 290, c = size / n, x = 300 - size / 2, y = shape === "heart" ? 110 : x;
   g.fillStyle = bg; g.fillRect(x - c * 3, y - c * 3, size + c * 6, size + c * 6);
-  g.fillStyle = fg;
+  let paint = fg;
+  if (style !== "solid") {
+    paint = g.createLinearGradient(x, y, x + size, y + size);
+    (style === "rainbow" ? ["#c4001a", "#c25400", "#197a20", "#0057b8", "#6a00a8"] : ["#c4008f", "#5b00e6", "#0050d8"]).forEach((col, i, a) => paint.addColorStop(i / (a.length - 1), col));
+  }
+  g.fillStyle = paint;
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) {
     const finder = (r < 7 && (k < 7 || k >= n - 7)) || (r >= n - 7 && k < 7);
     if (dot && !finder) { g.beginPath(); g.arc(x + (k + .5) * c, y + (r + .5) * c, c * .47, 0, 7); g.fill(); }
     else g.fillRect(x + k * c, y + r * c, c + .5, c + .5);
   }
+  if (qrLogo) {
+    const m = size * .22, k = m / Math.max(qrLogo.width, qrLogo.height), w = qrLogo.width * k, h = qrLogo.height * k, cx = x + size / 2, cy = y + size / 2;
+    g.fillStyle = "#fff"; g.fillRect(cx - m / 2 - 4, cy - m / 2 - 4, m + 8, m + 8);
+    g.drawImage(qrLogo, cx - w / 2, cy - h / 2, w, h);
+  }
   g.restore();
+  if (style === "neon") { g.save(); path(); g.strokeStyle = fg; g.lineWidth = 10; g.shadowColor = fg; g.shadowBlur = 25; g.stroke(); g.stroke(); g.restore(); }
 };
 window.qrSave = () => { const a = document.createElement("a"); a.href = $("#qrc").toDataURL(); a.download = "qr.png"; a.click(); };
 
