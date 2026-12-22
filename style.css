@@ -281,3 +281,4 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 #cce .bot .b{flex:1 1 30%;border-radius:14px}
 .bill>div{display:flex;justify-content:space-between;gap:12px;margin-top:6px}
 .fw{position:relative}.fw .dc{width:100%}.fh{position:absolute;top:2px;right:2px;border:0;background:#fffc;border-radius:50%;width:30px;height:30px;padding:0;font-size:16px}
+@keyframes dfr{to{transform:translateX(-100%)}}
