@@ -2923,20 +2923,38 @@ async function payStep() {
     const body = new FormData(); body.append("idToken", await user.getIdToken());
     credits = (await (await fetch(SLIP_API + "/me", { method: "POST", body })).json()).credits || 0;
   } catch (e) {}
-  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3><div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  modal(`<h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${pp(p)} บาท</h3>
+    <div class="mu">${esc(user.email)}</div>
+    ${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}
+    ${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}
+    <div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div>
+    <label class="mu">ชื่อผู้โอน / บัญชีผู้โอน</label>
+    <input id="slip_sender" placeholder="ระบุชื่อบัญชีที่ใช้โอน (เช่น นายสมชาย ใจดี)">
+    <label class="mu">แนบสลิป</label>
+    <input id="slip" type="file" accept="image/*">
+    <button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
   drawPP(pp(p));
 }
 window.ccPay = async mode => {
   const file = $("#slip")?.files[0];
-  if (mode === "slip" && !file) return say("แนบสลิป");
+  const sender = ($("#slip_sender")?.value || "").trim();
+  if (mode === "slip") {
+    if (!sender) return say("กรอกชื่อผู้โอน / บัญชีผู้โอน");
+    if (!file) return say("แนบสลิป");
+  }
   if (paying) return;
   paying = true;
   const btns = [...document.querySelectorAll(".md button.b.f")]; btns.forEach(b => b.disabled = true);
   try {
     const body = new FormData();
     body.append("idToken", await user.getIdToken());
-    body.append("pid", order.pid); body.append("html", order.html); body.append("pay", mode);
-    if (file) body.append("slip", file);
+    body.append("pid", order.pid);
+    body.append("html", order.html);
+    body.append("pay", mode);
+    if (mode === "slip") {
+      body.append("senderName", sender);
+      body.append("slip", file);
+    }
     const out = await (await fetch(SLIP_API + "/order", { method: "POST", body })).json();
     if (!out.ok) { say(out.message); btns.forEach(b => b.disabled = false); return; }
     LS.set("lastsite", out.url);
@@ -2999,252 +3017,183 @@ async function loadMembers() {
   try {
     const { users } = await call("/admin/users");
     users.sort((a, b) => (b.last || 0) - (a.last || 0));
-    box(`<h3>สมาชิก (${users.length})</h3>` + (users.map(u => `<div class="rw" style="cursor:pointer" data-e="${esc(u.email)}" onclick="memOpen(this.dataset.e)"><span style="display:flex;gap:10px;align-items:center">${u.photo ? `<img class="ca" style="width:36px;height:36px" src="${esc(u.photo)}">` : `<div class="ca" style="width:36px;height:36px">${esc((u.email[0] || "?").toUpperCase())}</div>`}<span><b>${esc(u.name || u.email)}</b><div class="mu">${esc(u.email)}</div></span></span><span style="text-align:right"><span class="chip">${esc(u.badge === "custom" ? (u.label || "กำหนดเอง") : BADGE[u.badge || ""])}</span><div class="mu">${u.last ? fd(u.last) : "-"}</div></span></div>`).join("") || '<span class="mu">ยังไม่มีสมาชิก</span>'));
-  } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="render()">ลองใหม่</button>`); }
+    box(`<h3>สมาชิก (${users.length})</h3>` + (users.map(u => `<div class="rw" style="cursor:pointer" data-e="${esc(u.email)}" onclick="memOpen(this.dataset.e)"><span style="display:flex;gap:10px;align-items:center">${u.photo ? `<img class="ca" style="width:36px;height:36px" src="${esc(u.photo)}">` : `<div class="ca" style="width:36px;height:36px">${esc((u.email || "?")[0].toUpperCase())}</div>`}<div><b>${esc(u.name || u.email)}</b> ${badgeHtml("user", u.badge, u.label)}<div class="mu">${esc(u.email)}</div></div></span><b>${u.credits} เครดิต</b></div>`).join("") || '<span class="mu">ยังไม่มีสมาชิก</span>'));
+  } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="tab='a_mem';render()">ลองใหม่</button>`); }
 }
 window.memOpen = async email => {
   try {
-    const r = await call("/admin/user", { email });
-    const m = r.meta || {};
-    modal(`<div style="text-align:center">${m.photo ? `<img class="av" src="${esc(m.photo)}">` : ""}<b>${esc(m.name || "-")}</b><div class="mu">${esc(email)}</div><div class="mu">เข้าล่าสุด ${m.last ? fd(m.last) : "-"}</div></div>
-      <div class="tpl-meta-box"><div class="fld-heading">ยศ</div><select id="mb_b">${Object.entries(BADGE).map(([k, v]) => `<option value="${k}" ${(m.badge || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="mb_l" placeholder="ชื่อยศกำหนดเอง" value="${esc(m.label || "")}"><button class="b sm f" data-e="${esc(email)}" onclick="memBadge(this.dataset.e)">บันทึกยศ</button></div>
-      <div class="tpl-meta-box"><div class="fld-heading">เครดิต: ${r.credits}</div><input id="mc_n" type="number" value="1"><button class="b sm f" data-e="${esc(email)}" onclick="memCredit(this.dataset.e)">เพิ่ม / ลดเครดิต</button></div>
-      <div class="fld-heading">เว็บที่ซื้อ (${r.orders.length})</div>${r.orders.map(o => `<div class="rw"><span>${esc(pname(o.pid))}<div class="mu">${fd(o.at)} · ${o.pay === "credit" ? "เครดิต" : "โอน"}</div></span><a class="b s sm" href="${esc(SLIP_API + "/s/" + o.id)}" target="_blank" rel="noopener">เปิด</a></div>`).join("") || '<div class="mu">ยังไม่มี</div>'}
-      <button class="b d f" data-e="${esc(email)}" onclick="memDel(this.dataset.e)">ลบสมาชิกนี้</button><button class="b s f" onclick="closeM()">ปิด</button>`);
+    const u = await call("/admin/user", { email });
+    const rows = u.orders.map(o => `<div class="rw"><div><b>${esc(pname(o.pid))}</b><div class="mu">${day(o.at)} ${hm(o.at)} · ${o.pay === "credit" ? "เครดิต" : o.amount + " บาท"}</div></div>${o.url ? `<a class="b s sm" href="${esc(o.url)}" target="_blank" rel="noopener">เปิดเว็บ</a>` : ""}</div>`).join("") || '<div class="mu">ยังไม่มีประวัติ</div>';
+    modal(`<h3 style="margin:0">${esc(u.name || u.email)}</h3><div class="mu">${esc(u.email)}</div>
+      <div class="ac" style="margin:8px 0"><b>เครดิต: ${u.credits}</b><input id="mc" type="number" value="1" style="width:74px;margin:0"><button class="b sm" data-e="${esc(u.email)}" onclick="memCredit(this.dataset.e,1)">เพิ่ม</button><button class="b s sm" data-e="${esc(u.email)}" onclick="memCredit(this.dataset.e,-1)">ลด</button></div>
+      <label class="mu">ยศ</label><select id="mb">${Object.entries(BADGE).map(([k, v]) => `<option value="${k}" ${(u.badge || "") === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <input id="ml" placeholder="ชื่อยศ (ถ้าเลือกกำหนดเอง)" value="${esc(u.label || "")}">
+      <button class="b f" data-e="${esc(u.email)}" onclick="memBadge(this.dataset.e)">บันทึกยศ</button>
+      <h4 style="margin:14px 0 4px">ประวัติสั่งทำ (${u.orders.length})</h4>${rows}`);
   } catch (e) { say(e.message); }
 };
-window.memBadge = async e => { try { await call("/admin/setbadge", { email: e, badge: $("#mb_b").value, label: $("#mb_l").value }); say("บันทึกยศแล้ว", 1); loadMembers(); } catch (x) { say(x.message); } };
-window.memCredit = async e => { try { const r = await call("/admin/credit", { email: e, amount: $("#mc_n").value }); say(r.message, 1); memOpen(e); } catch (x) { say(x.message); } };
-window.memDel = async e => { if (!confirm("ลบสมาชิก " + e + " ?")) return; try { await call("/admin/deluser", { email: e }); closeM(); say("ลบแล้ว", 1); loadMembers(); } catch (x) { say(x.message); } };
+window.memCredit = async (email, sign) => {
+  try { const n = Math.abs(+$("#mc").value || 0) * sign; const r = await call("/admin/credit", { email, amount: n }); say(r.message, 1); memOpen(email); } catch (e) { say(e.message); }
+};
+window.memBadge = async email => {
+  try { await call("/admin/badge", { email, badge: $("#mb").value, label: $("#ml").value.trim() }); say("บันทึกยศแล้ว", 1); memOpen(email); loadMembers(); } catch (e) { say(e.message); }
+};
 
-// ---- รายละเอียดสลิป / ยอดโอนรายวัน ----
+// ---- รายงานการขาย ----
+let rDate = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
 async function loadReport() {
   try {
-    const { items } = await call("/admin/report");
-    items.sort((a, b) => b.at - a.at);
-    const by = {}; items.forEach(i => (by[day(i.at)] = by[day(i.at)] || []).push(i));
-    const sum = a => a.reduce((s, i) => s + (+i.price || 0), 0);
-    const today = by[day(Date.now())] || [], week = items.filter(i => Date.now() - i.at < 7 * 864e5);
-    const card = (n, v) => `<div class="c" style="margin:0"><div class="mu">${n}</div><h3 style="font-size:22px;margin:0">${v}</h3></div>`;
-    box(`<div class="g" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">${card("วันนี้", sum(today) + " ฿")}${card("7 วัน", sum(week) + " ฿")}${card("ทั้งหมด", sum(items) + " ฿")}</div><div class="mu" style="margin-bottom:8px">นับเฉพาะยอดที่โอนผ่าน QR ของร้านและสลิปผ่านการตรวจ (ไม่รวมจ่ายด้วยเครดิต)</div>` +
-      Object.entries(by).map(([d, a], i) => `<details ${i === 0 ? "open" : ""} style="margin-bottom:8px"><summary><b>${d}</b> · ${a.length} รายการ · ${sum(a)} ฿</summary>${a.map(x => `<div class="rw"><span>${esc(pname(x.pid))}<div class="mu">${esc(x.email)} · ${hm(x.at)}</div></span><b>${x.price} ฿</b></div>`).join("")}</details>`).join("") || '<span class="mu">ยังไม่มียอดโอน</span>');
-  } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="render()">ลองใหม่</button>`); }
+    const { orders } = await call("/admin/orders");
+    const by = {}; orders.forEach(o => { const d = new Date(o.at).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" }); (by[d] = by[d] || []).push(o); });
+    const list = by[rDate] || [];
+    const sum = list.reduce((s, o) => s + (o.pay === "slip" ? +o.amount : 0), 0);
+    const all = orders.reduce((s, o) => s + (o.pay === "slip" ? +o.amount : 0), 0);
+    const days = Object.keys(by).sort().reverse().slice(0, 60);
+    box(`<div class="r"><label class="mu">เลือกวัน</label><input type="date" value="${rDate}" style="width:auto;margin:0" onchange="rDate=this.value;loadReport()"></div>
+      <div class="g" style="grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0"><div class="c" style="margin:0"><div class="mu">ยอดวันนี้ (บาท)</div><h3 style="margin:0">${sum}</h3></div><div class="c" style="margin:0"><div class="mu">จำนวนวันนี้</div><h3 style="margin:0">${list.length}</h3></div></div>
+      <div class="mu">รวมทั้งหมด ${orders.length} รายการ · ${all} บาท</div>
+      <h4 style="margin:12px 0 4px">รายการวันที่เลือก</h4>${list.map(o => `<div class="rw"><div><b>${esc(pname(o.pid))}</b><div class="mu">${hm(o.at)} · ${esc(o.email)}</div></div><span>${o.pay === "credit" ? "เครดิต" : o.amount + " บาท"}</span></div>`).join("") || '<div class="mu">ไม่มีรายการวันนี้</div>'}
+      <h4 style="margin:12px 0 4px">สรุปรายวัน</h4>${days.map(d => `<div class="rw" style="cursor:pointer" onclick="rDate='${d}';loadReport()"><span>${d}</span><span>${by[d].length} รายการ · ${by[d].reduce((s, o) => s + (o.pay === "slip" ? +o.amount : 0), 0)} บาท</span></div>`).join("")}`);
+  } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="tab='a_rep';render()">ลองใหม่</button>`); }
 }
+window.loadReport = loadReport;
 
-// ---- อนิเมชั่นหน้าร้านหลัก ----
-PG.a_mainanim = ["อนิเมชั่นหน้าร้านหลัก", () => `<div class="c"><h3>เลือกอนิเมชั่นตอนเข้าร้าน</h3><div class="mu">แสดงครั้งเดียวต่อการเข้าเว็บ</div>${[{ id: "", name: "ไม่ใช้" }, ...anims].map(a => `<label class="cl">${esc(a.name)}<input type="radio" name="ma" value="${esc(a.id)}" ${(site.mainAnim || "") === a.id ? "checked" : ""} onchange="setMainAnim(this.value)" style="width:18px;height:18px"></label>`).join("")}<button class="b s f" onclick="previewMainAnim()">ดูตัวอย่าง</button></div>`];
-window.setMainAnim = async id => { try { site.mainAnim = id; await D("settings/site").set({ mainAnim: id }, { merge: true }); say("บันทึกแล้ว", 1); } catch (e) { say(ERR(e)); } };
-const playMain = a => {
-  const sp = a.spec || {}, ms = a.kind === "builder" ? ((+sp.duration || 2.8) / (+sp.speed || 1) + .8) * 1000 : 5000;
-  const o = document.createElement("div"); o.style.cssText = "position:fixed;inset:0;z-index:300";
-  o.innerHTML = `<iframe sandbox="allow-scripts" style="width:100%;height:100%;border:0;background:transparent" srcdoc="${esc('<!DOCTYPE html><html><body style="margin:0;height:100vh">' + fillAnim(a, {}, false) + "</body></html>")}"></iframe>`;
-  o.onclick = () => o.remove(); document.body.appendChild(o); setTimeout(() => o.remove(), ms);
-};
-window.previewMainAnim = () => { const a = anims.find(x => x.id === site.mainAnim); a ? playMain(a) : say("ยังไม่ได้เลือกอนิเมชั่น"); };
-
-// ---- ช่อง {{ }} ของสินค้า แก้ง่าย ----
-const detect = code => {
-  const s = new Map(), rx = /\{\{\s*(TITLE|TEXT|IMG|VIDEO|MUSIC|LINK|COLOR)(?:_(\d+))?\s*\}\}/gi; let m;
-  while ((m = rx.exec(code || ""))) { const K = m[1].toUpperCase(), n = m[2] ? +m[2] : 1; s.set(K + "_" + n, [K, n]); }
-  const order = ["TITLE", "TEXT", "IMG", "VIDEO", "MUSIC", "LINK", "COLOR"];
-  return [...s.values()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]) || a[1] - b[1]);
-};
-const MK = { TEXT: "texts", IMG: "imgs", VIDEO: "videos", MUSIC: "musics", LINK: "links" };
-const TH = { TITLE: "หัวข้อ", TEXT: "ข้อความ", IMG: "รูป", VIDEO: "วิดีโอ", MUSIC: "เพลง", LINK: "ลิงก์", COLOR: "สีธีม" };
-function fieldsHtml(code, tf) {
-  tf = tf || {}; const m = tf.meta || {}, ks = detect(code);
-  if (!ks.length) return '<div class="mu">ไม่พบช่อง {{ }} ในโค้ด</div>';
-  const kinds = [...new Set(ks.map(k => k[0]))];
-  return kinds.map(K => `<label class="cl"><b>${TH[K]} ({{${K}}})</b><span>ให้ลูกค้าแก้ <input type="checkbox" id="x_en_${K}" ${tf[K.toLowerCase()] !== false ? "checked" : ""}></span></label>` + ks.filter(k => k[0] === K && K !== "COLOR").map(([, n]) => {
-    const o = K === "TITLE" ? { label: m.titleLabel, note: m.titleNote, example: m.titleExample } : ((m[MK[K]] || [])[n - 1] || {});
-    return `<div class="mu" style="margin-top:6px">${TH[K]} ${n}</div><input id="m_l_${K}_${n}" placeholder="ชื่อช่อง" value="${esc(o.label || "")}"><input id="m_n_${K}_${n}" placeholder="คำแนะนำลูกค้า" value="${esc(o.note || "")}"><input id="m_e_${K}_${n}" placeholder="ตัวอย่าง" value="${esc(o.example || "")}">`;
-  }).join("")).join("");
-}
-window.xRefresh = () => { const el = $("#x_fields"); if (el) el.innerHTML = fieldsHtml($("#etpl_code").value, {}); };
-function readFields() {
-  const ks = detect($("#etpl_code").value), cnt = {}, meta = { titleLabel: "", titleNote: "", titleExample: "", texts: [], imgs: [], videos: [], musics: [], links: [] };
-  ks.forEach(([K, n]) => {
-    const g = f => ($(`#m_${f}_${K}_${n}`)?.value || "").trim(), o = { label: g("l"), note: g("n"), example: g("e") };
-    if (K === "TITLE") { meta.titleLabel = o.label; meta.titleNote = o.note; meta.titleExample = o.example; }
-    else if (MK[K]) meta[MK[K]][n - 1] = o;
-    cnt[K] = Math.max(cnt[K] || 0, n);
-  });
-  Object.values(MK).forEach(k => { meta[k] = Array.from(meta[k], x => x || { label: "", note: "", example: "" }); });
-  const en = K => !!$("#x_en_" + K)?.checked;
-  return { title: en("TITLE"), text: en("TEXT"), textCount: cnt.TEXT || 1, img: en("IMG"), imgCount: cnt.IMG || 1, imgRm: true, video: en("VIDEO"), videoCount: cnt.VIDEO || 1, music: en("MUSIC"), musicCount: cnt.MUSIC || 1, color: en("COLOR"), link: en("LINK"), linkCount: cnt.LINK || 1, meta };
-}
-const pf2 = window.prodForm;
-window.prodForm = async id => {
-  await pf2(id);
-  const p = products.find(x => x.id == id) || {};
-  const btn = [...document.querySelectorAll(".md button.b.f")].pop(); if (!btn) return;
-  btn.insertAdjacentHTML("beforebegin", `<div class="tpl-meta-box"><div class="r"><div class="fld-heading">ช่องในโค้ด {{ }}</div><button type="button" class="b s sm" onclick="xRefresh()">ตรวจจากโค้ดใหม่</button></div><div class="mu">ตั้งชื่อช่อง คำแนะนำ และตัวอย่างที่ลูกค้าจะเห็น</div><div id="x_fields">${fieldsHtml($("#etpl_code")?.value || "", p.tplFields)}</div></div>`);
-};
-const sp2 = window.saveProd;
-window.saveProd = async id => {
-  const tf = $("#etpl_code") && $("#etpl_code").value.trim() ? readFields() : null;
-  await sp2(id);
-  if ($("#x_mode") || !tf) return;
-  const pid = id || (products[0] && products[0].id); if (!pid) return;
-  try { await D("products/" + pid).update({ tplFields: tf }); const p = products.find(x => x.id === pid); if (p) p.tplFields = tf; } catch (e) { say(ERR(e)); }
-};
-
-// ---- เมนูแอดมิน + ดึงข้อมูลหลังวาด ----
-Object.assign(PG, {
-  a_members: ["สมาชิก", () => '<div class="c" id="adm_box"><div class="mu">กำลังโหลด...</div></div>'],
-  a_report: ["รายละเอียดสลิป / ยอดโอนรายวัน", () => '<div id="adm_box"><div class="mu">กำลังโหลด...</div></div>']
-});
-const nav3 = window.NAV;
+PG.a_mem = ["สมาชิก / ยศ", () => `<div class="c" id="adm_box">กำลังโหลด...</div>`];
+PG.a_rep = ["รายงานการขาย", () => `<div class="c" id="adm_box">กำลังโหลด...</div>`];
+const oldNav = window.NAV;
 window.NAV = () => {
-  const g = nav3(); if (!isAdm()) return g;
-  g.splice(g.length - 1, 0, ["สมาชิกและรายงาน", [["a_members", "สมาชิก", "user"], ["a_report", "สลิป / ยอดโอนรายวัน", "chart"], ["a_mainanim", "อนิเมชั่นหน้าร้านหลัก", "wand"]], "user"]);
+  const g = oldNav();
+  if (isAdm()) g.splice(1, 0, ["สมาชิกและยอดขาย", [["a_mem", "สมาชิก / ยศ / เครดิต", "user"], ["a_rep", "รายงานการขาย", "chart"]], "chart"]);
   return g;
 };
-const r3 = window.render;
-window.render = () => {
-  r3();
-  if (tab === "a_members") loadMembers();
-  if (tab === "a_report") loadReport();
-  if (!isAdm() && site.mainAnim && !sessionStorage.getItem("mainAnim") && tab === "shop" && !viewProdId && !activeEditorOrderId) {
-    const a = anims.find(x => x.id === site.mainAnim);
-    if (a) { sessionStorage.setItem("mainAnim", "1"); playMain(a); }
+const oldRender = window.render;
+window.render = () => { oldRender(); if (tab === "a_mem") loadMembers(); if (tab === "a_rep") loadReport(); };
+
+// ---- แอดมิน: แก้หัวข้อ/หมายเหตุของแต่ละช่องในสินค้า ----
+const oldPF = window.prodForm;
+window.prodForm = async id => {
+  await oldPF(id);
+  const p = products.find(x => x.id == id) || {};
+  const meta = (p.tplFields && p.tplFields.meta) || {};
+  const code = $("#etpl_code")?.value || "";
+  const groups = [["TITLE", "หัวข้อ"], ["TEXT", "ข้อความ"], ["IMG", "รูป"], ["VIDEO", "วิดีโอ"], ["MUSIC", "เพลง"], ["LINK", "ลิงก์"]];
+  const rows = [];
+  for (const [k, lbl] of groups) {
+    const n = detectPlaceholderMax(code, k);
+    for (let i = 1; i <= n; i++) {
+      const m = k === "TITLE" ? { label: meta.titleLabel, note: meta.titleNote } : ((meta[{ TEXT: "texts", IMG: "imgs", VIDEO: "videos", MUSIC: "musics", LINK: "links" }[k]] || [])[i - 1] || {});
+      rows.push(`<div class="tpl-meta-box"><div class="fld-heading">${lbl} ${i}</div><input class="fm_l" data-k="${k}" data-i="${i}" placeholder="ชื่อช่องที่ลูกค้าเห็น" value="${esc(m.label || "")}"><input class="fm_n" data-k="${k}" data-i="${i}" placeholder="หมายเหตุ / คำแนะนำ" value="${esc(m.note || "")}"></div>`);
+    }
   }
+  const btn = [...document.querySelectorAll(".md button.b.f")].pop();
+  if (btn) btn.insertAdjacentHTML("beforebegin", `<details class="tpl-meta-box"><summary class="fld-heading" style="cursor:pointer">แก้ชื่อช่อง / หมายเหตุ (${rows.length} ช่อง)</summary>${rows.join("") || '<div class="mu">บันทึกโค้ดที่มี {{TEXT_1}} ก่อน</div>'}</details>`);
 };
-})();
-
-/* ===== พร้อมเพย์ QR ตามยอด ===== */
-function ppPayload(id, amount) {
-  const n = String(id || "").replace(/\D/g, "");
-  if (!(n.length === 10 || n.length === 13) || !(+amount > 0)) return "";
-  const f = (t, v) => t + String(v.length).padStart(2, "0") + v;
-  const acc = n.length === 10 ? f("01", "0066" + n.slice(1)) : f("02", n);
-  const s = f("00", "01") + f("01", "12") + f("29", f("00", "A000000677010111") + acc) +
-    f("53", "764") + f("54", (+amount).toFixed(2)) + f("58", "TH") + "6304";
-  let c = 0xFFFF;
-  for (const ch of s) {
-    c ^= ch.charCodeAt(0) << 8;
-    for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF;
-  }
-  return s + c.toString(16).toUpperCase().padStart(4, "0");
-}
-function drawPP(amount) {
-  const el = document.getElementById("ppqr");
-  if (!el) return;
-  if (!window.QRCode) { el.textContent = "โหลด QR ไม่สำเร็จ กรุณารีเฟรชหน้า"; return; }
-  new QRCode(el, { text: ppPayload(site.ppid, amount), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-}
-
-/* ===== ปิดระบบเติมเงินเก่า (ข้อมูลในฐานข้อมูลยังอยู่ครบ) ===== */
-(() => {
-  delete PG.top; delete PG.a_top; delete PG.a_keys;
-  const prev = window.NAV;
-  window.NAV = () => prev().map(([g, items, ic]) => [
-    g === "เติมเงินและการเงิน" ? "การเงินและเครดิต" : g,
-    items.filter(x => !["top", "a_top", "a_keys"].includes(x[0]))
-      .map(x => x[0] === "a_pay" ? ["a_pay", "บัญชีรับเงิน / พร้อมเพย์ QR", x[2]] : x),
-    ic
-  ]);
-})();
-
-/* ===== อ่านโค้ดจากลิงก์ตัวอย่างของเว็บเราเอง ===== */
-async function codeFromLink(url) {
-  try {
-    const u = new URL(url), h = u.hash.slice(1);
-    const id = u.searchParams.get("p") || (h.startsWith("p=") ? h.slice(2) : "");
-    if (id) { const d = await D("shares/" + id).get(); return d.exists ? d.data().html || "" : ""; }
-    return h && u.origin === location.origin ? await unpackCode(h) : "";
-  } catch (e) { return ""; }
-}
-
-/* ===== ปุ่มเข้าระบบแอดมิน ในเมนู 3 ขีด ===== */
-(() => {
-  const open = window.menuOpen;
-  window.menuOpen = () => {
-    open();
-    if (!isAdm()) document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", '<button class="di" onclick="adminLogin()"><span class="dic">' + ico("user") + '</span><span>เข้าระบบแอดมิน</span></button>');
-  };
-  window.adminLogin = () => modal('<h3 style="margin:0 0 8px">เข้าระบบแอดมิน</h3><input id="au" value="admin" autocapitalize="off"><input id="ap" type="password" placeholder="รหัสผ่านแอดมิน"><button class="b f" onclick="doAuth(0)">เข้าสู่ระบบ</button>');
-})();
-
-/* ===== หน้าตั้งบัญชีรับเงิน ===== */
-PG.a_pay = ["บัญชีรับเงิน", () => {
-  const row = (id, label, v, mode) => `<label class="mu">${label}</label><input id="${id}" inputmode="${mode || "text"}" value="${esc(v || "")}">`;
-  return `<div class="c"><h3>1. พร้อมเพย์ (ทำ QR ใส่ยอดเงินให้เอง)</h3><div class="mu">ผูกพร้อมเพย์กับบัญชีกสิกรในแอป K PLUS ก่อน แล้วกรอกเบอร์หรือเลขบัตรที่ผูกไว้</div>${row("p_pp", "เบอร์มือถือหรือเลขบัตรประชาชน", site.ppid, "numeric")}</div>
-  <div class="c"><h3>2. บัญชีธนาคาร (แสดงให้ลูกค้าเห็น)</h3>${row("p_bn", "ธนาคาร", site.bankName || "กสิกรไทย")}${row("p_no", "เลขบัญชี", site.bankNo, "numeric")}${row("p_ow", "ชื่อบัญชี", site.bankOwner)}</div>
-  <button class="b f" onclick="savePay()">บันทึก</button>
-  ${ppPayload(site.ppid, 1) ? '<div class="c"><h3>ทดสอบ QR ยอด 1 บาท</h3><div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div class="mu">สแกนแล้วเช็กชื่อผู้รับให้ตรง</div></div>' : ""}`;
-}];
-window.savePay = async () => {
-  const v = id => $("#" + id).value.trim();
-  const d = { ppid: v("p_pp").replace(/\D/g, ""), bankName: v("p_bn"), bankNo: v("p_no"), bankOwner: v("p_ow") };
-  if (d.ppid && !ppPayload(d.ppid, 1)) return say("พร้อมเพย์ต้องเป็นเบอร์ 10 หลัก หรือเลขบัตร 13 หลัก");
-  try { await D("settings/site").set(d, { merge: true }); Object.assign(site, d); render(); say("บันทึกแล้ว", 1); } catch (e) { say(ERR(e)); }
-};
-(() => { const r = window.render; window.render = () => { r(); if (tab === "a_pay") drawPP(1); }; })();
-
-/* ===== ลูกค้า: สมัคร/เข้าสู่ระบบด้วยอีเมล Google อย่างเดียว ===== */
-(() => {
-  window.authUI = () => modal('<h3 style="margin:0 0 8px">เข้าสู่ระบบด้วยอีเมล</h3><div class="mu">เลือกบัญชี Gmail ของคุณ ครั้งแรกจะสมัครให้อัตโนมัติ</div><button class="b f" onclick="emailLogin()">เข้าสู่ระบบด้วย Google</button>');
-  window.emailLogin = async () => {
-    try { await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" })); closeM(); say("เข้าสู่ระบบสำเร็จ", 1); }
-    catch (e) { say(ERR(e)); }
-  };
-  // ล้างการล็อกอินแบบชื่อผู้ใช้เดิมของลูกค้าในเครื่อง (ข้อมูลในฐานข้อมูลยังอยู่)
-  if (me && !isAdm() && !me.google) { me = null; LS.set("sess", "null"); }
-  if (OK) loginAuth().onAuthStateChanged(async u => {
-    if (!u || isAdm()) return;
-    me = { u: u.uid, google: true, role: "user", dn: u.displayName || "สมาชิก", av: u.photoURL || "", badge: "" };
-    try {
-      const body = new FormData(); body.append("idToken", await u.getIdToken());
-      const r = await (await fetch(SLIP_API + "/me", { method: "POST", body })).json();
-      if (r.ok) { wal.credits = r.credits; me.badge = r.badge; me.badgeLabel = r.label; }
-    } catch (e) {}
-    if (isAdm() || !me) return;
-    LS.set("sess", JSON.stringify(me));
-    if (viewProdId) render();
+const oldSP = window.saveProd;
+window.saveProd = async id => {
+  const ls = [...document.querySelectorAll(".fm_l")], ns = [...document.querySelectorAll(".fm_n")];
+  await oldSP(id);
+  if ($("#x_mode")) return;
+  const pid = id || (products[0] && products[0].id);
+  if (!pid || !ls.length) return;
+  const p = products.find(x => x.id === pid);
+  const f = { ...(p.tplFields || {}) }, m = { ...(f.meta || {}) };
+  ls.forEach((el, x) => {
+    const k = el.dataset.k, i = +el.dataset.i - 1, l = el.value.trim(), n = ns[x].value.trim();
+    if (k === "TITLE") { m.titleLabel = l; m.titleNote = n; }
+    else { const prop = { TEXT: "texts", IMG: "imgs", VIDEO: "videos", MUSIC: "musics", LINK: "links" }[k]; m[prop] = [...(m[prop] || [])]; m[prop][i] = { ...(m[prop][i] || {}), label: l, note: n }; }
   });
-  const out = window.logout;
-  window.logout = () => { if (OK) loginAuth().signOut(); out(); };
-  const open = window.menuOpen;
-  window.menuOpen = () => {
-    open();
-    if (isAdm()) return;
-    document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", me
-      ? '<button class="di" onclick="closeM();logout()"><span class="dic">' + ico("user") + '</span><span>ออกจากระบบ</span></button>'
-      : '<button class="di" onclick="authUI()"><span class="dic">' + ico("user") + '</span><span>เข้าสู่ระบบด้วยอีเมล</span></button>');
-  };
+  f.meta = m; p.tplFields = f;
+  try { await D("products/" + pid).update({ tplFields: f }); } catch (e) { say(ERR(e)); }
+};
+
+// ---- หน้าร้าน: อนิเมชั่นเข้า + ปิดป๊อปอัป + ปิดโหลดรูปที่ทำให้กระตุก ----
+const fx = document.createElement("style");
+fx.textContent = `.p{animation:ccIn .45s ease both}.p:nth-child(2){animation-delay:.04s}.p:nth-child(3){animation-delay:.08s}.p:nth-child(4){animation-delay:.12s}.p:nth-child(5){animation-delay:.16s}.p:nth-child(6){animation-delay:.2s}@keyframes ccIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}.p .im img{transition:transform .4s}.p:hover .im img{transform:scale(1.04)}`;
+document.head.appendChild(fx);
+window.showAnim = id => {
+  const a = anims.find(x => x.id === id); if (!a) return;
+  const f = $("#ccap_f");
+  if (f) f.srcdoc = '<!DOCTYPE html><html><body style="margin:0;height:100vh;background:#fff">' + fillAnim(a, {}, true) + '</body></html>';
+  document.querySelectorAll(".acard").forEach(c => c.classList.toggle("on", c.dataset.id === id));
+};
+const oldShop = shopUI;
+window.shopUI = () => {
+  const h = oldShop();
+  if (!anims.length) return h;
+  return h + `<div class="c" style="margin-top:16px"><div class="fld-heading">ตัวอย่างอนิเมชั่น (${anims.length})</div><div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0">${anims.map(a => `<button class="b s sm acard" data-id="${esc(a.id)}" onclick="showAnim('${esc(a.id)}')">${esc(a.name)}</button>`).join("")}</div><iframe id="ccap_f" style="width:100%;height:260px;border:1px solid var(--bd);border-radius:10px;background:#fff;margin-top:8px" sandbox="allow-scripts"></iframe></div>`;
+};
 })();
 
-/* ===== แจกเครดิต: แตะเลือกอีเมลได้เลย ===== */
+/* ===== รอบสี่: หน้าแรกสะอาด ตัวอย่างกดเล่น เมนูแอดมินรวม ===== */
 (() => {
-  let users = [], picked = "";
-  const api = async (path, data = {}) => {
-    const key = sessionStorage.getItem("adminKey") || prompt("รหัส ADMIN_KEY ของ Cloudflare");
-    if (!key) throw Error("ยกเลิก");
-    const body = new FormData(); body.append("key", key);
-    for (const k in data) body.append(k, data[k]);
-    const r = await (await fetch(SLIP_API + path, { method: "POST", body })).json();
-    if (!r.ok) { sessionStorage.removeItem("adminKey"); throw Error(r.message); }
-    sessionStorage.setItem("adminKey", key);
-    return r;
-  };
-  PG.a_gift = ["แจกเครดิต", () => `<div class="c"><h3>แจกเครดิต (1 เครดิต = 1 เว็บ)</h3><label class="mu">จำนวน (ใส่ติดลบเพื่อดึงคืน)</label><input id="gc_n" type="number" value="1"><input placeholder="ค้นหาชื่อหรืออีเมล" oninput="gcList(this.value)"><div id="gc_list" class="mu">กำลังโหลด...</div><button class="b f" onclick="gcGive()">แจกให้คนที่เลือก</button></div>`];
-  window.gcList = (q = "") => {
-    const el = $("#gc_list"); if (!el) return;
-    const t = q.toLowerCase();
-    el.innerHTML = users.filter(u => (u.email + " " + (u.name || "")).toLowerCase().includes(t)).map(u => `<label class="cl"><span><b>${esc(u.name || "-")}</b><br>${esc(u.email)}</span><input type="radio" name="gc_u" value="${esc(u.email)}" ${picked === u.email ? "checked" : ""} onchange="gcPick(this.value)"></label>`).join("") || "ยังไม่มีสมาชิก (จะขึ้นหลังลูกค้าล็อกอินด้วย Google)";
-  };
-  window.gcPick = e => { picked = e; };
-  window.gcGive = async () => {
-    if (!picked) return say("แตะเลือกอีเมลก่อน");
-    try { say((await api("/admin/credit", { email: picked, amount: $("#gc_n").value })).message, 1); } catch (e) { say(e.message); }
-  };
-  const r = window.render;
-  window.render = () => {
-    r();
-    if (tab !== "a_gift" || !$("#gc_list")) return;
-    picked = "";
-    api("/admin/users").then(x => { users = x.users.sort((a, b) => (b.last || 0) - (a.last || 0)); gcList(); })
-      .catch(e => { const el = $("#gc_list"); if (el) el.textContent = e.message; });
-  };
+// ช่องใส่เลขบัญชีแยกชัดเจน (ไม่ต้องพิมพ์เองทุกครั้ง)
+const oldPay = SCH;
+window.SCH = () => {
+  const s = oldPay();
+  s.pay.unshift(["t", "bankName", "ธนาคาร (เช่น กสิกรไทย)"], ["t", "bankNo", "เลขบัญชี"], ["t", "bankOwner", "ชื่อบัญชี"]);
+  return s;
+};
+// ปิดปุ่มเก่าที่ซ้ำ (ใช้ "จัดการสินค้า" ที่เดียว) และเพิ่มตั้งค่าบัญชีรับเงิน
+const oldNav = window.NAV;
+window.NAV = () => {
+  const g = oldNav();
+  if (!isAdm()) return g;
+  return g.map(x => [x[0], x[1].filter(i => !["codetool", "a_top", "a_keys"].includes(i[0])), x[2]]).filter(x => x[1].length);
+};
+// สินค้า: เปิดดูตัวอย่างได้เลยแม้มีแค่ลิงก์
+window.codeFromLink = async url => {
+  if (!/^https?:\/\//i.test(url || "")) return "";
+  try {
+    const r = await withTimeout(fetch(url), 10000);
+    if (!r.ok) return "";
+    const t = await r.text();
+    return /<\s*(?:!doctype|html|body|div|section)/i.test(t) ? t : "";
+  } catch (e) { return ""; }
+};
+})();
+
+/* ===== รอบห้า: แก้ปุ่มล็อกอิน แปลงลิงก์เป็นโค้ด กรอบอนิเมชั่น ซ่อนของเก่า ===== */
+(() => {
+// กรอบอนิเมชั่นหน้าหลัก = กดเล่นเท่านั้น
+const s = document.createElement("style");
+s.textContent = `.acard.on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}.p:hover{box-shadow:0 6px 20px rgba(0,0,0,.08);transition:box-shadow .25s}#cc_go{display:none}`;
+document.head.appendChild(s);
+// แอดมิน: ใส่รูป QR พร้อมเพย์จากเลขพร้อมเพย์ (ต้องมีไลบรารี qrcode.js หรือใช้รูป QR เดิม)
+window.ppPayload = (id, amt) => {
+  id = String(id || "").replace(/\D/g, ""); if (!id) return "";
+  const t = (k, v) => k + String(v.length).padStart(2, "0") + v;
+  const target = id.length === 13 ? t("02", id) : id.length === 10 ? t("01", "0066" + id.slice(1)) : "";
+  if (!target) return "";
+  const body = t("00", "01") + t("01", amt > 0 ? "12" : "11") + t("29", t("00", "A000000677010111") + target) + t("58", "TH") + t("53", "764") + (amt > 0 ? t("54", (+amt).toFixed(2)) : "") + "6304";
+  let c = 0xFFFF; for (let i = 0; i < body.length; i++) { c ^= body.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1; c &= 0xFFFF; }
+  return body + c.toString(16).toUpperCase().padStart(4, "0");
+};
+window.drawPP = amt => {
+  const el = $("#ppqr"), pl = ppPayload(site.ppid, amt); if (!el || !pl) return;
+  el.innerHTML = `<img style="width:100%;height:auto;display:block" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(pl)}" alt="QR พร้อมเพย์">`;
+};
+})();
+
+/* ===== รอบหก: QR พร้อมเพย์สร้างในเครื่อง + รีเฟรชหน้าเว็บอัตโนมัติ ===== */
+(() => {
+// โหลดตัวสร้าง QR ถ้ายังไม่มี
+if (!window.QRCode) {
+  const sc = document.createElement("script");
+  sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  document.head.appendChild(sc);
+}
+window.drawPP = amt => {
+  const el = $("#ppqr"), pl = ppPayload(site.ppid, amt); if (!el || !pl) return;
+  if (window.QRCode) { el.innerHTML = ""; new QRCode(el, { text: pl, width: 220, height: 220 }); }
+  else el.innerHTML = `<img style="width:100%;height:auto;display:block" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(pl)}" alt="QR พร้อมเพย์">`;
+};
+// ปรับปุ่มในหน้ารายการสินค้าให้คลีน
+const oldR = window.render;
+window.render = () => {
+  oldR();
+  if (site.notice && !$("#nb_close")) {
+    const nb = $(".nb");
+    if (nb) nb.title = "ประกาศจากร้าน";
+  }
+};
 })();
