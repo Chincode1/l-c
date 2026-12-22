@@ -2820,8 +2820,8 @@ function draw() {
   el.innerHTML = `<div class="top"><button class="b s sm" onclick="ccBack()">← กลับ</button><b style="flex:1;font-size:13px">ขั้น ${one ? 1 : 2}/3 · ${one ? "อนิเมชั่น" : "แต่งเว็บ"}</b>${one ? "" : `<label class="mu" style="display:flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" style="width:auto" ${ed.rm ? "checked" : ""} onchange="ccRm(this.checked)">ลบพื้นหลังรูป</label><button class="b s sm" onclick="ccMore()">เพิ่มเติม</button>`}</div>
     ${one ? `<div class="anim">${animBoxHtml({ pid: ed.p.id })}</div>` : ""}
     <iframe class="main" sandbox="allow-scripts"></iframe>
-    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
-  el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : build(true);
+    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
+  el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : (decoPid = ed.p.id, decoInject(build(true), true));
 }
 
 window.ccStart = async id => {
@@ -2841,7 +2841,7 @@ window.ccBack = () => {
   if (ed.step === 2 && allowedAnims(ed.p).length) return ccStep(1);
   save(); $("#cce").remove(); ed = null; rtState = null;
 };
-window.ccPreview = () => modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(injectAnim(build(false)))}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
+window.ccPreview = () => modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(decoInject(injectAnim(build(false))))}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
 const metaOf = (K, n) => {
   const m = (ed.p.tplFields || {}).meta || {};
   if (K === "TITLE") return { label: m.titleLabel, note: m.titleNote };
@@ -2859,7 +2859,7 @@ window.ccSetLink = k => {
   ed.v[k] = u; closeM();
   const f = $("#cce iframe.main"); if (f) f.contentWindow.postMessage({ k, url: u }, "*");
 };
-window.ccData = () => ({ pid: ed.p.id, html: injectAnim(build(false)) });
+window.ccData = () => ({ pid: ed.p.id, html: decoInject(injectAnim(build(false))) });
 window.ccDone = () => { save(); say("บันทึกร่างแล้ว ขั้นสมัครและจ่ายเงินจะทำในรอบสอง", 1); };
 
 window.ccSet = (k, v) => { ed.v[k] = v; save(); };
@@ -2991,7 +2991,8 @@ window.ccPay = async mode => {
     const out = await (await fetch(SLIP_API + "/order", { method: "POST", body })).json();
     if (!out.ok) { say(out.message); btns.forEach(b => b.disabled = false); return; }
     LS.set("lastsite", out.url);
-    modal(`<h3 style="margin:0">เว็บของคุณพร้อมแล้ว</h3><input readonly value="${esc(out.url)}" onclick="this.select()"><button class="b f" onclick="copyText('${esc(out.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s f" href="${esc(out.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a>`);
+    modal(`<h3 style="margin:0">เว็บของคุณพร้อมแล้ว</h3><div id="dqr"></div><input readonly value="${esc(out.url)}" onclick="this.select()"><button class="b f" onclick="copyText('${esc(out.url)}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button><a class="b s f" href="${esc(out.url)}" target="_blank" rel="noopener">เปิดดูเว็บ</a>`);
+    decoQR(out.url);
   } catch (e) { say("เชื่อมต่อไม่สำเร็จ ถ้าโอนแล้วให้ติดต่อร้าน"); btns.forEach(b => b.disabled = false); }
   finally { paying = false; }
 };
@@ -3299,3 +3300,117 @@ window.savePay = async () => {
       .catch(e => { const el = $("#gc_list"); if (el) el.textContent = e.message; });
   };
 })();
+
+/* ===== พื้นหลัง / สติกเกอร์ / QR ===== */
+let decos = null, decoPid = "";
+const decoGet = () => { try { return JSON.parse(LS.get("deco_" + decoPid)) || { st: [] }; } catch (e) { return { st: [] }; } };
+const decoPut = d => { try { LS.set("deco_" + decoPid, JSON.stringify(d)); } catch (e) { say("พื้นที่เครื่องเต็ม ลองใช้รูปเล็กลง"); } };
+async function decoLoad() {
+  if (decos) return;
+  try { decos = (await C("decos").get()).docs.map(x => ({ id: x.id, ...x.data() })); }
+  catch (e) { say("โหลดคลังพื้นหลังไม่สำเร็จ"); }
+}
+const decoThumb = x => x.kind === "video" ? `<video src="${esc(x.url)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(x.url)}">`;
+function decoInject(html, edit) {
+  const d = decoGet();
+  if (!d.bg && !d.st.length) return html;
+  const js = `(function(d,E){var B=document.body;
+function mk(t,c){var e=document.createElement(t);e.style.cssText=c;B.appendChild(e);return e}
+function send(){parent.postMessage({deco:d.st},"*")}
+if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.src=d.bg.url;document.documentElement.style.background=B.style.background="transparent"}
+d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");
+function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%"}put();
+var i=document.createElement("img");i.src=s.url;i.draggable=false;i.style.cssText="width:100%;display:block";w.appendChild(i);
+if(!E){w.style.pointerEvents="none";return}
+w.style.outline="1px dashed #888";
+[["✕","left:-12px;top:-12px",0],["＋","right:-12px;bottom:-12px",1.15],["－","left:-12px;bottom:-12px",.87]].forEach(function(k){var n=document.createElement("button");n.textContent=k[0];n.style.cssText="position:absolute;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;"+k[1];w.appendChild(n);
+n.onpointerdown=function(e){e.stopPropagation()};
+n.onclick=function(){if(!k[2]){d.st.splice(d.st.indexOf(s),1);w.remove()}else{s.w=Math.max(6,Math.min(90,s.w*k[2]));put()}send()}});
+var p;w.onpointerdown=function(e){p=[e.clientX,e.clientY,s.x,s.y];w.setPointerCapture(e.pointerId)};
+w.onpointermove=function(e){if(!p)return;s.x=p[2]+(e.clientX-p[0])/innerWidth*100;s.y=p[3]+(e.clientY-p[1])/innerHeight*100;s.x=Math.max(0,Math.min(92,s.x));s.y=Math.max(0,Math.min(92,s.y));put()};
+w.onpointerup=w.onpointercancel=function(){p=null;send()}})})(${JSON.stringify(d).replace(/</g, "\\u003c")},${!!edit})`;
+  const tag = "<script>" + js + "<\/script>", i = html.lastIndexOf("</body>");
+  return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
+}
+addEventListener("message", e => {
+  const f = document.querySelector("#cce iframe.main");
+  if (!f || e.source !== f.contentWindow || !Array.isArray(e.data?.deco)) return;
+  const d = decoGet(); d.st = e.data.deco; decoPut(d);
+});
+window.decoOpen = async () => {
+  await decoLoad();
+  const list = t => (decos || []).filter(x => x.type === t).map(x => `<button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
+  modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
+<h3>สติกเกอร์</h3><div class="dg">${list("st")}</div><label class="mu">อัปโหลดสติกเกอร์เอง<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
+};
+function decoApply(type, url, kind) {
+  const d = decoGet();
+  if (type === "bg") d.bg = url ? { url, kind } : null;
+  else if (d.st.length >= 30) return say("ใส่สติกเกอร์ได้สูงสุด 30 อัน");
+  else d.st.push({ url, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+  decoPut(d); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
+}
+window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind); };
+window.decoUp = async (type, inp) => {
+  const f = inp.files[0]; if (!f || !f.type.startsWith("image/")) return say("เลือกไฟล์รูปภาพ");
+  try { decoApply(type, await pic(f, type === "bg" ? 700 : 260, type === "st" && !!$("#dc_rm")?.checked), "img"); }
+  catch (e) { say("อัปโหลดรูปไม่สำเร็จ"); }
+};
+
+/* แอดมิน */
+const _assetsUI = assetsMgrUI;
+assetsMgrUI = () => {
+  if (!decos) decoLoad().then(() => decos && render());
+  return _assetsUI() + `<div class="c"><h3>พื้นหลัง & สติกเกอร์</h3><select id="da_type"><option value="bg">พื้นหลัง</option><option value="st">สติกเกอร์</option></select>
+<input id="da_file" type="file" accept="image/*,video/mp4,video/webm"><input id="da_url" placeholder="หรือวางลิงก์รูป / วิดีโอ .mp4"><label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label><label class="cl">ลบพื้นหลังรูป<input type="checkbox" id="da_rm"></label><button class="b f" onclick="decoAdd()">เพิ่ม</button>
+<div class="dg">${(decos || []).map(x => `<div class="dc">${decoThumb(x)}<button class="b d sm" onclick="decoDel('${x.id}')">ลบ</button></div>`).join("")}</div></div>`;
+};
+window.decoAdd = async () => {
+  try {
+    const type = $("#da_type").value, f = $("#da_file").files[0];
+    let url = safeUrl($("#da_url").value.trim()), kind = $("#da_vid").checked || /\.(mp4|webm)(\?|$)/i.test(url) ? "video" : "img";
+    if (f) {
+      kind = f.type.startsWith("video/") ? "video" : "img";
+      if (kind === "video" && f.size > 500000) return say("วิดีโออัปโหลดได้ไม่เกิน 500KB ไฟล์ใหญ่กว่านี้ให้ใช้ลิงก์");
+      url = kind === "video" ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }) : await pic(f, type === "bg" ? 700 : 260, $("#da_rm").checked);
+    }
+    if (!url) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
+    if (type === "st" && kind === "video") return say("สติกเกอร์ต้องเป็นรูปภาพ");
+    const x = { type, kind, url, at: Date.now() }, ref = await C("decos").add(x);
+    (decos = decos || []).unshift({ id: ref.id, ...x }); render(); say("เพิ่มแล้ว", 1);
+  } catch (e) { say(ERR(e) || "เพิ่มไม่สำเร็จ"); }
+};
+window.decoDel = async id => { try { await D("decos/" + id).delete(); decos = decos.filter(x => x.id !== id); render(); } catch (e) { say("ลบไม่สำเร็จ"); } };
+
+/* QR */
+let qrUrl = "", qrFrame = null;
+window.decoQR = url => {
+  qrUrl = url; qrFrame = null;
+  const el = $("#dqr"); if (!el || !window.QRCode) return;
+  el.innerHTML = `<canvas id="qrc" width="600" height="600"></canvas><select id="qr_shape" onchange="qrDraw()"><option value="heart">หัวใจ</option><option value="circle">วงกลม</option><option value="square">สี่เหลี่ยม</option></select>
+<label class="cl">จุดกลม<input type="checkbox" id="qr_dot" onchange="qrDraw()"></label><label class="cl">สี QR<input type="color" id="qr_fg" value="#b0003a" oninput="qrDraw()"></label><label class="cl">สีพื้น<input type="color" id="qr_bg" value="#ffe3ec" oninput="qrDraw()"></label>
+<label class="mu">รูปกรอบ<input type="file" accept="image/*" onchange="qrPic(this)"></label><button class="b f" onclick="qrSave()">บันทึกรูป QR</button>`;
+  qrDraw();
+};
+window.qrPic = async inp => { if (!inp.files[0]) return; const i = new Image(); i.onload = () => { qrFrame = i; qrDraw(); }; i.src = await pic(inp.files[0], 700, false); };
+window.qrDraw = () => {
+  const cv = $("#qrc"); if (!cv) return;
+  const q = new QRCode(document.createElement("div"), { text: qrUrl, correctLevel: QRCode.CorrectLevel.M })._oQRCode, n = q.getModuleCount();
+  const g = cv.getContext("2d"), fg = $("#qr_fg").value, bg = $("#qr_bg").value, shape = $("#qr_shape").value, dot = $("#qr_dot").checked;
+  g.clearRect(0, 0, 600, 600); g.save(); g.beginPath();
+  if (shape === "circle") g.arc(300, 300, 298, 0, 7);
+  else if (shape === "heart") { g.moveTo(300, 595); g.bezierCurveTo(-30, 390, -60, 90, 150, 25); g.bezierCurveTo(230, 5, 285, 45, 300, 90); g.bezierCurveTo(315, 45, 370, 5, 450, 25); g.bezierCurveTo(660, 90, 630, 390, 300, 595); }
+  else g.rect(0, 0, 600, 600);
+  g.clip(); g.fillStyle = bg; g.fillRect(0, 0, 600, 600);
+  if (qrFrame) { const k = Math.max(600 / qrFrame.width, 600 / qrFrame.height); g.drawImage(qrFrame, 0, 0, qrFrame.width * k, qrFrame.height * k); }
+  const size = shape === "square" ? 480 : shape === "circle" ? 360 : 290, c = size / n, x = 300 - size / 2, y = shape === "heart" ? 110 : x;
+  g.fillStyle = bg; g.fillRect(x - c * 3, y - c * 3, size + c * 6, size + c * 6);
+  g.fillStyle = fg;
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) {
+    const finder = (r < 7 && (k < 7 || k >= n - 7)) || (r >= n - 7 && k < 7);
+    if (dot && !finder) { g.beginPath(); g.arc(x + (k + .5) * c, y + (r + .5) * c, c * .47, 0, 7); g.fill(); }
+    else g.fillRect(x + k * c, y + r * c, c + .5, c + .5);
+  }
+  g.restore();
+};
+window.qrSave = () => { const a = document.createElement("a"); a.href = $("#qrc").toDataURL(); a.download = "qr.png"; a.click(); };
