@@ -3105,6 +3105,7 @@ async function loadMembers() {
   } catch (e) { box(`<div class="er">${esc(e.message)}</div><button class="b sm" onclick="render()">ลองใหม่</button>`); }
 }
 const helperRef = async email => D("helpers/" + await sha(email.toLowerCase(), "helper"));
+window.helperRef = helperRef;
 const HELPER_PERMS = [["deco", "ทำสติกเกอร์/พื้นหลัง"], ["prod", "จัดการสินค้า"], ["code", "วางโค้ด/ลงขาย"], ["theme", "ปรับหน้าตาร้าน"]];
 const helperBox = email => `<div class="fld-heading">ให้เป็นแอดมินช่วยงาน (ไม่ติ๊ก = สมาชิกธรรมดา)</div>${HELPER_PERMS.map(([k, v]) => `<label class="cl">${v}<input type="checkbox" class="hp" value="${k}" disabled></label>`).join("")}<button class="b sm f" id="hp_save" disabled data-e="${esc(email)}" onclick="helperSave(this.dataset.e)">บันทึกสิทธิ์แอดมิน</button>`;
 async function helperLoad(email) {
@@ -3323,9 +3324,9 @@ window.savePay = async () => {
       if (r.ok) { wal.credits = r.credits; me.badge = r.badge; me.badgeLabel = r.label; }
     } catch (e) {}
     try {
-      const s = u.email && await (await helperRef(u.email)).get();
+      const s = u.email && await (await window.helperRef(u.email)).get();
       if (s && s.exists && s.data().perms?.length) { me.role = "subadmin"; me.perms = s.data().perms; tab = ""; }
-    } catch (e) {}
+    } catch (e) { console.error(e); say("ตรวจสิทธิ์แอดมินไม่สำเร็จ: " + e.message); }
     if (!me || (isAdm() && !me.google)) return;
     LS.set("sess", JSON.stringify(me));
     render();
