@@ -728,7 +728,7 @@ function buildVisualAnimCode(spec) {
   const motionCss = {
     zoom: "@keyframes ccMin{0%{opacity:0;transform:scale(.78)}35%{opacity:1;transform:scale(1.03)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}",
     fade: "@keyframes ccMin{0%{opacity:0}30%{opacity:1}80%{opacity:1}100%{opacity:0}}",
-    float: "@keyframes ccMin{0%{opacity:0;transform:translateY(14px)}25%{opacity:1;transform:translateY(0)}55%{transform:translateY(-8px)}80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-14px)}}",
+    float: "@keyframes ccMin{0%{opacity:0;transform:translateY(14px)}25%{opacity:1;transform:translateY(0)}55%{opacity:1;transform:translateY(-8px)}80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-14px)}}",
     slide: "@keyframes ccMin{0%{opacity:0;transform:translateY(26px)}25%{opacity:1;transform:translateY(0)}80%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-22px)}}"
   }[motion] || "@keyframes ccMin{0%{opacity:0;transform:scale(.85)}35%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.08)}}";
 
@@ -904,7 +904,7 @@ function animMgrUI() {
     <details class="c"><summary style="cursor:pointer;font-weight:600">ตั้งค่ากรอบโชว์อนิเมชั่น (ตอนลูกค้าเลือก)</summary>
       <div class="g" style="grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px">
         <div><label class="mu">การเรียงการ์ด</label><select id="ac_dir">${[["grid", "ตาราง"], ["row", "แนวนอน"], ["col", "แนวตั้ง"]].map(([k, l]) => `<option value="${k}" ${curDir === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div><label class="mu">อัตราส่วนภาพ</label><select id="ac_ratio">${[["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3/4"], ["9/16", "9/16"]].map(([k, l]) => `<option value="${k}" ${curRatio === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div><label class="mu">อัตราส่วนภาพ</label><select id="ac_ratio">${[["4/3", "4:3"], ["16/9", "16:9"], ["1/1", "1:1"], ["3/4", "3:4"], ["9/16", "9/16"]].map(([k, l]) => `<option value="${k}" ${curRatio === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div><label class="mu">ความกว้างการ์ดขั้นต่ำ (px)</label><input id="ac_minw" type="number" min="96" max="340" value="${curMinW}"></div>
         <div><label class="mu">ความสูงสูงสุดของกรอบ (px)</label><input id="ac_maxh" type="number" min="72" max="320" value="${curMaxH}"></div>
         <div><label class="mu">ขนาดย่อสเกลพรีวิว</label><select id="ac_scale">${[["0.25", "เล็ก (25%)"], ["0.35", "กลาง (35%)"], ["0.5", "ใหญ่ (50%)"], ["0.75", "ใหญ่มาก (75%)"], ["1", "เต็ม (100%)"]].map(([k, l]) => `<option value="${k}" ${curScale === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -2928,8 +2928,6 @@ async function payStep() {
     ${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}
     ${ppPayload(site.ppid, pp(p)) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}
     <div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div>
-    <label class="mu">ชื่อผู้โอน / บัญชีผู้โอน</label>
-    <input id="slip_sender" placeholder="ระบุชื่อบัญชีที่ใช้โอน (เช่น นายสมชาย ใจดี)">
     <label class="mu">แนบสลิป</label>
     <input id="slip" type="file" accept="image/*">
     <button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
@@ -2937,11 +2935,7 @@ async function payStep() {
 }
 window.ccPay = async mode => {
   const file = $("#slip")?.files[0];
-  const sender = ($("#slip_sender")?.value || "").trim();
-  if (mode === "slip") {
-    if (!sender) return say("กรอกชื่อผู้โอน / บัญชีผู้โอน");
-    if (!file) return say("แนบสลิป");
-  }
+  if (mode === "slip" && !file) return say("แนบสลิป");
   if (paying) return;
   paying = true;
   const btns = [...document.querySelectorAll(".md button.b.f")]; btns.forEach(b => b.disabled = true);
@@ -2952,7 +2946,6 @@ window.ccPay = async mode => {
     body.append("html", order.html);
     body.append("pay", mode);
     if (mode === "slip") {
-      body.append("senderName", sender);
       body.append("slip", file);
     }
     const out = await (await fetch(SLIP_API + "/order", { method: "POST", body })).json();
