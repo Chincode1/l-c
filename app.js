@@ -2744,6 +2744,37 @@ document.addEventListener("input",function(e){var t=e.target.closest("[data-k]")
 addEventListener("message",function(e){var d=e.data;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){if(x.tagName=="IMG")x.src=d.url;else x.style.backgroundImage="url("+d.url+")"})});
 <\/script>`;
 
+// ป้ายชี้บอกจุดเพิ่มรูป/ข้อความ (โผล่เฉพาะจุดที่มองเห็นอยู่ เช่น หลังเปิดซองจดหมาย)
+const guide = `<style>.cc-tip{position:fixed;z-index:2147483000;transform:translate(-50%,-50%);background:#fff;color:#a3243d;border:2px dashed #d9536f;border-radius:99px;padding:7px 12px;font:600 13px/1.2 sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}.cc-tip.up{transform:translate(-50%,-100%);margin-top:-9px}.cc-tip.up:after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#d9536f}#cc-help{position:fixed;z-index:2147483000;left:50%;top:8px;transform:translateX(-50%);width:max-content;max-width:92%;background:rgba(40,20,28,.88);color:#fff;border-radius:12px;padding:8px 14px;font:500 13px/1.4 sans-serif;text-align:center;pointer-events:none}</style><script>
+(function(){
+var tips=new Map(),help;
+function seen(el){
+var r=el.getBoundingClientRect();if(r.width<8||r.height<8)return null;
+for(var p=el;p&&p.nodeType==1;p=p.parentElement){var c=getComputedStyle(p);if(c.visibility=="hidden"||c.display=="none"||+c.opacity<.1)return null}
+var x=r.left+r.width/2,y=r.top+r.height/2;if(x<0||y<0||x>innerWidth||y>innerHeight)return null;
+var list=document.elementsFromPoint(x,y).filter(function(n){return !n.closest(".cc-tip,#cc-help")});
+return list[0]&&(el==list[0]||el.contains(list[0]))?r:null}
+function tick(){
+var all=document.querySelectorAll("[data-i],[data-k]"),hidden=0;
+all.forEach(function(el){
+var isImg=el.hasAttribute("data-i"),r=seen(el),t=tips.get(el);
+if(!r)hidden++;
+if(!r||(!isImg&&(el.innerText.trim()||document.activeElement==el))){if(t)t.style.display="none";return}
+if(!t){t=document.createElement("div");t.className="cc-tip"+(isImg?"":" up");t.onclick=function(e){e.stopPropagation();if(isImg)el.click();else el.focus()};document.body.appendChild(t);tips.set(el,t)}
+var label=isImg?(el.dataset.done?"เปลี่ยนรูป":(r.width<110?"+ รูป":"+ เพิ่มรูป")):"+ เพิ่มข้อความ";
+if(t.textContent!=label)t.textContent=label;
+t.style.display="";t.style.left=Math.min(Math.max(r.left+r.width/2,60),innerWidth-60)+"px";
+t.style.top=(isImg?r.top+r.height/2:Math.max(r.top,90))+"px"});
+if(!help){help=document.createElement("div");help.id="cc-help";document.body.appendChild(help)}
+var hasI=document.querySelector("[data-i]"),hasK=document.querySelector("[data-k]");
+var what=hasI&&hasK?"รูปและข้อความ":hasI?"รูป":"ข้อความ";
+var msg=!all.length?"":hidden?"แตะซองจดหมายเพื่อเปิด แล้วเพิ่ม"+what+"ตรงป้าย":"แตะป้ายเพื่อเพิ่ม"+what;
+help.style.display=msg?"":"none";if(help.textContent!=msg)help.textContent=msg}
+addEventListener("message",function(e){var d=e.data;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){x.dataset.done=1})});
+setInterval(tick,300);
+})();
+<\/script>`;
+
 function build(edit, sample) {
   const out = ed.code.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<title[\s\S]*?<\/title>|<textarea[\s\S]*?<\/textarea>|<[^>]*>|[^<]+/gi, seg => {
     const isText = seg[0] !== "<";
@@ -2759,7 +2790,7 @@ function build(edit, sample) {
     if (edit && img && allowed("IMG") && /^<(?!script|style|\/)/i.test(seg)) s = s.replace(/^<([\w-]+)/, `<$1 data-i="${img}"`);
     return s;
   });
-  return edit ? out + "<script>window.CCLINK=" + (ed.p.imgMode === "link" ? 1 : 0) + "<\/script>" + inner : out;
+  return edit ? out + "<script>window.CCLINK=" + (ed.p.imgMode === "link" ? 1 : 0) + "<\/script>" + inner + guide : out;
 }
 
 function draw() {
