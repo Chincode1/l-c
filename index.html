@@ -19,15 +19,10 @@ window.showErr = function (m) {
   } catch (e) {}
 };
 addEventListener("error", function (e) {
-  var msg = String(e && e.message || "");
-  var file = String(e && e.filename || "");
-  if (msg.indexOf("_AutofillCallbackHandler") !== -1 || (!file && (e && e.lineno) === 1 && msg.indexOf("Can't find variable") !== -1)) {
-    return;
-  }
-  showErr((msg || "error") + " @บรรทัด " + ((e && e.lineno) || "?"));
+  showErr((e.message || "error") + " @บรรทัด " + (e.lineno || "?"));
 });
 addEventListener("unhandledrejection", function (e) {
-  showErr((e && e.reason && e.reason.message) || String(e && e.reason));
+  showErr((e.reason && e.reason.message) || String(e.reason));
 });
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -35,7 +30,7 @@ addEventListener("unhandledrejection", function (e) {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="viewer">
@@ -46,6 +41,6 @@ addEventListener("unhandledrejection", function (e) {
 <div class="w"><div id="app" class="mu"><div class="spn"></div><div id="load_hint" style="text-align:center;margin-top:10px">กำลังเชื่อมต่อข้อมูลร้าน...</div></div></div>
 <div id="mo"></div>
 
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
