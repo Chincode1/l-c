@@ -3322,16 +3322,6 @@ async function codeFromLink(url) {
   } catch (e) { return ""; }
 }
 
-/* ===== ปุ่มเข้าระบบแอดมิน ในเมนู 3 ขีด ===== */
-(() => {
-  const open = window.menuOpen;
-  window.menuOpen = () => {
-    open();
-    if (!isAdm()) document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", '<button class="di" onclick="adminLogin()"><span class="dic">' + ico("user") + '</span><span>เข้าระบบแอดมิน</span></button>');
-  };
-  window.adminLogin = () => modal('<h3 style="margin:0 0 8px">เข้าระบบแอดมิน</h3><input id="au" value="admin" autocapitalize="off"><input id="ap" type="password" placeholder="รหัสผ่านแอดมิน"><button class="b f" onclick="doAuth(0)">เข้าสู่ระบบ</button>');
-})();
-
 /* ===== หน้าตั้งบัญชีรับเงิน ===== */
 PG.a_pay = ["บัญชีรับเงิน", () => {
   const row = (id, label, v, mode) => `<label class="mu">${label}</label><input id="${id}" inputmode="${mode || "text"}" value="${esc(v || "")}">`;
@@ -4129,4 +4119,300 @@ PG.his = ["ประวัติการซื้อ", () => {
   };
 
   console.log("[enhance] โหลดระบบอายุเว็บ/สิทธิ์แก้/เจ้าของอีเมลแล้ว");
+})();
+
+/* ============================================================
+   คำแนะนำลูกค้า — ลากวาง / เวลาโชว์ / ปุ่มข้าม / สติกเกอร์
+   ============================================================ */
+(() => {
+  let guides = null; // [{id, text, img, x, y, w, scale, showAt, hideAfter, trigger, skip, on}]
+
+  const loadGuides = async () => {
+    if (guides) return guides;
+    try {
+      const s = await withTimeout(D("settings/guides").get(), 8000);
+      guides = s.exists && Array.isArray(s.data().items) ? s.data().items : [];
+    } catch (e) { guides = []; }
+    return guides;
+  };
+  const saveGuides = async () => {
+    try {
+      await D("settings/guides").set({ items: guides, at: Date.now() });
+      say("บันทึกคำแนะนำแล้ว", 1);
+    } catch (e) { say(ERR(e)); }
+  };
+
+  /* ---- เมนูแอดมิน ---- */
+  PG.a_guides = ["คำแนะนำลูกค้า", () => {
+    if (!isAdm()) return '<div class="c">ไม่มีสิทธิ์</div>';
+    loadGuides().then(() => { if (tab === "a_guides") render(); });
+    if (!guides) return '<div class="c"><div class="spn"></div><div class="mu" style="text-align:center">กำลังโหลด...</div></div>';
+    const rows = guides.map((g, i) => {
+      const trig = { enter: "ตอนเข้าเว็บ", delay: "หลังรอสักครู่", click: "ตอนแตะหน้าจอ" }[g.trigger] || g.trigger;
+      return `<div class="rw">
+        <div style="display:flex;gap:10px;align-items:center;min-width:0">
+          ${g.img ? `<img src="${esc(g.img)}" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--bd)">` : '<div style="width:44px;height:44px;border-radius:8px;background:var(--bd);display:flex;align-items:center;justify-content:center">💬</div>'}
+          <div style="min-width:0"><b>${esc((g.text || "คำแนะนำ").slice(0, 40))}</b>
+            <div class="mu">${trig} · โชว์ ${g.showAt || 0}s · หาย ${g.hideAfter || 0}s ${g.skip ? "· มีข้าม" : ""} · ${g.on === false ? "ปิดอยู่" : "เปิด"}</div>
+          </div>
+        </div>
+        <span class="ac">
+          <button class="b s sm" onclick="guideEdit(${i})">แก้</button>
+          <button class="b s sm" onclick="guideToggle(${i})">${g.on === false ? "เปิด" : "ปิด"}</button>
+          <button class="b d sm" onclick="guideDel(${i})">ลบ</button>
+        </span>
+      </div>`;
+    }).join("") || '<div class="mu">ยังไม่มีคำแนะนำ กดเพิ่มด้านล่าง</div>';
+    return `<div class="c"><h3>คำแนะนำลูกค้า</h3>
+      <div class="mu">ตั้งข้อความ / รูปสติกเกอร์ / ตำแหน่ง / เวลาโชว์ แล้วลากบนพรีวิวได้แบบเรียลไทม์</div>
+      ${rows}
+      <button class="b f" onclick="guideEdit(-1)">+ เพิ่มคำแนะนำ</button>
+      <button class="b s f" onclick="guidePreview()">ดูตัวอย่างแบบลูกค้า</button>
+    </div>`;
+  }];
+
+  /* แทรกเมนู */
+  const navG = window.NAV;
+  window.NAV = () => {
+    const g = navG();
+    if (!isAdm()) return g;
+    for (const grp of g) {
+      if (Array.isArray(grp[1]) && /หน้าตา|ธีม|สิทธิ์/.test(String(grp[0] || ""))) {
+        grp[1].push(["a_guides", "คำแนะนำลูกค้า", "chat"]);
+        break;
+      }
+    }
+    // ถ้าไม่เจอกลุ่ม ใส่ท้ายก่อนบัญชี
+    const has = g.some(x => Array.isArray(x[1]) && x[1].some(i => i[0] === "a_guides"));
+    if (!has) {
+      g.splice(Math.max(0, g.length - 1), 0, ["คำแนะนำ", [["a_guides", "คำแนะนำลูกค้า", "chat"]], "chat"]);
+    }
+    return g;
+  };
+
+  window.guideToggle = async i => {
+    if (!guides || !guides[i]) return;
+    guides[i].on = guides[i].on === false ? true : false;
+    await saveGuides();
+    render();
+  };
+  window.guideDel = async i => {
+    if (!guides || !guides[i]) return;
+    if (!confirm("ลบคำแนะนำนี้?")) return;
+    guides.splice(i, 1);
+    await saveGuides();
+    render();
+  };
+
+  window.guideEdit = async idx => {
+    await loadGuides();
+    const isNew = idx < 0;
+    const g = isNew
+      ? { text: "สวัสดีค่า~ เลือกสินค้าที่ชอบได้เลยนะ 💖", img: "", x: 50, y: 70, w: 70, scale: 1, showAt: 0.5, hideAfter: 8, trigger: "enter", skip: true, on: true }
+      : { ...guides[idx] };
+    let draft = { ...g };
+
+    const paint = () => {
+      const stage = $("#gd_stage");
+      if (!stage) return;
+      const bubble = $("#gd_bubble");
+      if (!bubble) return;
+      bubble.style.left = draft.x + "%";
+      bubble.style.top = draft.y + "%";
+      bubble.style.width = draft.w + "%";
+      bubble.style.transform = `translate(-50%, -50%) scale(${draft.scale || 1})`;
+      const imgHtml = draft.img
+        ? `<img src="${esc(draft.img)}" style="max-width:72px;max-height:72px;object-fit:contain;display:block;margin:0 auto 6px">`
+        : "";
+      const skipHtml = draft.skip
+        ? `<button type="button" class="gd-skip" onclick="event.stopPropagation()">ข้าม</button>`
+        : "";
+      bubble.innerHTML = `${imgHtml}<div class="gd-txt">${esc(draft.text || "")}</div>${skipHtml}`;
+    };
+
+    modal(`<h3 style="margin:0 0 8px">${isNew ? "เพิ่ม" : "แก้"}คำแนะนำ</h3>
+      <label class="mu">ข้อความแนะนำ</label>
+      <textarea id="gd_text" rows="3">${esc(draft.text || "")}</textarea>
+      <label class="mu">รูป / สติกเกอร์ (ลบพื้นหลังได้)</label>
+      <input type="file" accept="image/*" id="gd_file">
+      <label class="cl">ลบพื้นหลังรูป<input type="checkbox" id="gd_rm" checked></label>
+      <input id="gd_imgurl" placeholder="หรือวางลิงก์รูป https://..." value="${esc(draft.img || "")}">
+      <div class="r" style="gap:8px;margin:8px 0">
+        <label class="mu" style="flex:1">โชว์หลัง (วินาที)<input id="gd_show" type="number" min="0" step="0.5" value="${draft.showAt ?? 0.5}"></label>
+        <label class="mu" style="flex:1">หายหลัง (วินาที, 0=ไม่หาย)<input id="gd_hide" type="number" min="0" step="0.5" value="${draft.hideAfter ?? 8}"></label>
+      </div>
+      <label class="mu">จังหวะโชว์</label>
+      <select id="gd_trig">
+        <option value="enter" ${draft.trigger === "enter" ? "selected" : ""}>ตอนเข้าเว็บ / หน้าร้าน</option>
+        <option value="delay" ${draft.trigger === "delay" ? "selected" : ""}>หลังรอตามเวลาโชว์</option>
+        <option value="click" ${draft.trigger === "click" ? "selected" : ""}>ตอนลูกค้าแตะหน้าจอครั้งแรก</option>
+      </select>
+      <label class="cl">มีปุ่ม「ข้าม」ให้ลูกค้ากด<input type="checkbox" id="gd_skip" ${draft.skip ? "checked" : ""}></label>
+      <div class="mu" style="margin-top:8px">ลากฟองคำแนะนำบนพรีวิว · ใช้สไลเดอร์ซูม</div>
+      <label class="mu">ขนาด ${Math.round((draft.scale || 1) * 100)}%<input id="gd_scale" type="range" min="0.5" max="1.8" step="0.05" value="${draft.scale || 1}"></label>
+      <label class="mu">ความกว้างฟอง ${draft.w || 70}%<input id="gd_w" type="range" min="30" max="92" step="1" value="${draft.w || 70}"></label>
+      <div id="gd_stage" class="gd-stage">
+        <div class="gd-shop-fake">
+          <div class="mu" style="padding:12px;text-align:center">พรีวิวหน้าร้าน (ลากฟองได้)</div>
+          <div style="height:120px;margin:8px;border-radius:12px;background:color-mix(in srgb,var(--ac) 12%,var(--bg))"></div>
+          <div style="height:80px;margin:8px;border-radius:12px;background:var(--bd)"></div>
+        </div>
+        <div id="gd_bubble" class="gd-bubble"></div>
+      </div>
+      <button class="b f" id="gd_save">บันทึก</button>
+      <button class="b s f" onclick="closeM()">ยกเลิก</button>`, "wide");
+
+    paint();
+
+    const sync = () => {
+      draft.text = $("#gd_text")?.value || "";
+      draft.img = safeUrl($("#gd_imgurl")?.value || "") || draft.img || "";
+      draft.showAt = +($("#gd_show")?.value || 0);
+      draft.hideAfter = +($("#gd_hide")?.value || 0);
+      draft.trigger = $("#gd_trig")?.value || "enter";
+      draft.skip = !!$("#gd_skip")?.checked;
+      draft.scale = +($("#gd_scale")?.value || 1);
+      draft.w = +($("#gd_w")?.value || 70);
+      const scLab = $("#gd_scale")?.previousSibling;
+      paint();
+    };
+    ["gd_text", "gd_imgurl", "gd_show", "gd_hide", "gd_trig", "gd_skip", "gd_scale", "gd_w"].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", sync);
+      el.addEventListener("change", sync);
+    });
+
+    $("#gd_file")?.addEventListener("change", async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const rm = !!$("#gd_rm")?.checked;
+        draft.img = await pic(f, 320, rm);
+        if ($("#gd_imgurl")) $("#gd_imgurl").value = "";
+        paint();
+        say("ใส่รูปแล้ว", 1);
+      } catch (err) { say("อัปโหลดรูปไม่สำเร็จ"); }
+    });
+
+    // ลากฟอง
+    const bubble = $("#gd_bubble");
+    const stage = $("#gd_stage");
+    let drag = null;
+    const onDown = ev => {
+      ev.preventDefault();
+      const t = ev.touches ? ev.touches[0] : ev;
+      drag = { x: t.clientX, y: t.clientY, ox: draft.x, oy: draft.y };
+      bubble.setPointerCapture?.(ev.pointerId);
+    };
+    const onMove = ev => {
+      if (!drag || !stage) return;
+      const t = ev.touches ? ev.touches[0] : ev;
+      const r = stage.getBoundingClientRect();
+      draft.x = Math.max(8, Math.min(92, drag.ox + (t.clientX - drag.x) / r.width * 100));
+      draft.y = Math.max(8, Math.min(92, drag.oy + (t.clientY - drag.y) / r.height * 100));
+      paint();
+    };
+    const onUp = () => { drag = null; };
+    bubble.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+
+    $("#gd_save").onclick = async () => {
+      sync();
+      draft.on = true;
+      if (isNew) guides.push(draft);
+      else guides[idx] = draft;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      await saveGuides();
+      closeM();
+      render();
+    };
+  };
+
+  /* ---- แสดงฝั่งลูกค้า ---- */
+  let guideShownKey = "";
+  const hideGuideOverlay = () => {
+    document.getElementById("guide_ov")?.remove();
+  };
+  window.guideSkip = () => {
+    hideGuideOverlay();
+    try { sessionStorage.setItem("guide_skip_" + guideShownKey, "1"); } catch (e) {}
+  };
+
+  const showGuideItem = g => {
+    hideGuideOverlay();
+    const key = g.id || (g.text || "").slice(0, 20) + "_" + (g.showAt || 0);
+    guideShownKey = key;
+    try { if (sessionStorage.getItem("guide_skip_" + key)) return; } catch (e) {}
+
+    const ov = document.createElement("div");
+    ov.id = "guide_ov";
+    ov.className = "guide-ov";
+    const imgHtml = g.img
+      ? `<img src="${esc(g.img)}" alt="" class="guide-img">`
+      : "";
+    const skipHtml = g.skip !== false
+      ? `<button type="button" class="gd-skip" onclick="guideSkip()">ข้าม</button>`
+      : "";
+    ov.innerHTML = `<div class="gd-bubble live" style="left:${+g.x || 50}%;top:${+g.y || 70}%;width:${+g.w || 70}%;transform:translate(-50%,-50%) scale(${+g.scale || 1})">
+      ${imgHtml}<div class="gd-txt">${esc(g.text || "")}</div>${skipHtml}
+    </div>`;
+    document.body.appendChild(ov);
+
+    const hideMs = (+g.hideAfter || 0) * 1000;
+    if (hideMs > 0) setTimeout(() => { if (ov.isConnected) ov.remove(); }, hideMs);
+  };
+
+  window.guidePreview = async () => {
+    await loadGuides();
+    const g = (guides || []).find(x => x.on !== false) || guides?.[0];
+    if (!g) return say("ยังไม่มีคำแนะนำ");
+    showGuideItem(g);
+  };
+
+  const runGuidesForShop = async () => {
+    if (isAdm() || activeEditorOrderId || document.body.classList.contains("view")) return;
+    if (tab && tab !== "shop" && tab !== "") return;
+    await loadGuides();
+    const list = (guides || []).filter(g => g.on !== false);
+    if (!list.length) return;
+
+    list.forEach(g => {
+      const delay = Math.max(0, +(g.showAt || 0)) * 1000;
+      if (g.trigger === "click") {
+        const once = () => {
+          document.removeEventListener("pointerdown", once, true);
+          setTimeout(() => showGuideItem(g), delay);
+        };
+        document.addEventListener("pointerdown", once, true);
+      } else {
+        setTimeout(() => showGuideItem(g), delay);
+      }
+    });
+  };
+
+  const rGuide = window.render;
+  window.render = () => {
+    rGuide();
+    // โชว์คำแนะนำตอนอยู่หน้าร้าน
+    if (!isAdm() && (tab === "shop" || tab === "") && !viewProdId && !activeEditorOrderId) {
+      // ป้องกันโชว์ซ้ำถี่ ๆ
+      if (!window.__guideRan) {
+        window.__guideRan = 1;
+        setTimeout(runGuidesForShop, 400);
+      }
+    }
+  };
+
+  // รีเซ็ตเมื่อเปลี่ยนแท็บกลับมา shop
+  const goG = window.goT;
+  window.goT = k => {
+    if (k === "shop") window.__guideRan = 0;
+    hideGuideOverlay();
+    return goG(k);
+  };
+
+  console.log("[guides] ระบบคำแนะนำลูกค้าพร้อม");
 })();
