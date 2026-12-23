@@ -3053,9 +3053,35 @@ window.gcGive = async () => {
 let user = null, order = null, paying = false;
 window.ccDone = async () => { if (!await addLoad()) return; order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);};
 window.ccGoogle = async () => {
-  try { user = (await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" }))).user; payStep(); }
-  catch (e) { say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e))); }
+  const prov = new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
+  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  try {
+    if (mobile) {
+      sessionStorage.setItem("cc_pending_pay", "1");
+      await loginAuth().signInWithRedirect(prov);
+      return;
+    }
+    user = (await loginAuth().signInWithPopup(prov)).user;
+    payStep();
+  } catch (e) {
+    if (e && (e.code === "auth/operation-not-supported-in-this-environment" || e.code === "auth/popup-blocked")) {
+      try {
+        sessionStorage.setItem("cc_pending_pay", "1");
+        await loginAuth().signInWithRedirect(prov);
+        return;
+      } catch (e2) { say(ERR(e2)); return; }
+    }
+    say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e)));
+  }
 };
+// กลับจาก Google แล้วต้องจ่ายต่อ
+if (OK) loginAuth().getRedirectResult().then(res => {
+  if (res && res.user && sessionStorage.getItem("cc_pending_pay")) {
+    sessionStorage.removeItem("cc_pending_pay");
+    user = res.user;
+    if (typeof order !== "undefined" && order) payStep();
+  }
+}).catch(() => {});
 async function payStep() {
   const p = products.find(x => x.id === order.pid);
   let credits = 0;
@@ -3340,58 +3366,201 @@ window.savePay = async () => {
 
 /* ===== ลูกค้า: สมัคร/เข้าสู่ระบบด้วยอีเมล Google อย่างเดียว ===== */
 (() => {
-  window.authUI = () => modal('<h3 style="margin:0 0 8px">เข้าสู่ระบบด้วยอีเมล</h3><div class="mu">เลือกบัญชี Gmail ของคุณ ครั้งแรกจะสมัครให้อัตโนมัติ</div><button class="b f" onclick="emailLogin()">เข้าสู่ระบบด้วย Google</button>');
-  window.emailLogin = async () => {
-    try { await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" })); closeM(); say("เข้าสู่ระบบสำเร็จ", 1); }
-    catch (e) { say(ERR(e)); }
-  };
-  // ล้างการล็อกอินแบบชื่อผู้ใช้เดิมของลูกค้าในเครื่อง (ข้อมูลในฐานข้อมูลยังอยู่)
-  if (me && !isAdm() && !isDecoHelper() && !me.google) { me = null; LS.set("sess", "null"); }
-  if (OK) loginAuth().onAuthStateChanged(async u => {
-    if (!u || (isAdm() && !me.google)) return;
-    const ownerMail = "wwe99849@gmail.com";
-    const isOwner = (u.email || "").toLowerCase() === ownerMail;
-    me = { u: u.uid, google: true, role: isOwner ? "admin" : "user", email: u.email || "", dn: u.displayName || (isOwner ? "เจ้าของร้าน" : "สมาชิก"), av: u.photoURL || "", badge: isOwner ? "admin" : "" };
+  const OWNER_EMAIL = "wwe99849@gmail.com";
+  const googleProv = () => new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
+  const isMobileUA = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+
+  window.authUI = () => modal(
+    '<h3 style="margin:0 0 8px">เข้าสู่ระบบด้วยอีเมล</h3>' +
+    '<div class="mu">เลือกบัญชี Gmail ของคุณ ครั้งแรกจะสมัครให้อัตโนมัติ</div>' +
+    '<button class="b f" onclick="emailLogin()">เข้าสู่ระบบด้วย Google</button>' +
+    '<div class="mu" style="margin-top:10px;font-size:12px">บน iPhone ควรเปิดด้วย Safari (ไม่ใช่ในแอปไลน์/เฟส)</div>'
+  );
+
+  // ฟังก์ชันเดียว ใช้ทั้งหลัง redirect และ onAuthStateChanged
+  async function applyGoogleUser(u, fromRedirect) {
+    if (!u) return false;
+    const email = (u.email || "").toLowerCase();
+    const isOwner = email === OWNER_EMAIL.toLowerCase();
+    me = {
+      u: u.uid,
+      google: true,
+      role: isOwner ? "admin" : "user",
+      email: u.email || "",
+      dn: u.displayName || (isOwner ? "เจ้าของร้าน" : "สมาชิก"),
+      av: u.photoURL || "",
+      badge: isOwner ? "admin" : "",
+      badgeLabel: isOwner ? "เจ้าของ" : ""
+    };
     if (isOwner) {
       try {
         const a = await withTimeout(D("admins/admin").get(), 8000);
         if (a.exists) {
           const ad = a.data();
-          me.dn = ad.dn || me.dn; me.av = ad.av || me.av;
-          me.badge = ad.badge || "admin"; me.badgeLabel = ad.badgeLabel || "เจ้าของ";
-          me.frame = ad.frame || "none"; me.frameColor = ad.frameColor || "";
+          me.dn = ad.dn || me.dn;
+          me.av = ad.av || me.av;
+          me.badge = ad.badge || "admin";
+          me.badgeLabel = ad.badgeLabel || "เจ้าของ";
+          me.frame = ad.frame || "none";
+          me.frameColor = ad.frameColor || "";
         }
       } catch (e) {}
-      tab = "";
+      tab = tab && String(tab).startsWith("a_") ? tab : "a_dash";
       try { await load(); } catch (e) {}
       liveWallet();
       LS.set("sess", JSON.stringify(me));
+      closeM();
       render();
-      say("เข้าสู่ระบบเจ้าของร้านแล้ว", 1);
-      return;
+      say(fromRedirect ? "เข้าสู่ระบบเจ้าของร้านแล้ว" : "เข้าสู่ระบบเจ้าของร้านแล้ว", 1);
+      return true;
     }
+    // ลูกค้าปกติ
     try {
-      const body = new FormData(); body.append("idToken", await u.getIdToken());
+      const body = new FormData();
+      body.append("idToken", await u.getIdToken());
       const r = await (await fetch(SLIP_API + "/me", { method: "POST", body })).json();
-      if (r.ok) { wal.credits = r.credits; me.badge = r.badge; me.badgeLabel = r.label; }
+      if (r.ok) {
+        wal.credits = r.credits;
+        me.badge = r.badge;
+        me.badgeLabel = r.label;
+      }
     } catch (e) {}
     try {
-      const s = u.email && await (await window.helperRef(u.email)).get();
-      if (s && s.exists && s.data().perms?.length) { me.role = "subadmin"; me.perms = s.data().perms; tab = ""; }
-    } catch (e) { console.error(e); say("ตรวจสิทธิ์แอดมินไม่สำเร็จ: " + e.message); }
-    if (!me || (isAdm() && !me.google)) return;
+      if (u.email && window.helperRef) {
+        const s = await (await window.helperRef(u.email)).get();
+        if (s && s.exists && s.data().perms && s.data().perms.length) {
+          me.role = "subadmin";
+          me.perms = s.data().perms;
+          tab = "";
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
     LS.set("sess", JSON.stringify(me));
+    closeM();
+    try { await load(); } catch (e) {}
+    liveWallet();
     render();
-  });
+    say("เข้าสู่ระบบสำเร็จ", 1);
+    return true;
+  }
+
+  window.emailLogin = async () => {
+    try {
+      if (location.protocol !== "http:" && location.protocol !== "https:") {
+        return say("ต้องเปิดเว็บผ่าน https:// เท่านั้น");
+      }
+      try {
+        await loginAuth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+      } catch (e) {}
+      if (isMobileUA()) {
+        say("กำลังพาไปหน้า Google...", 1);
+        await loginAuth().signInWithRedirect(googleProv());
+        return;
+      }
+      const cred = await loginAuth().signInWithPopup(googleProv());
+      if (cred && cred.user) await applyGoogleUser(cred.user, false);
+    } catch (e) {
+      console.error("emailLogin", e);
+      if (e && e.code === "auth/operation-not-supported-in-this-environment") {
+        try {
+          say("กำลังพาไปหน้า Google...", 1);
+          await loginAuth().signInWithRedirect(googleProv());
+          return;
+        } catch (e2) {
+          return say("ล็อกอินไม่ได้บนเบราว์เซอร์นี้ — เปิดด้วย Safari ตรง ๆ");
+        }
+      }
+      if (e && e.code === "auth/unauthorized-domain") {
+        return say("ต้องเพิ่มโดเมน " + location.host + " ใน Firebase โปรเจกต์ chincode-login → Authentication → Authorized domains");
+      }
+      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/popup-closed-by-user")) {
+        try {
+          say("กำลังพาไปหน้า Google...", 1);
+          await loginAuth().signInWithRedirect(googleProv());
+          return;
+        } catch (e2) { return say(ERR(e2)); }
+      }
+      say(ERR(e));
+    }
+  };
+
+  // ล้าง session ลูกค้าแบบ username เก่า
+  if (me && !isAdm() && !isDecoHelper() && !me.google) {
+    me = null;
+    LS.set("sess", "null");
+  }
+
+  if (OK) {
+    // 1) รับผล redirect ก่อน (สำคัญบน iPhone)
+    loginAuth().getRedirectResult()
+      .then(async res => {
+        if (res && res.user) {
+          await applyGoogleUser(res.user, true);
+        }
+      })
+      .catch(e => console.warn("getRedirectResult", e && e.code, e && e.message));
+
+    // 2) ติดตามสถานะตลอด
+    let authReady = false;
+    loginAuth().onAuthStateChanged(async u => {
+      // กันยิงซ้ำตอนเพิ่ง apply จาก redirect
+      if (!u) {
+        // ถ้าเคยล็อกอิน google แล้วหลุด — ไม่ล้างทันทีตอนโหลดหน้า
+        if (authReady && me && me.google) {
+          // session หลุดจริง
+        }
+        authReady = true;
+        return;
+      }
+      authReady = true;
+      // ถ้า me ตั้งเป็น admin จาก google อยู่แล้ว และ uid ตรง ข้าม
+      if (me && me.google && me.u === u.uid && me.role === "admin") {
+        return;
+      }
+      // ถ้าเป็น admin แบบ username เก่า (ไม่มี google) อย่าทับ
+      if (me && isAdm() && !me.google) return;
+      await applyGoogleUser(u, false);
+    });
+
+    // 3) เช็ก currentUser หลังโหลดสักพัก (กัน iOS ช้า)
+    setTimeout(async () => {
+      try {
+        const u = loginAuth().currentUser;
+        if (u && (!me || !me.google || me.u !== u.uid)) {
+          await applyGoogleUser(u, false);
+        }
+      } catch (e) {}
+    }, 1500);
+  }
+
   const out = window.logout;
-  window.logout = () => { if (OK) loginAuth().signOut(); out(); };
+  window.logout = () => {
+    if (OK) loginAuth().signOut().catch(() => {});
+    me = null;
+    LS.set("sess", "null");
+    if (typeof out === "function") out();
+    else { tab = "shop"; render(); }
+  };
+
   const open = window.menuOpen;
   window.menuOpen = () => {
     open();
     if (isAdm()) return;
-    document.querySelector("#mo .dsc")?.insertAdjacentHTML("beforeend", me
-      ? '<button class="di" onclick="closeM();logout()"><span class="dic">' + ico("user") + '</span><span>ออกจากระบบ</span></button>'
-      : '<button class="di" onclick="authUI()"><span class="dic">' + ico("user") + '</span><span>เข้าสู่ระบบด้วยอีเมล</span></button>');
+    const dsc = document.querySelector("#mo .dsc");
+    if (!dsc) return;
+    // ไม่ซ้ำปุ่ม
+    if (dsc.querySelector("[data-auth-btn]")) return;
+    if (me) {
+      dsc.insertAdjacentHTML("beforeend",
+        '<button class="di" data-auth-btn="1" onclick="closeM();logout()"><span class="dic">' +
+        ico("user") + "</span><span>ออกจากระบบ (" + esc(me.email || me.dn || "") + ")</span></button>");
+    } else {
+      dsc.insertAdjacentHTML("beforeend",
+        '<button class="di" data-auth-btn="1" onclick="authUI()"><span class="dic">' +
+        ico("user") + "</span><span>เข้าสู่ระบบด้วยอีเมล</span></button>");
+    }
   };
 })();
 
