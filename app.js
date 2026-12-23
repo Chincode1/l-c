@@ -3011,7 +3011,8 @@ window.rtSync = () => {
 const oldPage = productDetailPageUI;
 window.productDetailPageUI = id => {
   const html = oldPage(id), p = products.find(x => x.id === id);
-  if (isAdm() || !p) return html;
+  if (!p) return html;
+  if (isAdm()) return html + `<button class="b f" onclick="ccStart('${esc(id)}')">ลองทำแบบลูกค้า</button>`;
   return html.replace(/<button class="b s" onclick="addToCart\([\s\S]*?ซื้อเลย<\/button>/, `<button class="b" onclick="ccStart('${esc(id)}')">ลองทำเลย</button>`);
 };
 })();
@@ -4614,3 +4615,72 @@ PG.his = ["ประวัติการซื้อ", () => {
   console.log("[guides] ระบบคำแนะนำลูกค้าพร้อม");
 })();
 
+
+/* ===== ตัวเลขแจ้งเตือนแชท + แจ้งเครดิตเข้าเต็มจอ ===== */
+(() => {
+  if (!OK) return;
+  const read = k => { try { return JSON.parse(LS.get(k) || "{}") || {}; } catch (e) { return {}; } };
+  let msgs = [], who = "", stop = null;
+  const meKey = () => me ? (isAdm() ? "admin" : me.u) : "";
+  const unread = () => {
+    const seen = read("seen_" + who);
+    return msgs.filter(x => (who === "admin" ? x.from !== "admin" : x.from === "admin") && x.at > (seen[x.u] || 0));
+  };
+  const paint = () => {
+    const b = document.getElementById("cb"); if (!b) return;
+    const n = unread().length;
+    let d = b.querySelector(".nbadge");
+    if (!n) { if (d) d.remove(); return; }
+    if (!d) {
+      d = document.createElement("span"); d.className = "nbadge";
+      d.style.cssText = "position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#e5243b;color:#fff;font:600 12px/22px system-ui;text-align:center;pointer-events:none";
+      b.appendChild(d);
+    }
+    const t = n > 99 ? "99+" : String(n);
+    if (d.textContent !== t) d.textContent = t;
+  };
+  const watch = () => {
+    const k = meKey(); if (k === who) return;
+    if (stop) stop();
+    stop = null; msgs = []; who = k; if (!k) return;
+    const q = k === "admin" ? C("chat") : C("chat").where("u", "==", k);
+    stop = q.onSnapshot(s => { msgs = s.docs.map(d => d.data()); paint(); }, () => {});
+  };
+  const oldOpen = window.chatOpen;
+  window.chatOpen = async u => {
+    watch();
+    const seen = read("seen_" + who);
+    seen[u] = Math.max(Date.now(), ...msgs.filter(x => x.u === u).map(x => x.at));
+    LS.set("seen_" + who, JSON.stringify(seen));
+    paint();
+    return oldOpen(u);
+  };
+
+  const popup = (got, total) => {
+    const old = document.getElementById("crpop"); if (old) old.remove();
+    const el = document.createElement("div"); el.id = "crpop";
+    el.style.cssText = "position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(20,16,70,.96);color:#fff;text-align:center;padding:24px";
+    el.innerHTML = `<div style="font-size:72px">🎉</div><div style="font-size:30px;font-weight:700">ได้รับ ${+got} เครดิต</div><div>ตอนนี้คุณมีทั้งหมด ${+total} เครดิต</div><button class="b" style="min-width:200px">รับทราบ</button>`;
+    el.querySelector("button").onclick = () => el.remove();
+    document.body.appendChild(el);
+  };
+  let busy = false;
+  const checkCredit = async () => {
+    const u = loginAuth().currentUser; if (!u || busy || document.hidden) return;
+    busy = true;
+    try {
+      const f = new FormData(); f.append("idToken", await u.getIdToken());
+      const r = await (await fetch(SLIP_API + "/me", { method: "POST", body: f })).json();
+      if (r.ok) {
+        const n = +r.credits || 0, k = "credit_seen_" + u.uid, last = +(LS.get(k) || 0);
+        LS.set(k, String(n));
+        if (n > last) popup(n - last, n);
+      }
+    } catch (e) {}
+    busy = false;
+  };
+  loginAuth().onAuthStateChanged(() => setTimeout(checkCredit, 1500));
+  document.addEventListener("visibilitychange", checkCredit);
+  setInterval(checkCredit, 60000);
+  setInterval(() => { watch(); paint(); }, 1500);
+})();
