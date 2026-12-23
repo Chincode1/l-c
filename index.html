@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>chincode</title>
+<script>
+window.showErr = function (m) {
+  try {
+    var d = document.getElementById("errbar");
+    if (!d) {
+      d = document.createElement("div");
+      d.id = "errbar";
+      d.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9999;background:#c62828;color:#fff;padding:10px 12px;border-radius:10px;font:12px/1.4 system-ui;word-break:break-all;box-shadow:0 6px 20px rgba(0,0,0,.35)";
+      d.onclick = function () { d.remove(); };
+      (document.body || document.documentElement).appendChild(d);
+    }
+    d.textContent = "บั๊ก: " + m + " (แตะเพื่อปิด)";
+  } catch (e) {}
+};
+addEventListener("error", function (e) {
+  showErr((e.message || "error") + " @บรรทัด " + (e.lineno || "?"));
+});
+addEventListener("unhandledrejection", function (e) {
+  showErr((e.reason && e.reason.message) || String(e.reason));
+});
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="style.css?v=14">
+</head>
+<body>
+<div id="viewer">
+  <div id="vmsg">กำลังโหลด...</div>
+  <iframe id="vframe" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="เว็บ" hidden></iframe>
+</div>
+<div id="tw"></div>
+<div class="w"><div id="app" class="mu"><div class="spn"></div><div id="load_hint" style="text-align:center;margin-top:10px">กำลังเชื่อมต่อข้อมูลร้าน...</div></div></div>
+<div id="mo"></div>
+
+<script src="app.js?v=32"></script>
+</body>
+</html>
