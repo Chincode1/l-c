@@ -4203,17 +4203,19 @@ PG.his = ["ประวัติการซื้อ", () => {
   };
 
   PG.a_guides = ["คำแนะนำลูกค้า", () => {
-    if (!isAdm()) return '<div class="c">ไม่มีสิทธิ์</div>';
-    // ดึงข้อมูลเบื้องหลัง แล้วรีเฟรชครั้งเดียวเมื่อพร้อม
-    if (!guidesReady && !guidesLoading) {
-      loadGuides().then(() => { if (tab === "a_guides") render(); });
-    }
-    return `<div class="c"><h3>คำแนะนำลูกค้า</h3>
-      <div class="mu" style="margin-bottom:10px">ตั้งข้อความ / รูปสติกเกอร์ / ตำแหน่ง (ลากบนพรีวิว) / เวลาโชว์ และปุ่มข้าม</div>
-      ${rowHtml()}
-      <button class="b f" onclick="guideEdit(-1)">+ เพิ่มคำแนะนำ</button>
-      <button class="b s f" onclick="guidePreview()">ดูตัวอย่างแบบลูกค้า</button>
-      <button class="b s f" onclick="guideReload()">รีเฟรชจากฐานข้อมูล</button>
+    if (!isAdm()) return '<div class="c">ไม่มีสิทธิ์ — ล็อกอินด้วยอีเมลเจ้าของร้านก่อน</div>';
+    // โหลดเบื้องหลัง ไม่บล็อก UI
+    try {
+      if (!guidesReady && !guidesLoading) loadGuides().then(() => { if (tab === "a_guides") render(); }).catch(() => {});
+    } catch (e) {}
+    return `<div class="c">
+      <h3>คำแนะนำลูกค้า</h3>
+      <div class="mu" style="margin-bottom:10px">ตั้งข้อความ / รูปสติกเกอร์ / ลากตำแหน่งบนพรีวิว / เวลาโชว์ / ปุ่มข้าม</div>
+      <div id="guides_list">${rowHtml()}</div>
+      <button class="b f" type="button" onclick="guideEdit(-1)">+ เพิ่มคำแนะนำ</button>
+      <button class="b s f" type="button" onclick="guidePreview()">ดูตัวอย่างแบบลูกค้า</button>
+      <button class="b s f" type="button" onclick="guideReload()">รีเฟรชจากฐานข้อมูล</button>
+      <div class="mu" style="margin-top:12px;font-size:11px">guides-v33 · รายการ ${guides.length} อัน</div>
     </div>`;
   }];
 
