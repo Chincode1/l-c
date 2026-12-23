@@ -3053,35 +3053,9 @@ window.gcGive = async () => {
 let user = null, order = null, paying = false;
 window.ccDone = async () => { if (!await addLoad()) return; order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);};
 window.ccGoogle = async () => {
-  const prov = new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
-  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-  try {
-    if (mobile) {
-      sessionStorage.setItem("cc_pending_pay", "1");
-      await loginAuth().signInWithRedirect(prov);
-      return;
-    }
-    user = (await loginAuth().signInWithPopup(prov)).user;
-    payStep();
-  } catch (e) {
-    if (e && (e.code === "auth/operation-not-supported-in-this-environment" || e.code === "auth/popup-blocked")) {
-      try {
-        sessionStorage.setItem("cc_pending_pay", "1");
-        await loginAuth().signInWithRedirect(prov);
-        return;
-      } catch (e2) { say(ERR(e2)); return; }
-    }
-    say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e)));
-  }
+  try { user = (await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" }))).user; payStep(); }
+  catch (e) { say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e))); }
 };
-// กลับจาก Google แล้วต้องจ่ายต่อ
-if (OK) loginAuth().getRedirectResult().then(res => {
-  if (res && res.user && sessionStorage.getItem("cc_pending_pay")) {
-    sessionStorage.removeItem("cc_pending_pay");
-    user = res.user;
-    if (typeof order !== "undefined" && order) payStep();
-  }
-}).catch(() => {});
 async function payStep() {
   const p = products.find(x => x.id === order.pid);
   let credits = 0;
@@ -3366,72 +3340,11 @@ window.savePay = async () => {
 
 /* ===== ลูกค้า: สมัคร/เข้าสู่ระบบด้วยอีเมล Google อย่างเดียว ===== */
 (() => {
-  window.authUI = () => modal('<h3 style="margin:0 0 8px">เข้าสู่ระบบด้วยอีเมล</h3><div class="mu">เลือกบัญชี Gmail ของคุณ ครั้งแรกจะสมัครให้อัตโนมัติ</div><button class="b f" onclick="emailLogin()">เข้าสู่ระบบด้วย Google</button><div class="mu" style="margin-top:10px;font-size:12px">ถ้าขึ้น error บน iPhone: เปิดด้วย Safari (ไม่ใช่ในแอปไลน์/เฟส) และปิดโหมดส่วนตัว</div>');
-  const googleProv = () => new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
-  const isMobileUA = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-  const storageOk = () => {
-    try {
-      const k = "__auth_test__";
-      localStorage.setItem(k, "1");
-      localStorage.removeItem(k);
-      sessionStorage.setItem(k, "1");
-      sessionStorage.removeItem(k);
-      return true;
-    } catch (e) { return false; }
-  };
-  // บังคับ persistence แบบ local (ช่วย iOS)
-  if (OK) {
-    try { loginAuth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); } catch (e) {}
-  }
+  window.authUI = () => modal('<h3 style="margin:0 0 8px">เข้าสู่ระบบด้วยอีเมล</h3><div class="mu">เลือกบัญชี Gmail ของคุณ ครั้งแรกจะสมัครให้อัตโนมัติ</div><button class="b f" onclick="emailLogin()">เข้าสู่ระบบด้วย Google</button>');
   window.emailLogin = async () => {
-    try {
-      const proto = location.protocol || "";
-      if (proto !== "http:" && proto !== "https:") {
-        return say("ต้องเปิดเว็บผ่านลิงก์ https:// เท่านั้น (ตอนนี้: " + proto + ")");
-      }
-      if (!storageOk()) {
-        return say("เบราว์เซอร์บล็อกการบันทึกข้อมูล (Storage) — ปิดโหมดส่วนตัว หรือเปิดใน Safari แล้วลองใหม่");
-      }
-      if (isMobileUA()) {
-        say("กำลังพาไปหน้า Google...", 1);
-        await loginAuth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-        await loginAuth().signInWithRedirect(googleProv());
-        return;
-      }
-      await loginAuth().signInWithPopup(googleProv());
-      closeM();
-      say("เข้าสู่ระบบสำเร็จ", 1);
-    } catch (e) {
-      console.error("emailLogin", e);
-      if (e && e.code === "auth/operation-not-supported-in-this-environment") {
-        return say("ล็อกอินไม่ได้บนเบราว์เซอร์นี้\n1) เปิดด้วย Safari โดยตรง\n2) ปิดโหมดส่วนตัว\n3) อย่าเปิดผ่านแอปไลน์/เฟส/IG\nโดเมน: " + location.host);
-      }
-      if (e && e.code === "auth/unauthorized-domain") {
-        return say("โดเมนยังไม่ได้รับอนุญาตใน Firebase — เพิ่ม " + location.host + " ที่ Authentication → Settings → Authorized domains (โปรเจกต์ chincode-login)");
-      }
-      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/popup-closed-by-user")) {
-        try {
-          say("กำลังพาไปหน้า Google...", 1);
-          await loginAuth().signInWithRedirect(googleProv());
-          return;
-        } catch (e2) { return say(ERR(e2)); }
-      }
-      say(ERR(e));
-    }
+    try { await loginAuth().signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" })); closeM(); say("เข้าสู่ระบบสำเร็จ", 1); }
+    catch (e) { say(ERR(e)); }
   };
-  // รับผลหลัง redirect กลับจาก Google (สำคัญบน iPhone)
-  if (OK) {
-    loginAuth().getRedirectResult().then(res => {
-      if (res && res.user) {
-        closeM();
-        say("เข้าสู่ระบบสำเร็จ", 1);
-      }
-    }).catch(e => {
-      if (e && e.code && e.code !== "auth/credential-already-in-use") {
-        console.warn("redirect result", e.code, e.message);
-      }
-    });
-  }
   // ล้างการล็อกอินแบบชื่อผู้ใช้เดิมของลูกค้าในเครื่อง (ข้อมูลในฐานข้อมูลยังอยู่)
   if (me && !isAdm() && !isDecoHelper() && !me.google) { me = null; LS.set("sess", "null"); }
   if (OK) loginAuth().onAuthStateChanged(async u => {
