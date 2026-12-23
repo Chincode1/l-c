@@ -19,10 +19,15 @@ window.showErr = function (m) {
   } catch (e) {}
 };
 addEventListener("error", function (e) {
-  showErr((e.message || "error") + " @บรรทัด " + (e.lineno || "?"));
+  var msg = String(e && e.message || "");
+  var file = String(e && e.filename || "");
+  if (msg.indexOf("_AutofillCallbackHandler") !== -1 || (!file && (e && e.lineno) === 1 && msg.indexOf("Can't find variable") !== -1)) {
+    return;
+  }
+  showErr((msg || "error") + " @บรรทัด " + ((e && e.lineno) || "?"));
 });
 addEventListener("unhandledrejection", function (e) {
-  showErr((e.reason && e.reason.message) || String(e.reason));
+  showErr((e && e.reason && e.reason.message) || String(e && e.reason));
 });
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
