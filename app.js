@@ -3054,24 +3054,12 @@ let user = null, order = null, paying = false;
 window.ccDone = async () => { if (!await addLoad()) return; order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);};
 window.ccGoogle = async () => {
   const prov = new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
-  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   try {
-    if (mobile) {
-      sessionStorage.setItem("cc_pending_pay", "1");
-      await loginAuth().signInWithRedirect(prov);
-      return;
-    }
+    // ใช้ popup ทุกเครื่อง และต้องเรียกทันทีหลังกดปุ่ม
     user = (await loginAuth().signInWithPopup(prov)).user;
     payStep();
   } catch (e) {
-    if (e && (e.code === "auth/operation-not-supported-in-this-environment" || e.code === "auth/popup-blocked")) {
-      try {
-        sessionStorage.setItem("cc_pending_pay", "1");
-        await loginAuth().signInWithRedirect(prov);
-        return;
-      } catch (e2) { say(ERR(e2)); return; }
-    }
-    say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : ERR(e)));
+    say("[" + loginAuth().app.options.projectId + "] " + (e.code === "auth/unauthorized-domain" ? "ต้องเพิ่มโดเมนเว็บใน Firebase > Authentication > Authorized domains" : e.code === "auth/operation-not-allowed" ? "ยังไม่ได้เปิดล็อกอิน Google ใน Firebase" : e.code === "auth/popup-blocked" ? "เบราว์เซอร์บล็อกหน้าต่างล็อกอิน กรุณาอนุญาตป๊อปอัปแล้วกดใหม่" : ERR(e)));
   }
 };
 // กลับจาก Google แล้วต้องจ่ายต่อ
@@ -3447,42 +3435,20 @@ window.savePay = async () => {
   }
 
   window.emailLogin = async () => {
+    if (location.protocol !== "http:" && location.protocol !== "https:") {
+      return say("ต้องเปิดเว็บผ่าน https:// เท่านั้น");
+    }
     try {
-      if (location.protocol !== "http:" && location.protocol !== "https:") {
-        return say("ต้องเปิดเว็บผ่าน https:// เท่านั้น");
-      }
-      try {
-        await loginAuth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-      } catch (e) {}
-      if (isMobileUA()) {
-        say("กำลังพาไปหน้า Google...", 1);
-        await loginAuth().signInWithRedirect(googleProv());
-        return;
-      }
+      // ห้ามมี await ก่อนบรรทัดนี้ ไม่งั้น Safari จะบล็อก popup
       const cred = await loginAuth().signInWithPopup(googleProv());
       if (cred && cred.user) await applyGoogleUser(cred.user, false);
     } catch (e) {
       console.error("emailLogin", e);
-      if (e && e.code === "auth/operation-not-supported-in-this-environment") {
-        try {
-          say("กำลังพาไปหน้า Google...", 1);
-          await loginAuth().signInWithRedirect(googleProv());
-          return;
-        } catch (e2) {
-          return say("ล็อกอินไม่ได้บนเบราว์เซอร์นี้ — เปิดด้วย Safari ตรง ๆ");
-        }
-      }
-      if (e && e.code === "auth/unauthorized-domain") {
-        return say("ต้องเพิ่มโดเมน " + location.host + " ใน Firebase โปรเจกต์ chincode-login → Authentication → Authorized domains");
-      }
-      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/popup-closed-by-user")) {
-        try {
-          say("กำลังพาไปหน้า Google...", 1);
-          await loginAuth().signInWithRedirect(googleProv());
-          return;
-        } catch (e2) { return say(ERR(e2)); }
-      }
-      say(ERR(e));
+      const c = e && e.code;
+      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
+      if (c === "auth/popup-blocked") return say("เบราว์เซอร์บล็อกป๊อปอัป — อนุญาตป๊อปอัปแล้วกดใหม่");
+      if (c === "auth/unauthorized-domain") return say("ต้องเพิ่มโดเมน " + location.host + " ใน Firebase โปรเจกต์ chincode-login → Authentication → Authorized domains");
+      say(ERR(e) + (c ? " (" + c + ")" : ""));
     }
   };
 
