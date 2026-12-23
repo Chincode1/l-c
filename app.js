@@ -22,6 +22,27 @@ bigDB.then(db => {
   const q = db.transaction("kv").objectStore("kv").openCursor();
   q.onsuccess = () => { const c = q.result; if (c) { if (!(c.key in bigMem)) bigMem[c.key] = c.value; c.continue(); } };
 });
+// Firebase ล็อกอินต้องเขียน localStorage ได้ ถ้าเต็ม ให้ย้ายข้อมูลก้อนใหญ่ไป IndexedDB
+let bigReady = null;
+const canStore = () => {
+  try { localStorage.setItem("_t", "x".repeat(200000)); localStorage.removeItem("_t"); return true; } catch (e) { return false; }
+};
+const freeStorage = () => {
+  if (canStore() || !bigReady) return;
+  try {
+    Object.keys(localStorage)
+      .filter(k => k.endsWith("_" + SHOP) && localStorage.getItem(k).length > 20000)
+      .forEach(k => {
+        const v = localStorage.getItem(k);
+        if (!(k in bigMem)) bigMem[k] = v;
+        const tx = bigReady.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(bigMem[k], k);
+        tx.oncomplete = () => { try { localStorage.removeItem(k); } catch (e) {} };
+        localStorage.removeItem(k);
+      });
+  } catch (e) {}
+};
+bigDB.then(db => { bigReady = db; freeStorage(); });
 const LS = {
   get: k => { const key = k + "_" + SHOP; if (key in bigMem) return bigMem[key]; try { return localStorage.getItem(key); } catch (e) { return null; } },
   set: (k, v) => {
@@ -3054,6 +3075,7 @@ let user = null, order = null, paying = false;
 window.ccDone = async () => { if (!await addLoad()) return; order = ccData(); user = loginAuth().currentUser; user ? payStep() : modal(`<h3 style="margin:0">ขั้น 3/3 · เข้าสู่ระบบ</h3><div class="mu">เข้าสู่ระบบก่อนจ่ายเงิน งานที่แต่งไว้ไม่หาย</div><button class="b f" onclick="ccGoogle()">เข้าสู่ระบบด้วย Google</button><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);};
 window.ccGoogle = async () => {
   const prov = new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
+  freeStorage();
   try {
     // ใช้ popup ทุกเครื่อง และต้องเรียกทันทีหลังกดปุ่ม
     user = (await loginAuth().signInWithPopup(prov)).user;
@@ -3438,6 +3460,7 @@ window.savePay = async () => {
     if (location.protocol !== "http:" && location.protocol !== "https:") {
       return say("ต้องเปิดเว็บผ่าน https:// เท่านั้น");
     }
+    freeStorage();
     try {
       // ห้ามมี await ก่อนบรรทัดนี้ ไม่งั้น Safari จะบล็อก popup
       const cred = await loginAuth().signInWithPopup(googleProv());
@@ -3448,7 +3471,7 @@ window.savePay = async () => {
       if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
       if (c === "auth/popup-blocked") return say("เบราว์เซอร์บล็อกป๊อปอัป — อนุญาตป๊อปอัปแล้วกดใหม่");
       if (c === "auth/unauthorized-domain") return say("ต้องเพิ่มโดเมน " + location.host + " ใน Firebase โปรเจกต์ chincode-login → Authentication → Authorized domains");
-      say(ERR(e) + (c ? " (" + c + ")" : ""));
+      say(ERR(e) + (c ? " (" + c + ")" : "") + (canStore() ? " [storage ปกติ]" : " [storage เขียนไม่ได้]"));
     }
   };
 
