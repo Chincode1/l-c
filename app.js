@@ -1337,7 +1337,10 @@ function productDetailPageUI(id) {
 
   const hasPreview = !!(isTplProduct(p) || getProdTplCode(p) || p.shareId || getProdDemoUrl(p) || /^\s*<(?:!doctype|html|body|div|section|style|canvas|svg)/i.test(getRawPreviewSource(p)));
   const prevBtn = hasPreview ? `<button class="b s" onclick="previewProd('${p.id}')">ดูตัวอย่างเต็มจอ</button>` : "";
-  const actionBtns = isAdm()
+  const custView = isAdm() && (mv || (CT().includes(tab) ? "c" : "a")) === "c";
+  const actionBtns = custView
+    ? `${prevBtn}<button class="b" onclick="ccStart('${p.id}')">ลองทำเลย</button>`
+    : isAdm()
     ? `${prevBtn}<button class="b" onclick="goT('a_prod');prodForm('${p.id}')">แก้ไขสินค้า</button>`
     : (oos(p) ? '<button class="b" disabled>สินค้าหมด</button>' : `${prevBtn}<button class="b s" onclick="addToCart('${p.id}')">เพิ่มลงตะกร้า</button><button class="b" id="bb" onclick="buy('${p.id}')">ซื้อเลย</button>`);
 
@@ -2819,11 +2822,7 @@ if(!t){t=document.createElement("div");t.className="cc-tip"+(isImg?"":" up");t.o
 var label=isImg?(el.dataset.done?"เปลี่ยนรูป":(r.width<110?"+ รูป":"+ เพิ่มรูป")):"+ เพิ่มข้อความ";
 if(t.textContent!=label)t.textContent=label;
 place(t,el,r,isImg)});
-if(!help){help=document.createElement("div");help.id="cc-help";document.body.appendChild(help)}
-var hasI=document.querySelector("[data-i]"),hasK=document.querySelector("[data-k]");
-var what=hasI&&hasK?"รูปและข้อความ":hasI?"รูป":"ข้อความ";
-var msg=!all.length?"":hidden?"แตะซองจดหมายเพื่อเปิด แล้วเพิ่ม"+what+"ตรงป้าย":"แตะป้ายเพื่อเพิ่ม"+what;
-help.style.display=msg?"":"none";if(help.textContent!=msg)help.textContent=msg}
+}
 function scan(){
 document.querySelectorAll("body *:not(script):not(style):not(.cc-tip)").forEach(function(x){
 var img=x.tagName=="IMG",src=img?x.getAttribute("src")||"":getComputedStyle(x).backgroundImage;
@@ -2874,7 +2873,7 @@ function draw() {
   el.innerHTML = `<div class="top"><button class="b s sm" onclick="ccBack()">← กลับ</button><b style="flex:1;font-size:13px">ขั้น ${one ? 1 : 2}/3 · ${one ? "อนิเมชั่น" : "แต่งเว็บ"}</b>${one ? "" : `<label class="mu" style="display:flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" style="width:auto" ${ed.rm ? "checked" : ""} onchange="ccRm(this.checked)">ลบพื้นหลังรูป</label><button class="b s sm" onclick="ccMore()">เพิ่มเติม</button>`}</div>
     ${one ? `<div class="anim">${animBoxHtml({ pid: ed.p.id })}</div>` : ""}
     <iframe class="main" sandbox="allow-scripts"></iframe>
-    <div class="bot">${one ? '<button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="addOpen()">+ สินค้าเสริม</button><button class="b s" onclick="decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
+    <div class="bot">${one ? '<button class="b s" onclick="ccStep(2);decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="addOpen()">+ สินค้าเสริม</button><button class="b s" onclick="decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
   el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : (decoPid = ed.p.id, decoInject(build(true), true));
 }
 
@@ -2972,7 +2971,7 @@ window.addMove = (i, step) => {
 window.ccData = () => ({ pid: ed.p.id, html: addStack(decoInject(injectAnim(build(false)))), addons: addList().map(p => p.id), total: addTotal() });
 window.ccDone = () => { save(); say("บันทึกร่างแล้ว ขั้นสมัครและจ่ายเงินจะทำในรอบสอง", 1); };
 
-window.ccSet = (k, v) => { ed.v[k] = v; save(); };
+window.ccSet = (k, v) => { ed.v[k] = v; save(); clearTimeout(ed.t); ed.t = setTimeout(() => { if (document.getElementById("cce")) draw(); }, 800); };
 window.ccFile = async (k, inp) => {
   try { ed.v[k] = await pic(inp.files[0], 600); say("ใส่รูปแล้ว", 1); } catch (e) { say(ERR(e)); }
 };
@@ -3012,7 +3011,7 @@ const oldPage = productDetailPageUI;
 window.productDetailPageUI = id => {
   const html = oldPage(id), p = products.find(x => x.id === id);
   if (!p) return html;
-  if (isAdm()) return html + `<button class="b f" onclick="ccStart('${esc(id)}')">ลองทำแบบลูกค้า</button>`;
+  if (isAdm()) return html;
   return html.replace(/<button class="b s" onclick="addToCart\([\s\S]*?ซื้อเลย<\/button>/, `<button class="b" onclick="ccStart('${esc(id)}')">ลองทำเลย</button>`);
 };
 })();
@@ -3662,8 +3661,12 @@ var B=document.body;
 function mk(t,c){var e=document.createElement(t);e.style.cssText=c;B.appendChild(e);return e}
 function src(u){if(u.slice(0,11)!="data:video/")return u;try{var p=u.split(","),s=atob(p[1]),a=new Uint8Array(s.length);for(var n=0;n<s.length;n++)a[n]=s.charCodeAt(n);return URL.createObjectURL(new Blob([a],{type:p[0].slice(5).split(";")[0]}))}catch(e){return u}}
 function send(){parent.postMessage({deco:d.st},"*")}
-if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.src=src(d.bg.url);document.documentElement.style.background=B.style.background="transparent"}
-d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");
+if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.__bg=1;b.src=src(d.bg.url);document.documentElement.style.background=B.style.background="transparent"}
+var all=[];
+function sig(){var o=[];(function walk(p,path,n){if(n>4)return;Array.prototype.forEach.call(p.children,function(c,i){if(c.__st||c.__bg||/^(SCRIPT|STYLE)$/.test(c.tagName))return;var cs=getComputedStyle(c);if(cs.display=="none"||cs.visibility=="hidden"||+cs.opacity<.1)return;var r=c.getBoundingClientRect();if(r.right<=5||r.left>=innerWidth-5)return;if(r.width>innerWidth*.5&&r.height>innerHeight*.3)o.push(path+i);walk(c,path+i+".",n+1)})})(B,"",0);return o.join("|")}
+setInterval(function(){var g=sig(),changed=0;all.forEach(function(w){var s=w.__st;if(E&&s.pg===undefined){s.pg=g;changed=1}w.style.display=s.pg===undefined||s.pg===g?"":"none"});if(changed)send()},500);
+if(d.bg)setInterval(function(){Array.prototype.forEach.call(document.querySelectorAll("body, body *"),function(x){if(x.__st||x.__bg||/^(IMG|VIDEO|CANVAS)$/.test(x.tagName))return;var r=x.getBoundingClientRect();if(x==B||(r.width>=innerWidth*.9&&r.height>=innerHeight*.8))x.style.setProperty("background","transparent","important")})},600);
+d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");w.__st=s;all.push(w);
 function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%";w.style.transform="rotate("+(s.r||0)+"deg)"}put();
 var v=s.kind=="video",i=document.createElement(v?"video":"img"),o=i;if(s.kind=="frames"){o=document.createElement("div");o.style.cssText="overflow:hidden;pointer-events:none";o.appendChild(i);i.onload=function(){i.onload=null;flip(i,s.n,s.ms)}}if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}if(v&&s.key){i.crossOrigin="anonymous";i.onerror=function(){i.onerror=null;i.removeAttribute("crossorigin");i.src=src(s.url)}}i.src=src(s.url);i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(o);if(v){i.play().catch(function(){});if(s.key)chroma(i)}
 if(!E){w.style.pointerEvents="none";return}
@@ -4371,7 +4374,8 @@ PG.his = ["ประวัติการซื้อ", () => {
       <h3>คำแนะนำลูกค้า</h3>
       <div class="mu" style="margin-bottom:10px">ตั้งข้อความ / รูปสติกเกอร์ / ลากตำแหน่งบนพรีวิว / เวลาโชว์ / ปุ่มข้าม</div>
       <div id="guides_list">${rowHtml()}</div>
-      <button class="b f" type="button" onclick="guideEdit(-1)">+ เพิ่มคำแนะนำ</button>
+      <button class="b f" type="button" onclick="guideLive()">แก้บนหน้าจริง (สด)</button>
+      <button class="b s f" type="button" onclick="guideEdit(-1)">+ เพิ่มคำแนะนำ</button>
       <button class="b s f" type="button" onclick="guidePreview()">ดูตัวอย่างแบบลูกค้า</button>
       <button class="b s f" type="button" onclick="guideReload()">รีเฟรชจากฐานข้อมูล</button>
       <div class="mu" style="margin-top:12px;font-size:11px">guides-v33 · รายการ ${guides.length} อัน</div>
@@ -4540,7 +4544,7 @@ PG.his = ["ประวัติการซื้อ", () => {
 
   /* ---- แสดงฝั่งลูกค้า ---- */
   let guideShownKey = "";
-  const hideGuideOverlay = () => { const el = document.getElementById("guide_ov"); if (el) el.remove(); };
+  const hideGuideOverlay = () => document.querySelectorAll(".guide-ov").forEach(el => el.remove());
   window.guideSkip = () => {
     hideGuideOverlay();
     try { sessionStorage.setItem("guide_skip_" + guideShownKey, "1"); } catch (e) {}
@@ -4548,7 +4552,6 @@ PG.his = ["ประวัติการซื้อ", () => {
 
   const showGuideItem = g => {
     if (!g) return;
-    hideGuideOverlay();
     const key = (g.text || "").slice(0, 24) + "_" + (g.showAt || 0) + "_" + (g.x || 0);
     guideShownKey = key;
     try { if (sessionStorage.getItem("guide_skip_" + key)) return; } catch (e) {}
@@ -4560,7 +4563,10 @@ PG.his = ["ประวัติการซื้อ", () => {
     const skipHtml = g.skip !== false ? '<button type="button" class="gd-skip" onclick="guideSkip()">ข้าม</button>' : "";
     ov.innerHTML = '<div class="gd-bubble live" style="left:' + (+g.x || 50) + '%;top:' + (+g.y || 68) + '%;width:' + (+g.w || 72) + '%;transform:translate(-50%,-50%) scale(' + (+g.scale || 1) + ')">' +
       imgHtml + '<div class="gd-txt">' + esc(g.text || "") + "</div>" + skipHtml + "</div>";
+    ov.style.zIndex = "2147483000";
+    ov.style.pointerEvents = "none";
     document.body.appendChild(ov);
+    ov.querySelectorAll(".gd-bubble").forEach(x => x.style.pointerEvents = "auto");
     const hideMs = (+g.hideAfter || 0) * 1000;
     if (hideMs > 0) setTimeout(() => { if (ov.parentNode) ov.remove(); }, hideMs);
   };
@@ -4573,6 +4579,7 @@ PG.his = ["ประวัติการซื้อ", () => {
   };
 
   const runGuidesForShop = async () => {
+    return; // ใช้ตัวแสดงตามหน้าด้านล่างแทน
     if (isAdm() || activeEditorOrderId || document.body.classList.contains("view")) return;
     if (tab && tab !== "shop" && tab !== "") return;
     await loadGuides();
@@ -4589,6 +4596,95 @@ PG.his = ["ประวัติการซื้อ", () => {
         setTimeout(() => showGuideItem(g), delay);
       }
     });
+  };
+
+  /* ---- แก้คำแนะนำบนหน้าจริง + แสดงตามหน้า ---- */
+  const curPage = () => document.getElementById("cce") ? "editor" : viewProdId ? "product" : (tab || "shop");
+  let lastPage = "", edit = null;
+  setInterval(async () => {
+    const pg = curPage();
+    if (edit || isAdm() || pg === lastPage) return;
+    lastPage = pg; hideGuideOverlay();
+    try { await loadGuides(); } catch (e) { return; }
+    guides.filter(g => g.on !== false && (g.page || "shop") === pg).forEach(g => {
+      const show = () => setTimeout(() => { if (curPage() === pg) showGuideItem(g); }, Math.max(0, +g.showAt || 0) * 1000);
+      if (g.trigger === "click") document.addEventListener("pointerdown", show, { capture: true, once: true });
+      else show();
+    });
+  }, 700);
+
+  const paintLive = () => {
+    document.querySelectorAll(".gd-live").forEach(el => el.remove());
+    edit.list.forEach((g, i) => {
+      if ((g.page || "shop") !== edit.page) return;
+      const el = document.createElement("div");
+      el.className = "gd-live";
+      el.style.cssText = "position:fixed;z-index:2147483100;transform:translate(-50%,-50%);touch-action:none;text-align:center;padding:8px;border-radius:14px;background:" + (g.text ? "#fff" : "transparent") + ";color:#111;border:2px dashed " + (i === edit.sel ? "#e5243b" : "#999") + ";left:" + (g.x || 50) + "%;top:" + (g.y || 40) + "%;width:" + (g.text ? (g.w || 72) + "%" : "auto");
+      el.style.transform += " scale(" + (g.scale || 1) + ")";
+      el.innerHTML = (g.img ? '<img src="' + esc(g.img) + '" draggable="false" style="max-width:90px;max-height:90px;display:block;margin:auto">' : "") + (g.text ? "<div>" + esc(g.text) + "</div>" : "");
+      el.onpointerdown = ev => {
+        ev.preventDefault(); edit.sel = i; el.setPointerCapture(ev.pointerId);
+        el.style.borderColor = "#e5243b"; fill();
+        el.onpointermove = m => {
+          g.x = Math.max(5, Math.min(95, m.clientX / innerWidth * 100));
+          g.y = Math.max(5, Math.min(95, m.clientY / innerHeight * 100));
+          el.style.left = g.x + "%"; el.style.top = g.y + "%";
+        };
+        el.onpointerup = () => { el.onpointermove = null; paintLive(); };
+      };
+      document.body.appendChild(el);
+    });
+  };
+  const fill = () => {
+    const g = edit.list[edit.sel];
+    $("#gl_text").value = g ? g.text || "" : "";
+    $("#gl_size").value = g ? g.scale || 1 : 1;
+  };
+  const go = pg => {
+    edit.page = pg; edit.sel = -1;
+    const ed0 = document.getElementById("cce"); if (ed0 && pg !== "editor") ed0.remove();
+    const p = products[0];
+    if (pg === "product" || pg === "editor") {
+      if (!p) return say("ยังไม่มีสินค้า");
+      if (pg === "editor") ccStart(p.id); else { goT("shop"); viewProdId = p.id; render(); }
+    } else { viewProdId = null; goT(pg); }
+    closeM(); fill(); paintLive();
+  };
+  const endLive = () => {
+    edit = null; lastPage = "";
+    document.querySelectorAll(".gd-live,#gl_bar").forEach(el => el.remove());
+    const ed0 = document.getElementById("cce"); if (ed0) ed0.remove();
+    viewProdId = null; goT("shop");
+  };
+  window.guideLive = async () => {
+    await loadGuides();
+    edit = { list: guides.map(g => ({ ...g })), page: "shop", sel: -1 };
+    const pages = [["shop", "หน้าร้าน"], ["product", "หน้าสินค้า"], ["editor", "หน้าแต่งเว็บ"], ...CT().filter(k => k !== "shop" && PG[k]).map(k => [k, PG[k][0]])];
+    const bar = document.createElement("div");
+    bar.id = "gl_bar";
+    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483200;background:var(--bg,#fff);border-top:2px solid var(--bd,#ddd);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))";
+    bar.innerHTML = '<select id="gl_page">' + pages.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("") + '</select><input id="gl_text" placeholder="พิมพ์ข้อความแนะนำ" style="font-size:16px"><input id="gl_size" type="range" min="0.5" max="2" step="0.05" value="1"><input id="gl_file" type="file" accept="image/*" hidden><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="b s sm" id="gl_add">+ ข้อความ</button><button class="b s sm" id="gl_st">+ สติกเกอร์</button><button class="b s sm" id="gl_del">ลบ</button><button class="b sm" id="gl_save">บันทึก</button><button class="b s sm" id="gl_x">ออก</button></div>';
+    document.body.appendChild(bar);
+    const add = o => {
+      edit.list.push({ text: "", img: "", x: 50, y: 40, w: 72, scale: 1, showAt: 0.5, hideAfter: 0, trigger: "enter", skip: true, on: true, page: edit.page, ...o });
+      edit.sel = edit.list.length - 1; fill(); paintLive();
+    };
+    $("#gl_page").onchange = e => go(e.target.value);
+    $("#gl_text").oninput = e => { const g = edit.list[edit.sel]; if (g) { g.text = e.target.value; paintLive(); } };
+    $("#gl_size").oninput = e => { const g = edit.list[edit.sel]; if (g) { g.scale = +e.target.value; paintLive(); } };
+    $("#gl_add").onclick = () => add({ text: "ข้อความแนะนำ" });
+    $("#gl_st").onclick = () => $("#gl_file").click();
+    $("#gl_file").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { add({ img: await pic(f, 240, true), skip: false }); } catch (x) { say("อัปโหลดรูปไม่สำเร็จ"); }
+      e.target.value = "";
+    };
+    $("#gl_del").onclick = () => { if (edit.sel < 0) return; edit.list.splice(edit.sel, 1); edit.sel = -1; fill(); paintLive(); };
+    $("#gl_save").onclick = async () => {
+      try { guides.splice(0, guides.length, ...edit.list); await saveGuides(); say("บันทึกแล้ว", 1); } catch (x) { say(ERR(x)); }
+    };
+    $("#gl_x").onclick = endLive;
+    go("shop");
   };
 
   const rGuide = window.render;
@@ -4627,17 +4723,17 @@ PG.his = ["ประวัติการซื้อ", () => {
     return msgs.filter(x => (who === "admin" ? x.from !== "admin" : x.from === "admin") && x.at > (seen[x.u] || 0));
   };
   const paint = () => {
-    const b = document.getElementById("cb"); if (!b) return;
+    const b = document.getElementById("cb"), r = b && b.getBoundingClientRect();
+    let d = document.getElementById("nbadge");
     const n = unread().length;
-    let d = b.querySelector(".nbadge");
-    if (!n) { if (d) d.remove(); return; }
+    if (!n || !r || !r.width) { if (d) d.remove(); return; }
     if (!d) {
-      d = document.createElement("span"); d.className = "nbadge";
-      d.style.cssText = "position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#e5243b;color:#fff;font:600 12px/22px system-ui;text-align:center;pointer-events:none";
-      b.appendChild(d);
+      d = document.createElement("span"); d.id = "nbadge";
+      d.style.cssText = "position:fixed;z-index:2147483000;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;border-radius:13px;background:#ff3b30;border:2px solid #fff;color:#fff;font:700 13px/22px system-ui;text-align:center;pointer-events:none";
+      document.body.appendChild(d);
     }
-    const t = n > 99 ? "99+" : String(n);
-    if (d.textContent !== t) d.textContent = t;
+    d.textContent = n > 99 ? "99+" : String(n);
+    d.style.left = (r.right - 24) + "px"; d.style.top = (r.top - 4) + "px";
   };
   const watch = () => {
     const k = meKey(); if (k === who) return;
@@ -4684,3 +4780,21 @@ PG.his = ["ประวัติการซื้อ", () => {
   setInterval(checkCredit, 60000);
   setInterval(() => { watch(); paint(); }, 1500);
 })();
+
+/* ===== เลือกไฟล์โค้ดมาใส่ช่องวางโค้ด ===== */
+setInterval(() => {
+  document.querySelectorAll("textarea.code-area, #ct_code").forEach(t => {
+    if (t.dataset.pick) return;
+    t.dataset.pick = 1;
+    const f = document.createElement("input");
+    f.type = "file"; f.accept = ".html,.htm,.txt,.js,.css,text/*";
+    f.onchange = async () => {
+      if (!f.files[0]) return;
+      t.value = await f.files[0].text();
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+      say("ใส่โค้ดจากไฟล์แล้ว", 1);
+    };
+    const at = t.closest(".ed") || t;
+    at.parentNode.insertBefore(f, at);
+  });
+}, 700);
