@@ -2801,7 +2801,7 @@ if(window.CCLINK){parent.postMessage({cc:1,k:m.dataset.i,link:1},"*");return}var
 f.onchange=function(){if(f.files[0])parent.postMessage({cc:1,k:m.dataset.i,file:f.files[0]},"*")};f.click();
 },true);
 document.addEventListener("input",function(e){var t=e.target.closest("[data-k]");if(t)parent.postMessage({cc:1,k:t.dataset.k,v:t.innerText},"*")});
-addEventListener("message",function(e){var d=e.data;if(!d)return;if("arm" in d)window.CCARM=d.arm;if(d.drop){var m=document.elementsFromPoint(d.x,d.y).map(function(x){return x.closest("[data-i]")}).filter(Boolean)[0];parent.postMessage(m?{cc:1,k:m.dataset.i,put:d.st}:{cc:1,miss:1},"*")}});
+addEventListener("message",function(e){var d=e.data;if(!d)return;if("arm" in d)window.CCARM=d.arm;if(d.stkDone&&window.STKP){window.STKP();window.STKP=null}if(d.drop){var m=document.elementsFromPoint(d.x,d.y).map(function(x){return x.closest("[data-i]")}).filter(Boolean)[0];parent.postMessage(m?{cc:1,k:m.dataset.i,put:d.st}:{cc:1,miss:1},"*")}});
 window.CCNEW={};addEventListener("message",function(e){var d=e.data,u=d.url+"#cck-"+d.k;window.CCNEW[d.k]=u;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){x.dataset.done=1;if(x.tagName=="IMG")x.src=u;else x.style.backgroundImage="url("+u+")"})});
 <\/script>`;
 
@@ -3035,6 +3035,61 @@ window.ccFile = async (k, inp) => {
 window.ccClose = () => { closeM(); draw(); };
 
 /* สติกเกอร์ในร้าน → ช่องรูปของสินค้า */
+const stkCache = new Map();
+function stkImg(x) {
+  if (x.kind !== "video" && x.kind !== "frames") return Promise.resolve(x.url);
+  if (!stkCache.has(x.url)) {
+    const job = x.kind === "video" ? stkVideo(x) : new Promise((ok, no) => {
+      const i = new Image();
+      i.onload = () => ok(stkSvg(x.url, i.naturalHeight, +x.n, +x.ms));
+      i.onerror = no; i.src = x.url;
+    });
+    job.catch(() => stkCache.delete(x.url));
+    stkCache.set(x.url, job);
+  }
+  return stkCache.get(x.url);
+}
+/* แถบเฟรมเรียงแนวนอน → รูป SVG ที่ขยับเอง ใช้ในช่องรูปได้ */
+function stkSvg(url, size, n, ms) {
+  const xs = Array.from({ length: n }, (_, i) => -i * size).join(";");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><svg width="${size}" height="${size}"><image href="${url.replace(/&/g, "&amp;")}" width="${n * size}" height="${size}"><animate attributeName="x" values="${xs}" dur="${n * ms}ms" calcMode="discrete" repeatCount="indefinite"/></image></svg></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg).replace(/[()']/g, c => "%" + c.charCodeAt(0).toString(16));
+}
+async function stkVideo(x) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  if (!x.url.startsWith("data:")) v.crossOrigin = "anonymous";
+  const src = x.url.startsWith("data:") ? URL.createObjectURL(await (await fetch(x.url)).blob()) : x.url;
+  const wait = ev => new Promise((ok, no) => {
+    const t = setTimeout(no, 6000);
+    v.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true });
+  });
+  const ready = wait("loadeddata");
+  v.src = src; v.load();
+  v.play().then(() => v.pause()).catch(() => {});
+  await ready;
+  v.pause();
+  const dur = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 4) : 1;
+  const n = 10, size = 180, k = size / Math.max(v.videoWidth, v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+  const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+  c.width = n * size; c.height = size;
+  let key;
+  for (let i = 0; i < n; i++) {
+    const done = wait("seeked");
+    v.currentTime = dur * (i + .5) / n;
+    await done;
+    g.drawImage(v, i * size + (size - w) / 2, (size - h) / 2, w, h);
+    if (x.key) {
+      const x0 = Math.ceil(i * size + (size - w) / 2), y0 = Math.ceil((size - h) / 2);
+      const im = g.getImageData(x0, y0, Math.floor(w) - 1, Math.floor(h) - 1), p = im.data;
+      key = key || [p[0], p[1], p[2]];
+      for (let j = 0; j < p.length; j += 4) if (Math.abs(p[j] - key[0]) + Math.abs(p[j + 1] - key[1]) + Math.abs(p[j + 2] - key[2]) < 90) p[j + 3] = 0;
+      g.putImageData(im, x0, y0);
+    }
+  }
+  if (src !== x.url) URL.revokeObjectURL(src);
+  return stkSvg(c.toDataURL("image/png"), size, n, Math.round(dur * 1000 / n));
+}
 let stkArmed = "";
 function stkArm(url) {
   stkArmed = url;
@@ -3044,14 +3099,14 @@ function stkArm(url) {
 async function stkTray() {
   stkArmed = "";
   if (ed.p.imgMode === "link" || !(ed.code.match(RX) || []).some(t => /IMG/i.test(t))) return;
-  const list = await window.decoStickers(), box = $("#cce .stray"), frame = $("#cce iframe.main");
+  const list = await window.stkAll(), box = $("#cce .stray"), frame = $("#cce iframe.main");
   if (!list.length || !box || box.childElementCount) return;
   box.hidden = false;
   box.innerHTML = '<div class="mu">ลากสติกเกอร์ไปวางบนกรอบรูป หรือแตะสติกเกอร์แล้วแตะกรอบรูป</div><div class="srow"></div>';
   frame.addEventListener("load", () => stkArmed && stkArm(stkArmed));
   list.forEach(x => {
     const img = new Image();
-    img.src = x.url; img.alt = "สติกเกอร์"; img.draggable = false;
+    stkImg(x).then(u => { img.src = u; }).catch(() => img.remove()); img.alt = "สติกเกอร์"; img.draggable = false;
     let start, ghost;
     const end = () => { ghost?.remove(); ghost = start = null; };
     img.onpointerdown = e => { start = [e.clientX, e.clientY]; img.setPointerCapture(e.pointerId); };
@@ -3080,16 +3135,16 @@ async function stkTray() {
 window.stkRow = async (el, mode, slot) => {
   const row = el.querySelector(".srow");
   if (!el.open || row.childElementCount) return;
-  const list = await window.decoStickers();
+  const list = await window.stkAll();
   if (row.childElementCount) return;
   if (!list.length) return void (row.textContent = "ยังไม่มีสติกเกอร์ในร้าน");
   list.forEach(x => {
     const img = new Image();
-    img.src = x.url; img.alt = "สติกเกอร์";
+    stkImg(x).then(u => { img.src = u; }).catch(() => img.remove()); img.alt = "สติกเกอร์";
     img.onclick = () => {
-      if (mode === "cc") ed.v[slot] = x.url;
+      if (mode === "cc") ed.v[slot] = img.src;
       else {
-        window.rtPickAsset(slot, x.url);
+        window.rtPickAsset(slot, img.src);
         const u = $("#rt_imgu_" + slot); if (u) u.value = "";
       }
       say("ใส่สติกเกอร์แล้ว", 1);
@@ -3112,6 +3167,10 @@ addEventListener("message", async e => {
   const f = $("#cce iframe.main"), d = e.data;
   if (!ed || !f || e.source !== f.contentWindow || !d || !d.cc) return;
   if (d.miss) return say("ลากไปวางตรงกรอบรูปนะ");
+  if (d.st) {
+    try { d.put = await stkImg(d.st); } catch (x) { return say("สติกเกอร์ตัวนี้แปลงไม่สำเร็จ"); }
+    f.contentWindow.postMessage({ stkDone: 1 }, "*");
+  }
   if (d.put) {
     ed.v[d.k] = d.put; stkArm("");
     f.contentWindow.postMessage({ k: d.k, url: d.put }, "*");
@@ -3810,8 +3869,8 @@ var p;w.onpointerdown=function(e){p=[e.clientX,e.clientY,s.x,s.y];w.setPointerCa
 w.onpointermove=function(e){if(!p)return;s.x=p[2]+(e.clientX-p[0])/innerWidth*100;s.y=p[3]+(e.clientY-p[1])/innerHeight*100;s.x=Math.max(0,Math.min(92,s.x));s.y=Math.max(0,Math.min(92,s.y));put()};
 w.onpointercancel=function(){p=null;send()};
 w.onpointerup=function(e){var moved=p&&Math.abs(e.clientX-p[0])+Math.abs(e.clientY-p[1])>8;p=null;
-var m=moved&&s.kind!="video"&&s.kind!="frames"&&document.elementsFromPoint(e.clientX,e.clientY).map(function(x){return x.closest("[data-i]")}).filter(Boolean)[0];
-if(m){d.st.splice(d.st.indexOf(s),1);w.remove();parent.postMessage({cc:1,k:m.dataset.i,put:s.url},"*")}send()}})})(${JSON.stringify(d).replace(/</g, "\\u003c")},${!!edit})`;
+var m=moved&&document.elementsFromPoint(e.clientX,e.clientY).map(function(x){return x.closest("[data-i]")}).filter(Boolean)[0];
+if(m){window.STKP=function(){d.st.splice(d.st.indexOf(s),1);w.remove();send()};parent.postMessage({cc:1,k:m.dataset.i,st:s},"*")}send()}})})(${JSON.stringify(d).replace(/</g, "\\u003c")},${!!edit})`;
   const tag = "<script>" + js + "<\/script>", i = html.lastIndexOf("</body>");
   return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
 }
@@ -3853,6 +3912,7 @@ function decoApply(type, url, kind, key, n, ms) {
   }
   decoPut(d); ccClose(); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
+window.stkAll = async () => { await decoLoad(); return (decos || []).filter(x => x.type === "st"); };
 window.decoStickers = async () => { await decoLoad(); return (decos || []).filter(x => x.type === "st" && x.kind !== "video" && x.kind !== "frames"); };
 window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key, x.n, x.ms); };
 window.decoUp = async (type, inp) => {
