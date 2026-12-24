@@ -1704,6 +1704,7 @@ function realtimeTplPageUI() {
         <input id="rt_imgu_${i}" value="${esc(safeUrl(curImg) ? curImg : "")}" placeholder="${esc(im.example || "หรือวางลิงก์รูป https://...")}" oninput="rtSetImgUrl(${i},this.value)">
         <div id="rt_img_prev_${i}" class="img-preview-row">${curImg ? `<img src="${esc(curImg)}"><button type="button" class="b d sm" onclick="rtClearImg(${i})">ลบรูป</button>` : ""}</div>
         ${assetPick}
+        <details ontoggle="stkRow(this,'rt',${i})"><summary class="mu">ใช้สติกเกอร์ในร้าน</summary><div class="srow"></div></details>
       </div>`;
     }
     tabs.push(["img", "รูปภาพ", iHtml]);
@@ -2795,10 +2796,12 @@ document.addEventListener("click",function(e){
 var t=e.target.closest("[data-k]"),m=e.target.closest("[data-i]");
 if(!t&&!m)return;e.preventDefault();e.stopPropagation();
 if(t){t.focus();return}
+if(window.CCARM){parent.postMessage({cc:1,k:m.dataset.i,put:window.CCARM},"*");return}
 if(window.CCLINK){parent.postMessage({cc:1,k:m.dataset.i,link:1},"*");return}var f=document.createElement("input");f.type="file";f.accept="image/*";
 f.onchange=function(){if(f.files[0])parent.postMessage({cc:1,k:m.dataset.i,file:f.files[0]},"*")};f.click();
 },true);
 document.addEventListener("input",function(e){var t=e.target.closest("[data-k]");if(t)parent.postMessage({cc:1,k:t.dataset.k,v:t.innerText},"*")});
+addEventListener("message",function(e){var d=e.data;if(!d)return;if("arm" in d)window.CCARM=d.arm;if(d.drop){var m=document.elementsFromPoint(d.x,d.y).map(function(x){return x.closest("[data-i]")}).filter(Boolean)[0];parent.postMessage(m?{cc:1,k:m.dataset.i,put:d.st}:{cc:1,miss:1},"*")}});
 window.CCNEW={};addEventListener("message",function(e){var d=e.data,u=d.url+"#cck-"+d.k;window.CCNEW[d.k]=u;document.querySelectorAll('[data-i="'+d.k+'"]').forEach(function(x){x.dataset.done=1;if(x.tagName=="IMG")x.src=u;else x.style.backgroundImage="url("+u+")"})});
 <\/script>`;
 
@@ -2874,8 +2877,10 @@ function draw() {
   el.innerHTML = `<div class="top"><button class="b s sm" onclick="ccBack()">← กลับ</button><b style="flex:1;font-size:13px">ขั้น ${one ? 1 : 2}/3 · ${one ? "อนิเมชั่น" : "แต่งเว็บ"}</b>${one ? "" : `<label class="mu" style="display:flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" style="width:auto" ${ed.rm ? "checked" : ""} onchange="ccRm(this.checked)">ลบพื้นหลังรูป</label><button class="b s sm" onclick="ccMore()">เพิ่มเติม</button>`}</div>
     ${one ? `<div class="anim">${animBoxHtml({ pid: ed.p.id })}</div>` : ""}
     <iframe class="main" sandbox="allow-scripts"></iframe>
+    <div class="stray" hidden></div>
     <div class="bot">${one ? '<button class="b s" onclick="ccStep(2);decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b" onclick="ccStep(2)">ถัดไป</button>' : '<button class="b s" onclick="ccMore()">เพลง/วิดีโอ/อื่นๆ</button><button class="b s" onclick="addOpen()">+ สินค้าเสริม</button><button class="b s" onclick="decoOpen()">พื้นหลัง/สติกเกอร์</button><button class="b s" onclick="ccPreview()">ดูตัวอย่าง</button><button class="b" onclick="ccDone()">เสร็จแล้ว</button>'}</div>`;
   el.querySelector("iframe.main").srcdoc = one ? injectAnim(build(false, true)) : (decoPid = ed.p.id, decoInject(build(true), true));
+  if (!one) stkTray();
 }
 
 window.ccStart = async id => {
@@ -3028,12 +3033,76 @@ window.ccFile = async (k, inp) => {
   try { ed.v[k] = await pic(inp.files[0], 600); say("ใส่รูปแล้ว", 1); } catch (e) { say(ERR(e)); }
 };
 window.ccClose = () => { closeM(); draw(); };
+
+/* สติกเกอร์ในร้าน → ช่องรูปของสินค้า */
+let stkArmed = "";
+function stkArm(url) {
+  stkArmed = url;
+  $("#cce iframe.main")?.contentWindow.postMessage({ arm: url }, "*");
+  document.querySelectorAll("#cce .stray img").forEach(i => i.classList.toggle("on", i.src === url));
+}
+async function stkTray() {
+  stkArmed = "";
+  if (ed.p.imgMode === "link" || !(ed.code.match(RX) || []).some(t => /IMG/i.test(t))) return;
+  const list = await window.decoStickers(), box = $("#cce .stray"), frame = $("#cce iframe.main");
+  if (!list.length || !box || box.childElementCount) return;
+  box.hidden = false;
+  box.innerHTML = '<div class="mu">ลากสติกเกอร์ไปวางบนกรอบรูป หรือแตะสติกเกอร์แล้วแตะกรอบรูป</div><div class="srow"></div>';
+  frame.addEventListener("load", () => stkArmed && stkArm(stkArmed));
+  list.forEach(x => {
+    const img = new Image();
+    img.src = x.url; img.alt = "สติกเกอร์"; img.draggable = false;
+    let start, ghost;
+    const end = () => { ghost?.remove(); ghost = start = null; };
+    img.onpointerdown = e => { start = [e.clientX, e.clientY]; img.setPointerCapture(e.pointerId); };
+    img.onpointermove = e => {
+      if (!start) return;
+      if (!ghost) {
+        if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 8) return;
+        ghost = img.cloneNode(); ghost.className = "sghost"; document.body.appendChild(ghost);
+      }
+      ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px";
+    };
+    img.onpointerup = e => {
+      if (!start) return;
+      if (!ghost) stkArm(stkArmed === img.src ? "" : img.src);
+      else {
+        const r = frame.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+        if (px >= 0 && py >= 0 && px <= r.width && py <= r.height) frame.contentWindow.postMessage({ drop: 1, x: px, y: py, st: img.src }, "*");
+      }
+      end();
+    };
+    img.onpointercancel = end;
+    box.lastChild.appendChild(img);
+  });
+}
+/* ช่องอัปโหลดแบบฟอร์ม: แตะสติกเกอร์เพื่อใส่ */
+window.stkRow = async (el, mode, slot) => {
+  const row = el.querySelector(".srow");
+  if (!el.open || row.childElementCount) return;
+  const list = await window.decoStickers();
+  if (row.childElementCount) return;
+  if (!list.length) return void (row.textContent = "ยังไม่มีสติกเกอร์ในร้าน");
+  list.forEach(x => {
+    const img = new Image();
+    img.src = x.url; img.alt = "สติกเกอร์";
+    img.onclick = () => {
+      if (mode === "cc") ed.v[slot] = x.url;
+      else {
+        window.rtPickAsset(slot, x.url);
+        const u = $("#rt_imgu_" + slot); if (u) u.value = "";
+      }
+      say("ใส่สติกเกอร์แล้ว", 1);
+    };
+    row.appendChild(img);
+  });
+};
 window.ccMore = () => {
   const seen = new Map();
   ed.code.replace(RX, (m, k, n) => { if (allowed(k)) seen.set(key(k, n), [k.toUpperCase(), n || 1]); return m; });
   const rows = [...seen].map(([k, [K, n]]) => {
     const mm = metaOf(K, n); const label = `<label class="mu">${esc(mm.label || NAME[K] + " " + n)}</label>${mm.note ? `<div class="fld-note">${esc(mm.note)}</div>` : ""}`;
-    if (K === "IMG" && ed.p.imgMode !== "link") return label + `<input type="file" accept="image/*" onchange="ccFile('${k}',this)">`;
+    if (K === "IMG" && ed.p.imgMode !== "link") return label + `<input type="file" accept="image/*" onchange="ccFile('${k}',this)"><details ontoggle="stkRow(this,'cc','${k}')"><summary class="mu">ใช้สติกเกอร์ในร้าน</summary><div class="srow"></div></details>`;
     return label + `<input ${K === "COLOR" ? 'type="color"' : ""} value="${esc(ed.v[k] || (K === "COLOR" ? "#0f766e" : ""))}" oninput="ccSet('${k}',this.value)">`;
   }).join("");
   modal(`${rows || '<div class="mu">ไม่มีช่องให้แต่ง</div>'}<button class="b f" onclick="ccClose()">ตกลง</button>`);
@@ -3042,6 +3111,12 @@ window.ccMore = () => {
 addEventListener("message", async e => {
   const f = $("#cce iframe.main"), d = e.data;
   if (!ed || !f || e.source !== f.contentWindow || !d || !d.cc) return;
+  if (d.miss) return say("ลากไปวางตรงกรอบรูปนะ");
+  if (d.put) {
+    ed.v[d.k] = d.put; stkArm("");
+    f.contentWindow.postMessage({ k: d.k, url: d.put }, "*");
+    return say("ใส่สติกเกอร์แล้ว", 1);
+  }
   if (d.link) return ccLink(d.k);
   if (d.file) {
     try {
@@ -3748,12 +3823,23 @@ window.favToggle = (id, btn) => {
   LS.set("deco_fav", JSON.stringify(on ? [...f, id] : f.filter(x => x !== id)));
   btn.textContent = on ? "❤️" : "🤍";
 };
+let decoTabNow = "bg";
+window.decoTab = t => {
+  decoTabNow = t;
+  document.querySelectorAll("[data-dtab]").forEach(b => b.classList.toggle("s", b.dataset.dtab !== t));
+  document.querySelectorAll("[data-dpane]").forEach(p => p.hidden = !p.dataset.dpane.split(" ").includes(t));
+};
 window.decoOpen = async () => {
   await decoLoad();
   const fav = favGet();
   const list = (t, anim) => (decos || []).filter(x => x.type === t && (anim === undefined || isAnim(x) === anim)).sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(x => `<div class="fw"><button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button><button class="fh" aria-label="ถูกใจ" onclick="favToggle('${x.id}',this)">${fav.includes(x.id) ? "❤️" : "🤍"}</button></div>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
-  modal(`<h3>พื้นหลัง</h3><div class="dg">${list("bg")}</div><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s" onclick="decoUse('')">เอาพื้นหลังออก</button>
-<h3>สติกเกอร์รูปนิ่ง</h3><div class="dg">${list("st", false)}</div><h3>สติกเกอร์เคลื่อนไหว</h3><div class="dg">${list("st", true)}</div><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label><button class="b f" onclick="ccClose()">เสร็จ</button>`);
+  const tab = (t, name) => `<button class="b sm" data-dtab="${t}" onclick="decoTab('${t}')">${name}</button>`;
+  modal(`<div class="dhead">${tab("bg", "พื้นหลัง")}${tab("st", "สติกเกอร์")}${tab("anim", "สติกเกอร์ขยับ")}<button class="b s sm dclose" onclick="ccClose()">เสร็จ</button></div>
+<div data-dpane="bg"><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s sm" onclick="decoUse('')">เอาพื้นหลังออก</button><div class="dg">${list("bg")}</div></div>
+<div data-dpane="st anim"><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label></div>
+<div data-dpane="st"><div class="dg">${list("st", false)}</div></div>
+<div data-dpane="anim"><div class="dg">${list("st", true)}</div></div>`);
+  decoTab(decoTabNow);
 };
 function decoApply(type, url, kind, key, n, ms) {
   const d = decoGet();
