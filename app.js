@@ -2782,6 +2782,7 @@ window.sendSlip = async function () {
 /* ===== หน้าแตะแต่งเว็บ ===== */
 (() => {
 let ed = null;
+window.ccEdPid = () => (ed ? ed.p.id : "");
 const RX = /\{\{\s*(TITLE|TEXT|IMG|VIDEO|MUSIC|LINK|COLOR)(?:_(\d+))?\s*\}\}/gi;
 const NAME = { TITLE: "หัวข้อ", TEXT: "ข้อความ", IMG: "รูป", VIDEO: "ลิงก์วิดีโอ", MUSIC: "ลิงก์เพลง", LINK: "ลิงก์", COLOR: "สีธีม" };
 const key = (k, n) => k.toUpperCase() + "_" + (n || 1);
@@ -4646,24 +4647,36 @@ PG.his = ["ประวัติการซื้อ", () => {
   /* ---- คำแนะนำ: ข้อความล้วน สติกเกอร์ ลิงก์ และเล่นเป็นช็อต ---- */
   const curPage = () => document.getElementById("cce") ? "editor" : viewProdId ? "product" : (tab || "shop");
   let lastPage = "", edit = null, run = 0;
+  const seen = new WeakSet(); // คำแนะนำที่ลูกค้าเห็นแล้ว (ล้างเองเมื่อเข้าเว็บใหม่)
   const shotOf = g => +g.shot || 1;
-  const curPid = () => (document.getElementById("cce") ? ed && ed.p.id : viewProdId) || "";
+  const curPid = () => (document.getElementById("cce") ? window.ccEdPid() : viewProdId) || "";
   const fits = (g, id) => !(g.pids && g.pids.length) || !id || g.pids.includes(id);
   const href = u => { u = String(u || "").trim(); return !u ? "" : /^https?:\/\//i.test(u) ? u : /^[\w-]+(\.[\w-]+)+([\/?#].*)?$/.test(u) ? "https://" + u : ""; };
+  const igBox = g => {
+    const c = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#111111";
+    const base = "display:inline-block;padding:4px 12px;border-radius:10px;";
+    return g.style === "white" ? base + "background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15)" : g.style === "color" ? base + "background:" + c : g.style === "glass" ? base + "background:rgba(0,0,0,.5)" : "";
+  };
+  const textColor = g => {
+    const c = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#111111";
+    if (g.style === "glass") return "#ffffff";
+    if (g.style !== "color") return c;
+    return parseInt(c.slice(1, 3), 16) * .299 + parseInt(c.slice(3, 5), 16) * .587 + parseInt(c.slice(5), 16) * .114 > 160 ? "#111111" : "#ffffff";
+  };
   const makeItem = (g, cls) => {
     const el = document.createElement("div");
     el.className = cls;
     const stuck = curPage() !== "editor";
     const top = !stuck ? (g.y || 40) + "%" : (g.py != null ? g.py : (g.y || 40) / 100 * innerHeight) + "px";
-    el.style.cssText = "position:" + (stuck ? "absolute" : "fixed") + ";z-index:2147483100;box-sizing:border-box;text-align:center;width:max-content;max-width:" + (g.w || 80) + "vw;left:" + (g.x || 50) + "%;top:" + top + ";transform:translate(-50%,-50%) scale(" + (g.scale || 1) + ")";
-    const paint = g.rain ? "background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de);-webkit-background-clip:text;background-clip:text;color:transparent" : "color:" + (/^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#111111") + ";text-shadow:" + (g.glow ? "0 0 6px #fff,0 0 12px #ffd54a" : "none");
-    const inner = (g.img ? '<img src="' + esc(g.img) + '" draggable="false" style="max-width:110px;max-height:110px;display:block;margin:auto">' : "") +
-      (g.text ? '<div style="font-size:20px;line-height:1.5;white-space:pre-wrap;font-weight:' + (g.bold ? 800 : 500) + ";" + paint + (href(g.url) ? ";text-decoration:underline" : "") + '">' + esc(g.text) + "</div>" : "");
+    el.style.cssText = "position:" + (stuck ? "absolute" : "fixed") + ";z-index:2147483100;box-sizing:border-box;text-align:center;width:max-content;max-width:" + (g.w || 80) + "vw;left:" + (g.x || 50) + "%;top:" + top + ";transform:translate(-50%,-50%) scale(" + (g.scale || 1) + ") rotate(" + (g.tilt === "auto" ? ((g.x || 50) < 50 ? -10 : 10) : (+g.rot || 0)) + "deg)";
+    const paint = g.rain && g.style !== "color" && g.style !== "glass" ? "background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de);-webkit-background-clip:text;background-clip:text;color:transparent" : "color:" + textColor(g) + ";text-shadow:" + (g.glow ? "0 0 6px #fff,0 0 12px #ffd54a" : "none");
+    const inner = (g.img ? '<img src="' + esc(g.img) + '" draggable="false" style="max-width:110px;max-height:110px;display:block;margin:auto' + (g.flip ? ";transform:scaleX(-1)" : "") + '">' : "") +
+      (g.text ? '<div style="' + igBox(g) + '"><div style="font-size:20px;line-height:1.5;white-space:pre-wrap;font-weight:' + (g.bold ? 800 : 500) + ";" + paint + (href(g.url) ? ";text-decoration:underline" : "") + '">' + esc(g.text) + "</div></div>" : "");
     el.innerHTML = cls === "gd-shot" && href(g.url) ? '<a href="' + esc(href(g.url)) + '" target="_blank" rel="noopener" style="display:block;color:inherit">' + inner + "</a>" : inner;
     return el;
   };
   const clearShots = () => { run++; document.querySelectorAll(".gd-shot,#gd_nav").forEach(el => el.remove()); };
-  const showShots = list => {
+  const showShots = (list, once) => {
     clearShots();
     const me0 = run, nums = [...new Set(list.map(shotOf))].sort((a, b) => a - b);
     const step = n => {
@@ -4672,11 +4685,14 @@ PG.his = ["ประวัติการซื้อ", () => {
       list.filter(g => shotOf(g) === nums[n]).forEach(g => setTimeout(() => {
         if (me0 !== run || nav.parentNode === null) return;
         const el = makeItem(g, "gd-shot"); document.body.appendChild(el);
+        if (once) list.forEach(x => seen.add(x));
+        el.style.cursor = "pointer";
+        el.addEventListener("click", () => setTimeout(clearShots, 0)); // แตะแล้วหายทั้งชุด
         if (+g.hideAfter > 0) setTimeout(() => el.remove(), g.hideAfter * 1000);
       }, Math.max(0, +g.showAt || 0) * 1000));
       const nav = document.createElement("div");
       nav.id = "gd_nav";
-      nav.style.cssText = "position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483150;display:flex;gap:6px";
+      nav.style.cssText = "position:fixed;left:12px;bottom:calc(" + (curPage() === "editor" ? 84 : 12) + "px + env(safe-area-inset-bottom,0px));z-index:2147483150;display:flex;gap:6px";
       const plain = "background:none;border:0;padding:10px 6px;font:500 15px inherit;font-family:inherit;text-decoration:underline;text-underline-offset:4px;color:inherit;text-shadow:0 0 4px var(--bg,#fff)";
       nav.innerHTML = '<button style="' + plain + '">' + (n < nums.length - 1 ? "ถัดไป " + (n + 1) + "/" + nums.length : "เข้าใจแล้ว") + '</button><button style="' + plain + ';opacity:.55">ข้าม</button>';
       nav.children[0].onclick = () => step(n + 1);
@@ -4697,8 +4713,8 @@ PG.his = ["ประวัติการซื้อ", () => {
     if (edit || isAdm() || key === lastPage) return;
     lastPage = key; clearShots();
     try { await loadGuides(); } catch (e) { return; }
-    const list = guides.filter(g => g.on !== false && (g.page || "shop") === pg && fits(g, id));
-    if (list.length && curPage() === pg) showShots(list);
+    const list = guides.filter(g => g.on !== false && (g.page || "shop") === pg && fits(g, id) && !seen.has(g));
+    if (list.length && curPage() === pg) showShots(list, true);
   }, 700);
 
   const paintLive = () => {
@@ -4726,7 +4742,9 @@ PG.his = ["ประวัติการซื้อ", () => {
     const g = edit.list[edit.sel] || {};
     $("#gl_text").value = g.text || ""; $("#gl_url").value = g.url || "";
     document.querySelectorAll(".gl_p").forEach(c => c.checked = (g.pids || []).includes(c.value)); $("#gl_size").value = g.scale || 1; $("#gl_color").value = g.color || "#111111";
-    ["rain", "bold", "glow"].forEach(k => $("#gl_" + k).checked = !!g[k]);
+    ["rain", "bold", "glow", "flip"].forEach(k => $("#gl_" + k).checked = !!g[k]);
+    $("#gl_in").value = g.showAt || 0; $("#gl_out").value = g.hideAfter || 0;
+    $("#gl_style").value = g.style || ""; $("#gl_tilt").value = g.tilt || ""; $("#gl_rot").value = g.rot || 0;
   };
   const go = pg => {
     edit.page = pg; edit.sel = -1;
@@ -4757,6 +4775,10 @@ PG.his = ["ประวัติการซื้อ", () => {
       row + 'ดูบนสินค้า <select id="gl_prod">' + products.map(p => '<option value="' + p.id + '">' + esc(p.name) + "</option>").join("") + '</select></div><details><summary>ใช้กับสินค้าไหน (ไม่ติ๊ก = ทุกสินค้า)</summary>' + products.map(p => '<label style="display:block"><input class="gl_p" type="checkbox" value="' + p.id + '"> ' + esc(p.name) + "</label>").join("") + "</details>" +
       '<textarea id="gl_text" rows="2" placeholder="ข้อความแนะนำ" style="font-size:16px;width:100%"></textarea><input id="gl_url" placeholder="ลิงก์เว็บ (ไม่ใส่ก็ได้)" style="font-size:16px;width:100%">' +
       row + 'สี <input id="gl_color" type="color"><label><input id="gl_rain" type="checkbox"> สีรุ้ง</label><label><input id="gl_bold" type="checkbox"> หนา</label><label><input id="gl_glow" type="checkbox"> เรืองแสง</label></div><input id="gl_size" type="range" min="0.5" max="2.5" step="0.05" style="width:100%">' +
+      row + 'โชว์หลัง <input id="gl_in" type="number" inputmode="decimal" min="0" step="0.5" style="width:80px;font-size:16px"> วิ · ค้างไว้ <input id="gl_out" type="number" inputmode="decimal" min="0" step="0.5" style="width:80px;font-size:16px"> วิ (0 = จนกว่าจะแตะ)</div>' +
+      row + 'แบบข้อความ <select id="gl_style"><option value="">ธรรมดา</option><option value="white">IG พื้นขาว</option><option value="color">IG พื้นสี</option><option value="glass">IG พื้นดำใส</option></select></div>' +
+      row + 'การเอียง <select id="gl_tilt"><option value="">หมุนเอง</option><option value="auto">เอียงตามฝั่งซ้าย/ขวา</option></select><label><input id="gl_flip" type="checkbox"> กลับด้านรูป</label></div>' +
+      'หมุน <input id="gl_rot" type="range" min="-180" max="180" step="1" style="width:100%">' +
       row + '<button class="b s sm" id="gl_add">+ ข้อความ</button><button class="b s sm" id="gl_lib">+ สติกเกอร์ในร้าน</button><button class="b s sm" id="gl_up">+ อัปโหลด</button><button class="b s sm" id="gl_cut">ลบพื้นหลัง</button><button class="b s sm" id="gl_del">ลบ</button></div><div id="gl_stk" style="display:flex;gap:8px;overflow-x:auto"></div><input id="gl_file" type="file" accept="image/*" hidden></div>';
     document.body.appendChild(bar);
     const add = o => {
@@ -4770,8 +4792,13 @@ PG.his = ["ประวัติการซื้อ", () => {
     document.querySelectorAll(".gl_p").forEach(c => c.onchange = () => set("pids", [...document.querySelectorAll(".gl_p:checked")].map(x => x.value)));
     $("#gl_shot").onchange = e => { edit.shot = +e.target.value; edit.sel = -1; fill(); paintLive(); };
     ["text", "url", "color"].forEach(k => $("#gl_" + k).oninput = e => set(k, e.target.value));
-    ["rain", "bold", "glow"].forEach(k => $("#gl_" + k).onchange = e => set(k, e.target.checked));
+    ["rain", "bold", "glow", "flip"].forEach(k => $("#gl_" + k).onchange = e => set(k, e.target.checked));
     $("#gl_size").oninput = e => set("scale", +e.target.value);
+    $("#gl_in").oninput = e => set("showAt", Math.max(0, +e.target.value || 0));
+    $("#gl_out").oninput = e => set("hideAfter", Math.max(0, +e.target.value || 0));
+    $("#gl_style").onchange = e => set("style", e.target.value);
+    $("#gl_tilt").onchange = e => set("tilt", e.target.value);
+    $("#gl_rot").oninput = e => { $("#gl_tilt").value = ""; set("tilt", ""); set("rot", +e.target.value); };
     $("#gl_add").onclick = () => add({ text: "ข้อความแนะนำ" });
     $("#gl_lib").onclick = async () => {
       const box = $("#gl_stk"), list = await window.decoStickers();
