@@ -2913,17 +2913,21 @@ window.ccSetLink = k => {
   const f = $("#cce iframe.main"); if (f) f.contentWindow.postMessage({ k, url: u }, "*");
 };
 /* ===== สินค้าเสริม ===== */
-window.ADDON_SERVER_READY = false; // เปลี่ยนเป็น true หลังเซิร์ฟเวอร์คิดราคารวมสินค้าเสริมแล้วเท่านั้น
+window.ADDON_SERVER_READY = true; // เปลี่ยนเป็น true หลังเซิร์ฟเวอร์คิดราคารวมสินค้าเสริมแล้วเท่านั้น
 const addCache = {};
 const addIds = () => { try { return JSON.parse(LS.get("add_" + ed.p.id)) || []; } catch (e) { return []; } };
-const addList = () => addIds().map(id => products.find(p => p.id === id)).filter(p => p && isTplProduct(p) && !oos(p));
+const addList = () => addIds().map(id => products.find(p => p.id === id)).filter(p => p && !oos(p));
 const addTotal = () => pp(ed.p) + addList().reduce((s, p) => s + pp(p), 0);
 async function addLoad() {
   for (const p of addList()) {
     if (addCache[p.id]) continue;
-    const raw = getRawPreviewSource(p);
-    const c = await ensureProdCode(p) || (/^\s*</.test(raw) ? raw : await codeFromLink(raw));
-    if (!c) { say("โหลด " + p.name + " ไม่สำเร็จ"); return false; }
+    let c = "";
+    try {
+      const raw = getRawPreviewSource(p) || "";
+      c = await ensureProdCode(p) || (/^\s*</.test(raw) ? raw : raw ? await codeFromLink(raw) : "");
+    } catch (e) {}
+    // สินค้าที่ไม่มีโค้ดเว็บ แสดงเป็นหน้าชื่อสินค้าแทน
+    if (!c) c = `<meta charset="utf-8"><div style="font-family:sans-serif;text-align:center;padding:40vh 20px 0"><h2>${esc(p.name)}</h2></div>`;
     addCache[p.id] = c;
   }
   return true;
@@ -2955,8 +2959,8 @@ function addSeq() {
 }
 window.addOpen = () => {
   const seq = addSeq(), name = id => esc(id === ed.p.id ? ed.p.name + " (สินค้าหลัก)" : products.find(p => p.id === id).name);
-  modal(`<h3>สินค้าเสริม</h3>${products.filter(p => p.id !== ed.p.id && isTplProduct(p) && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}
-  <b>ลำดับการแสดง</b>${seq.map((id, i) => `<div class="rw"><span>${i + 1}. ${name(id)}</span><span class="ac"><button class="b s sm" ${i ? "" : "disabled"} onclick="addMove(${i},-1)">↑</button><button class="b s sm" ${i < seq.length - 1 ? "" : "disabled"} onclick="addMove(${i},1)">↓</button></span></div>`).join("")}
+  modal(`<h3>สินค้าเสริม</h3>${products.filter(p => p.id !== ed.p.id && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}
+  <b>ลำดับการแสดง</b>${seq.map((id, i) => `<div class="rw"><span>${i + 1}. ${name(id)} — ${pp(id === ed.p.id ? ed.p : products.find(p => p.id === id))} บาท</span><span class="ac"><button class="b s sm" ${i ? "" : "disabled"} onclick="addMove(${i},-1)">↑</button><button class="b s sm" ${i < seq.length - 1 ? "" : "disabled"} onclick="addMove(${i},1)">↓</button></span></div>`).join("")}
   <label class="mu">แบบปุ่มไปต่อ<select onchange="LS.set('addbtn_'+'${ed.p.id}',this.value)">${Object.entries(NEXT).map(([k, v]) => `<option value="${k}" ${k === nextKey() ? "selected" : ""}>${v[0]} — ${v[1]}</option>`).join("")}</select></label>
   <div><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="ccClose()">ไปต่อ</button>`);
 };
@@ -3101,7 +3105,7 @@ async function payStep() {
   } catch (e) {}
   const bill = `<div class="c bill"><b>บิลรายการ</b>${[p, ...order.addons.map(id => products.find(x => x.id === id))].map((x, i) => `<div><span>${i ? "สินค้าเสริม: " : ""}${esc(x.name)}</span><span>${pp(x)} บาท</span></div>`).join("")}<div><b>รวมทั้งหมด</b><b>${order.total} บาท</b></div></div>`;
   if (order.addons.length && !ADDON_SERVER_READY) return modal(`${bill}<div class="mu">ยังไม่เปิดให้ชำระเงินแบบมีสินค้าเสริม กรุณาอย่าโอนเงิน</div><button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button>`);
-  modal(`<button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button><h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${order.total} บาท</h3>${bill}<div class="mu">${esc(user.email)}</div>${credits > 0 ? `<button class="b f" onclick="ccPay('credit')">ใช้ 1 เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, order.total) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
+  modal(`<button class="b s f" onclick="closeM()">← กลับไปแก้ไข</button><h3 style="margin:0">ขั้น 3/3 · จ่ายเงิน ${order.total} บาท</h3>${bill}<div class="mu">${esc(user.email)}</div>${credits >= 1 + order.addons.length ? `<button class="b f" onclick="ccPay('credit')">ใช้ ${1 + order.addons.length} เครดิต (มี ${credits})</button><div class="mu" style="text-align:center;margin:8px 0">หรือสแกนจ่าย</div>` : ""}${ppPayload(site.ppid, order.total) ? `<div id="ppqr" style="width:236px;margin:8px auto;padding:8px;background:#fff"></div><div style="text-align:center">ยอดโอน ${pp(p)} บาท</div>` : site.qr ? `<img src="${esc(site.qr)}" style="display:block;max-width:220px;margin:8px auto">` : ""}<div class="mu" style="white-space:pre-wrap">${esc([site.bankNo && `${site.bankName || ""} ${site.bankNo}`, site.bankOwner && `ชื่อบัญชี ${site.bankOwner}`, site.pay].filter(Boolean).join("\n"))}</div><label class="mu">แนบสลิป</label><input id="slip" type="file" accept="image/*"><button class="b f" id="paybtn" onclick="ccPay('slip')">ส่งสลิป</button>`);
   drawPP(order.total);
 }
 window.ccPay = async mode => {
