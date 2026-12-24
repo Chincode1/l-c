@@ -3808,7 +3808,10 @@ h.onpointermove=function(e){if(a==null)return;s.r=Math.round(ang(e)-a);put()};
 h.onpointerup=h.onpointercancel=function(){a=null;send()};
 var p;w.onpointerdown=function(e){p=[e.clientX,e.clientY,s.x,s.y];w.setPointerCapture(e.pointerId)};
 w.onpointermove=function(e){if(!p)return;s.x=p[2]+(e.clientX-p[0])/innerWidth*100;s.y=p[3]+(e.clientY-p[1])/innerHeight*100;s.x=Math.max(0,Math.min(92,s.x));s.y=Math.max(0,Math.min(92,s.y));put()};
-w.onpointerup=w.onpointercancel=function(){p=null;send()}})})(${JSON.stringify(d).replace(/</g, "\\u003c")},${!!edit})`;
+w.onpointercancel=function(){p=null;send()};
+w.onpointerup=function(e){var moved=p&&Math.abs(e.clientX-p[0])+Math.abs(e.clientY-p[1])>8;p=null;
+var m=moved&&s.kind!="video"&&s.kind!="frames"&&document.elementsFromPoint(e.clientX,e.clientY).map(function(x){return x.closest("[data-i]")}).filter(Boolean)[0];
+if(m){d.st.splice(d.st.indexOf(s),1);w.remove();parent.postMessage({cc:1,k:m.dataset.i,put:s.url},"*")}send()}})})(${JSON.stringify(d).replace(/</g, "\\u003c")},${!!edit})`;
   const tag = "<script>" + js + "<\/script>", i = html.lastIndexOf("</body>");
   return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
 }
