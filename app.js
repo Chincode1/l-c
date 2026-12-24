@@ -2894,7 +2894,7 @@ window.ccBack = () => {
   if (ed.step === 2 && allowedAnims(ed.p).length) return ccStep(1);
   save(); $("#cce").remove(); ed = null; rtState = null;
 };
-window.ccPreview = async () => (await addLoad()) && modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(addStack(decoInject(injectAnim(build(false)))))}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
+window.ccPreview = async () => (await addLoad()) && modal(`<iframe style="width:100%;height:72vh;border:0;background:#fff" sandbox="allow-scripts allow-popups" srcdoc="${esc(addStack())}"></iframe><button class="b s f" onclick="closeM()">ปิด</button>`, "wide");
 const metaOf = (K, n) => {
   const m = (ed.p.tplFields || {}).meta || {};
   if (K === "TITLE") return { label: m.titleLabel, note: m.titleNote };
@@ -2914,10 +2914,11 @@ window.ccSetLink = k => {
 };
 /* ===== สินค้าเสริม ===== */
 window.ADDON_SERVER_READY = true; // เปลี่ยนเป็น true หลังเซิร์ฟเวอร์คิดราคารวมสินค้าเสริมแล้วเท่านั้น
-const addCache = {};
-const addIds = () => { try { return JSON.parse(LS.get("add_" + ed.p.id)) || []; } catch (e) { return []; } };
+const addCache = {}, vmem = {};
+const R = () => ed.root || ed.p;
+const addIds = () => { try { return JSON.parse(LS.get("add_" + R().id)) || []; } catch (e) { return []; } };
 const addList = () => addIds().map(id => products.find(p => p.id === id)).filter(p => p && !oos(p));
-const addTotal = () => pp(ed.p) + addList().reduce((s, p) => s + pp(p), 0);
+const addTotal = () => pp(R()) + addList().reduce((s, p) => s + pp(p), 0);
 async function addLoad() {
   for (const p of addList()) {
     if (addCache[p.id]) continue;
@@ -2933,16 +2934,28 @@ async function addLoad() {
   return true;
 }
 window.addLoad = addLoad;
-function addStack(main) {
-  const list = addList(); if (!list.length) return main;
-  const keep = ed, seq = addSeq(), made = { [ed.p.id]: main };
+const pieceState = p => {
+  let d = {}; try { d = JSON.parse(LS.get("draft_" + p.id) || "{}"); } catch (e) {}
+  return { v: vmem[p.id] || d.v || {}, animId: d.animId || "" };
+};
+function addStack() {
+  const keep = ed, keepRt = rtState, keepPid = decoPid, root = R();
+  vmem[ed.p.id] = ed.v;
+  const make = p => {
+    const st = pieceState(p);
+    ed = { p, root, code: p.id === root.id ? (keep.rootCode || keep.code) : addCache[p.id], v: st.v, step: 2, rm: false };
+    rtState = p.id === keep.p.id ? keepRt : { animId: st.animId, animVals: {} };
+    decoPid = p.id;
+    return decoInject(injectAnim(build(false)));
+  };
+  const made = {};
+  let main, list, seq;
   try {
-    for (const p of list) {
-      let d = {}; try { d = JSON.parse(LS.get("draft_" + p.id) || "{}"); } catch (e) {}
-      ed = { p, code: addCache[p.id], v: d.v || {}, step: 2, rm: false };
-      made[p.id] = build(false);
-    }
-  } finally { ed = keep; }
+    main = make(root); list = addList(); seq = addSeq();
+    made[root.id] = main;
+    for (const p of list) made[p.id] = make(p);
+  } finally { ed = keep; rtState = keepRt; decoPid = keepPid; }
+  if (!list.length) return main;
   const pages = seq.map(id => made[id]).filter(Boolean), nb = NEXT[nextKey()];
   const js = `var P=${JSON.stringify(pages).replace(/</g, "\\u003c")},i=0,f=document.querySelector("iframe"),B=document.querySelectorAll("button"),N=document.querySelector("span");
 function go(n){i=n;f.srcdoc=P[i];N.textContent=(i+1)+" / "+P.length;B[0].disabled=i==0;B[1].disabled=i==P.length-1}
@@ -2951,28 +2964,62 @@ B[0].onclick=function(){go(i-1)};B[1].onclick=function(){go(i+1)};go(0)`;
 }
 window.addLoad = addLoad; window.ADDON_SERVER_READY = ADDON_SERVER_READY;
 const NEXT = { min: ["มินิมอล", "ไปต่อ", "background:none;border:0;color:#222"], pill: ["แคปซูล", "ไปต่อ", "background:#222;color:#fff;border:0;border-radius:99px"], line: ["เส้นขอบ", "ไปต่อ", "background:#fff;color:#222;border:1.5px solid #222;border-radius:10px"], heart: ["หัวใจ", "ไปต่อ ♥", "background:#ffe3ec;color:#c2185b;border:0;border-radius:99px"], arrow: ["ลูกศร", "→", "background:#3340f5;color:#fff;border:0;border-radius:50%;width:52px;height:52px;padding:0"] };
-const nextKey = () => NEXT[LS.get("addbtn_" + ed.p.id)] ? LS.get("addbtn_" + ed.p.id) : "min";
+const nextKey = () => NEXT[LS.get("addbtn_" + R().id)] ? LS.get("addbtn_" + R().id) : "min";
 function addSeq() {
-  let o = []; try { o = JSON.parse(LS.get("ord_" + ed.p.id)) || []; } catch (e) {}
-  const all = [ed.p.id, ...addList().map(p => p.id)];
+  let o = []; try { o = JSON.parse(LS.get("ord_" + R().id)) || []; } catch (e) {}
+  const all = [R().id, ...addList().map(p => p.id)];
   return [...o.filter(id => all.includes(id)), ...all.filter(id => !o.includes(id))];
 }
 window.addOpen = () => {
-  const seq = addSeq(), name = id => esc(id === ed.p.id ? ed.p.name + " (สินค้าหลัก)" : products.find(p => p.id === id).name);
-  modal(`<h3>สินค้าเสริม</h3>${products.filter(p => p.id !== ed.p.id && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}
-  <b>ลำดับการแสดง</b>${seq.map((id, i) => `<div class="rw"><span>${i + 1}. ${name(id)} — ${pp(id === ed.p.id ? ed.p : products.find(p => p.id === id))} บาท</span><span class="ac"><button class="b s sm" ${i ? "" : "disabled"} onclick="addMove(${i},-1)">↑</button><button class="b s sm" ${i < seq.length - 1 ? "" : "disabled"} onclick="addMove(${i},1)">↓</button></span></div>`).join("")}
-  <label class="mu">แบบปุ่มไปต่อ<select onchange="LS.set('addbtn_'+'${ed.p.id}',this.value)">${Object.entries(NEXT).map(([k, v]) => `<option value="${k}" ${k === nextKey() ? "selected" : ""}>${v[0]} — ${v[1]}</option>`).join("")}</select></label>
-  <div><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="ccClose()">ไปต่อ</button>`);
+  const seq = addSeq(), name = id => esc(id === R().id ? R().name + " (สินค้าหลัก)" : products.find(p => p.id === id).name);
+  modal(`<h3>สินค้าเสริม</h3>${products.filter(p => p.id !== R().id && !oos(p)).map(p => `<label class="cl">${esc(p.name)} +${pp(p)} บาท<input type="checkbox" ${addIds().includes(p.id) ? "checked" : ""} onchange="addToggle('${p.id}',this.checked)"></label>`).join("") || '<div class="mu">ยังไม่มีสินค้าอื่นที่เพิ่มได้</div>'}
+  <b>ลำดับการแสดง</b>${seq.map((id, i) => `<div class="rw"><span>${i + 1}. ${name(id)} — ${pp(id === R().id ? R() : products.find(p => p.id === id))} บาท</span><span class="ac"><button class="b s sm" ${i ? "" : "disabled"} onclick="addMove(${i},-1)">↑</button><button class="b s sm" ${i < seq.length - 1 ? "" : "disabled"} onclick="addMove(${i},1)">↓</button></span></div>`).join("")}
+  <label class="mu">แบบปุ่มไปต่อ<select onchange="LS.set('addbtn_'+'${R().id}',this.value)">${Object.entries(NEXT).map(([k, v]) => `<option value="${k}" ${k === nextKey() ? "selected" : ""}>${v[0]} — ${v[1]}</option>`).join("")}</select></label>
+  <div><b>รวม ${addTotal()} บาท</b></div><button class="b f" onclick="addNext()">ไปต่อ: แต่งสินค้าทีละชิ้น</button>`);
 };
 window.addToggle = (id, on) => {
   const a = addIds().filter(x => x !== id); if (on) a.push(id);
-  LS.set("add_" + ed.p.id, JSON.stringify(a)); addOpen();
+  LS.set("add_" + R().id, JSON.stringify(a)); addOpen();
 };
 window.addMove = (i, step) => {
   const o = addSeq(); [o[i], o[i + step]] = [o[i + step], o[i]];
-  LS.set("ord_" + ed.p.id, JSON.stringify(o)); addOpen();
+  LS.set("ord_" + R().id, JSON.stringify(o)); addOpen();
 };
-window.ccData = () => ({ pid: ed.p.id, html: addStack(decoInject(injectAnim(build(false)))), addons: addList().map(p => p.id), total: addTotal() });
+/* ---- แต่งสินค้าเสริมทีละชิ้น ---- */
+window.ccPiece = async id => {
+  await addLoad();
+  if (!ed) return;
+  const root = R(), p = id === root.id ? root : products.find(x => x.id === id);
+  if (!p) return;
+  save(); vmem[ed.p.id] = ed.v;
+  const st = pieceState(p), rootCode = ed.rootCode || ed.code;
+  ed = { p, root, rootCode, code: p.id === root.id ? rootCode : addCache[p.id], v: st.v, step: 2, rm: false };
+  rtState = { animId: st.animId, animVals: {} };
+  closeM(); document.getElementById("cc_tabs")?.remove(); draw();
+};
+window.addNext = () => (addList().length ? ccPiece(addSeq()[0]) : ccClose());
+setInterval(() => {
+  const host = document.getElementById("cce");
+  let bar = document.getElementById("cc_tabs");
+  if (!host || !ed || ed.step !== 2 || !addList().length) { if (bar) bar.remove(); return; }
+  const seq = addSeq(), key = seq.join() + "|" + ed.p.id;
+  if (bar && bar.parentNode === host && bar.dataset.k === key) return;
+  if (bar) bar.remove();
+  bar = document.createElement("div");
+  bar.id = "cc_tabs"; bar.dataset.k = key;
+  bar.style.cssText = "position:fixed;left:0;right:0;top:calc(62px + env(safe-area-inset-top,0px));z-index:2147482000;display:flex;gap:6px;overflow-x:auto;padding:6px 10px";
+  const chip = (text, on, id) => {
+    const c = document.createElement("button");
+    c.className = "b sm" + (on ? "" : " s"); c.style.flex = "none"; c.textContent = text;
+    c.onclick = () => ccPiece(id);
+    bar.appendChild(c);
+  };
+  seq.forEach((id, n) => chip((n + 1) + ". " + (id === R().id ? R() : products.find(x => x.id === id)).name, id === ed.p.id, id));
+  const next = seq[seq.indexOf(ed.p.id) + 1];
+  if (next) chip("ชิ้นถัดไป →", true, next);
+  host.appendChild(bar);
+}, 400);
+window.ccData = () => ({ pid: R().id, html: addStack(), addons: addList().map(p => p.id), total: addTotal() });
 window.ccDone = () => { save(); say("บันทึกร่างแล้ว ขั้นสมัครและจ่ายเงินจะทำในรอบสอง", 1); };
 
 window.ccSet = (k, v) => { ed.v[k] = v; save(); clearTimeout(ed.t); ed.t = setTimeout(() => { if (document.getElementById("cce")) draw(); }, 800); };
@@ -3716,6 +3763,7 @@ function decoApply(type, url, kind, key, n, ms) {
   }
   decoPut(d); ccClose(); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
+window.decoStickers = async () => { await decoLoad(); return (decos || []).filter(x => x.type === "st" && x.kind !== "video" && x.kind !== "frames"); };
 window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key, x.n, x.ms); };
 window.decoUp = async (type, inp) => {
   const f = inp.files[0]; if (!f || !f.type.startsWith("image/")) return say("เลือกไฟล์รูปภาพ");
@@ -4575,13 +4623,6 @@ PG.his = ["ประวัติการซื้อ", () => {
     if (hideMs > 0) setTimeout(() => { if (ov.parentNode) ov.remove(); }, hideMs);
   };
 
-  window.guidePreview = async () => {
-    await loadGuides();
-    const g = guides.find(x => x.on !== false) || guides[0];
-    if (!g) return say("ยังไม่มีคำแนะนำ");
-    showGuideItem(g);
-  };
-
   const runGuidesForShop = async () => {
     return; // ใช้ตัวแสดงตามหน้าด้านล่างแทน
     if (isAdm() || activeEditorOrderId || document.body.classList.contains("view")) return;
@@ -4602,33 +4643,68 @@ PG.his = ["ประวัติการซื้อ", () => {
     });
   };
 
-  /* ---- แก้คำแนะนำบนหน้าจริง + แสดงตามหน้า ---- */
+  /* ---- คำแนะนำ: ข้อความล้วน สติกเกอร์ ลิงก์ และเล่นเป็นช็อต ---- */
   const curPage = () => document.getElementById("cce") ? "editor" : viewProdId ? "product" : (tab || "shop");
-  let lastPage = "", edit = null;
+  let lastPage = "", edit = null, run = 0;
+  const shotOf = g => +g.shot || 1;
+  const href = u => { u = String(u || "").trim(); return !u ? "" : /^https?:\/\//i.test(u) ? u : /^[\w-]+(\.[\w-]+)+([\/?#].*)?$/.test(u) ? "https://" + u : ""; };
+  const makeItem = (g, cls) => {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.style.cssText = "position:fixed;z-index:2147483100;box-sizing:border-box;text-align:center;width:max-content;max-width:" + (g.w || 80) + "vw;left:" + (g.x || 50) + "%;top:" + (g.y || 40) + "%;transform:translate(-50%,-50%) scale(" + (g.scale || 1) + ")";
+    const paint = g.rain ? "background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de);-webkit-background-clip:text;background-clip:text;color:transparent" : "color:" + (/^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#111111") + ";text-shadow:" + (g.glow ? "0 0 6px #fff,0 0 12px #ffd54a" : "none");
+    const inner = (g.img ? '<img src="' + esc(g.img) + '" draggable="false" style="max-width:110px;max-height:110px;display:block;margin:auto">' : "") +
+      (g.text ? '<div style="font-size:20px;line-height:1.5;white-space:pre-wrap;font-weight:' + (g.bold ? 800 : 500) + ";" + paint + (href(g.url) ? ";text-decoration:underline" : "") + '">' + esc(g.text) + "</div>" : "");
+    el.innerHTML = cls === "gd-shot" && href(g.url) ? '<a href="' + esc(href(g.url)) + '" target="_blank" rel="noopener" style="display:block;color:inherit">' + inner + "</a>" : inner;
+    return el;
+  };
+  const clearShots = () => { run++; document.querySelectorAll(".gd-shot,#gd_nav").forEach(el => el.remove()); };
+  const showShots = list => {
+    clearShots();
+    const me0 = run, nums = [...new Set(list.map(shotOf))].sort((a, b) => a - b);
+    const step = n => {
+      document.querySelectorAll(".gd-shot,#gd_nav").forEach(el => el.remove());
+      if (me0 !== run || n >= nums.length) return;
+      list.filter(g => shotOf(g) === nums[n]).forEach(g => setTimeout(() => {
+        if (me0 !== run || nav.parentNode === null) return;
+        const el = makeItem(g, "gd-shot"); document.body.appendChild(el);
+        if (+g.hideAfter > 0) setTimeout(() => el.remove(), g.hideAfter * 1000);
+      }, Math.max(0, +g.showAt || 0) * 1000));
+      const nav = document.createElement("div");
+      nav.id = "gd_nav";
+      nav.style.cssText = "position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483150;display:flex;gap:6px";
+      nav.innerHTML = '<button class="b sm">' + (n < nums.length - 1 ? "ถัดไป " + (n + 1) + "/" + nums.length : "เข้าใจแล้ว") + '</button><button class="b s sm">ข้าม</button>';
+      nav.children[0].onclick = () => step(n + 1);
+      nav.children[1].onclick = clearShots;
+      document.body.appendChild(nav);
+    };
+    step(0);
+  };
+  window.guidePreview = async () => {
+    await loadGuides();
+    const list = guides.filter(g => g.on !== false && (g.page || "shop") === "shop");
+    if (!list.length) return say("ยังไม่มีคำแนะนำของหน้าร้าน");
+    showShots(list);
+  };
   setInterval(async () => {
     const pg = curPage();
     if (edit || isAdm() || pg === lastPage) return;
-    lastPage = pg; hideGuideOverlay();
+    lastPage = pg; clearShots();
     try { await loadGuides(); } catch (e) { return; }
-    guides.filter(g => g.on !== false && (g.page || "shop") === pg).forEach(g => {
-      const show = () => setTimeout(() => { if (curPage() === pg) showGuideItem(g); }, Math.max(0, +g.showAt || 0) * 1000);
-      if (g.trigger === "click") document.addEventListener("pointerdown", show, { capture: true, once: true });
-      else show();
-    });
+    const list = guides.filter(g => g.on !== false && (g.page || "shop") === pg);
+    if (list.length && curPage() === pg) showShots(list);
   }, 700);
 
   const paintLive = () => {
     document.querySelectorAll(".gd-live").forEach(el => el.remove());
     edit.list.forEach((g, i) => {
-      if ((g.page || "shop") !== edit.page) return;
-      const el = document.createElement("div");
-      el.className = "gd-live";
-      el.style.cssText = "position:fixed;z-index:2147483100;transform:translate(-50%,-50%);touch-action:none;text-align:center;padding:8px;border-radius:14px;background:" + (g.text ? "#fff" : "transparent") + ";color:#111;border:2px dashed " + (i === edit.sel ? "#e5243b" : "#999") + ";left:" + (g.x || 50) + "%;top:" + (g.y || 40) + "%;width:" + (g.text ? (g.w || 72) + "%" : "auto");
-      el.style.transform += " scale(" + (g.scale || 1) + ")";
-      el.innerHTML = (g.img ? '<img src="' + esc(g.img) + '" draggable="false" style="max-width:90px;max-height:90px;display:block;margin:auto">' : "") + (g.text ? "<div>" + esc(g.text) + "</div>" : "");
+      if ((g.page || "shop") !== edit.page || shotOf(g) !== edit.shot) return;
+      const el = makeItem(g, "gd-live");
+      el.style.touchAction = "none";
+      el.style.outline = i === edit.sel ? "2px dashed #e5243b" : "none";
       el.onpointerdown = ev => {
-        ev.preventDefault(); edit.sel = i; el.setPointerCapture(ev.pointerId);
-        el.style.borderColor = "#e5243b"; fill();
+        ev.preventDefault(); edit.sel = i; el.setPointerCapture(ev.pointerId); fill();
+        el.style.outline = "2px dashed #e5243b";
         el.onpointermove = m => {
           g.x = Math.max(5, Math.min(95, m.clientX / innerWidth * 100));
           g.y = Math.max(5, Math.min(95, m.clientY / innerHeight * 100));
@@ -4640,9 +4716,10 @@ PG.his = ["ประวัติการซื้อ", () => {
     });
   };
   const fill = () => {
-    const g = edit.list[edit.sel];
-    $("#gl_text").value = g ? g.text || "" : "";
-    $("#gl_size").value = g ? g.scale || 1 : 1;
+    const g = edit.list[edit.sel] || {};
+    $("#gl_text").value = g.text || ""; $("#gl_url").value = g.url || "";
+    $("#gl_size").value = g.scale || 1; $("#gl_color").value = g.color || "#111111";
+    ["rain", "bold", "glow"].forEach(k => $("#gl_" + k).checked = !!g[k]);
   };
   const go = pg => {
     edit.page = pg; edit.sel = -1;
@@ -4661,30 +4738,67 @@ PG.his = ["ประวัติการซื้อ", () => {
     viewProdId = null; goT("shop");
   };
   window.guideLive = async () => {
-    await loadGuides();
-    edit = { list: guides.map(g => ({ ...g })), page: "shop", sel: -1 };
+    await loadGuides(); clearShots();
+    edit = { list: guides.map(g => ({ ...g })), page: "shop", shot: 1, sel: -1 };
     const pages = [["shop", "หน้าร้าน"], ["product", "หน้าสินค้า"], ["editor", "หน้าแต่งเว็บ"], ...CT().filter(k => k !== "shop" && PG[k]).map(k => [k, PG[k][0]])];
     const bar = document.createElement("div");
     bar.id = "gl_bar";
-    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483200;background:var(--bg,#fff);border-top:2px solid var(--bd,#ddd);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))";
-    bar.innerHTML = '<select id="gl_page">' + pages.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("") + '</select><input id="gl_text" placeholder="พิมพ์ข้อความแนะนำ" style="font-size:16px"><input id="gl_size" type="range" min="0.5" max="2" step="0.05" value="1"><input id="gl_file" type="file" accept="image/*" hidden><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="b s sm" id="gl_add">+ ข้อความ</button><button class="b s sm" id="gl_st">+ สติกเกอร์</button><button class="b s sm" id="gl_del">ลบ</button><button class="b sm" id="gl_save">บันทึก</button><button class="b s sm" id="gl_x">ออก</button></div>';
+    bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;max-height:46vh;overflow:auto;z-index:2147483200;background:var(--bg,#fff);border-top:2px solid var(--bd,#ddd);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))";
+    const row = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0">';
+    bar.innerHTML = row + '<button class="b s sm" id="gl_hide">ย่อ/ขยาย</button><button class="b sm" id="gl_save">บันทึก</button><button class="b s sm" id="gl_x">ออก</button></div><div id="gl_body">' +
+      row + '<select id="gl_page">' + pages.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("") + '</select><select id="gl_shot">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => '<option value="' + n + '">ช็อต ' + n + "</option>").join("") + "</select></div>" +
+      '<textarea id="gl_text" rows="2" placeholder="ข้อความแนะนำ" style="font-size:16px;width:100%"></textarea><input id="gl_url" placeholder="ลิงก์เว็บ (ไม่ใส่ก็ได้)" style="font-size:16px;width:100%">' +
+      row + 'สี <input id="gl_color" type="color"><label><input id="gl_rain" type="checkbox"> สีรุ้ง</label><label><input id="gl_bold" type="checkbox"> หนา</label><label><input id="gl_glow" type="checkbox"> เรืองแสง</label></div><input id="gl_size" type="range" min="0.5" max="2.5" step="0.05" style="width:100%">' +
+      row + '<button class="b s sm" id="gl_add">+ ข้อความ</button><button class="b s sm" id="gl_lib">+ สติกเกอร์ในร้าน</button><button class="b s sm" id="gl_up">+ อัปโหลด</button><button class="b s sm" id="gl_cut">ลบพื้นหลัง</button><button class="b s sm" id="gl_del">ลบ</button></div><div id="gl_stk" style="display:flex;gap:8px;overflow-x:auto"></div><input id="gl_file" type="file" accept="image/*" hidden></div>';
     document.body.appendChild(bar);
     const add = o => {
-      edit.list.push({ text: "", img: "", x: 50, y: 40, w: 72, scale: 1, showAt: 0.5, hideAfter: 0, trigger: "enter", skip: true, on: true, page: edit.page, ...o });
+      edit.list.push({ text: "", img: "", url: "", color: "#111111", x: 50, y: 35, w: 80, scale: 1, showAt: 0, hideAfter: 0, on: true, page: edit.page, shot: edit.shot, ...o });
       edit.sel = edit.list.length - 1; fill(); paintLive();
     };
+    const set = (k, v) => { const g = edit.list[edit.sel]; if (!g) return say("แตะเลือกข้อความหรือสติกเกอร์ก่อน"); g[k] = v; paintLive(); };
+    $("#gl_hide").onclick = () => { const b = $("#gl_body"); b.hidden = !b.hidden; };
     $("#gl_page").onchange = e => go(e.target.value);
-    $("#gl_text").oninput = e => { const g = edit.list[edit.sel]; if (g) { g.text = e.target.value; paintLive(); } };
-    $("#gl_size").oninput = e => { const g = edit.list[edit.sel]; if (g) { g.scale = +e.target.value; paintLive(); } };
+    $("#gl_shot").onchange = e => { edit.shot = +e.target.value; edit.sel = -1; fill(); paintLive(); };
+    ["text", "url", "color"].forEach(k => $("#gl_" + k).oninput = e => set(k, e.target.value));
+    ["rain", "bold", "glow"].forEach(k => $("#gl_" + k).onchange = e => set(k, e.target.checked));
+    $("#gl_size").oninput = e => set("scale", +e.target.value);
     $("#gl_add").onclick = () => add({ text: "ข้อความแนะนำ" });
-    $("#gl_st").onclick = () => $("#gl_file").click();
+    $("#gl_lib").onclick = async () => {
+      const box = $("#gl_stk"), list = await window.decoStickers();
+      box.innerHTML = "";
+      if (!list.length) return say("ยังไม่มีสติกเกอร์รูปในร้าน");
+      list.forEach(x => {
+        const i = document.createElement("img");
+        i.src = x.url; i.style.cssText = "width:56px;height:56px;object-fit:contain;flex:none";
+        i.onclick = () => { add({ img: x.url }); box.innerHTML = ""; };
+        box.appendChild(i);
+      });
+    };
+    $("#gl_up").onclick = () => $("#gl_file").click();
     $("#gl_file").onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
-      try { add({ img: await pic(f, 240, true), skip: false }); } catch (x) { say("อัปโหลดรูปไม่สำเร็จ"); }
+      try { add({ img: await pic(f, 240, true) }); } catch (x) { say("อัปโหลดรูปไม่สำเร็จ"); }
       e.target.value = "";
+    };
+    $("#gl_cut").onclick = () => {
+      const g = edit.list[edit.sel];
+      if (!g || !g.img) return say("เลือกสติกเกอร์ก่อน");
+      const i = new Image();
+      i.crossOrigin = "anonymous";
+      i.onload = () => {
+        try {
+          const k = Math.min(1, 240 / Math.max(i.width, i.height)), c = document.createElement("canvas");
+          c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+          c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+          cut(c, 90); g.img = c.toDataURL("image/png"); paintLive();
+        } catch (x) { say("ลบพื้นหลังรูปนี้ไม่ได้"); }
+      };
+      i.onerror = () => say("เปิดรูปไม่ได้");
+      i.src = g.img;
     };
     $("#gl_del").onclick = () => { if (edit.sel < 0) return; edit.list.splice(edit.sel, 1); edit.sel = -1; fill(); paintLive(); };
     $("#gl_save").onclick = async () => {
+      if (JSON.stringify(edit.list).length > 700000) return say("สติกเกอร์ใหญ่รวมกันเกินไป ลบบางอันก่อน");
       try { guides.splice(0, guides.length, ...edit.list); await saveGuides(); say("บันทึกแล้ว", 1); } catch (x) { say(ERR(x)); }
     };
     $("#gl_x").onclick = endLive;
