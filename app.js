@@ -3041,7 +3041,7 @@ function stkImg(x) {
   if (!stkCache.has(x.url)) {
     const job = x.kind === "video" ? stkVideo(x) : new Promise((ok, no) => {
       const i = new Image();
-      i.onload = () => ok(stkSvg(x.url, i.naturalHeight, +x.n, +x.ms));
+      i.onload = () => ok(stkPng(i, i.naturalHeight, +x.n, +x.ms));
       i.onerror = no; i.src = x.url;
     });
     job.catch(() => stkCache.delete(x.url));
@@ -3049,11 +3049,42 @@ function stkImg(x) {
   }
   return stkCache.get(x.url);
 }
-/* แถบเฟรมเรียงแนวนอน → รูป SVG ที่ขยับเอง ใช้ในช่องรูปได้ */
-function stkSvg(url, size, n, ms) {
-  const xs = Array.from({ length: n }, (_, i) => -i * size).join(";");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><svg width="${size}" height="${size}"><image href="${url.replace(/&/g, "&amp;")}" width="${n * size}" height="${size}"><animate attributeName="x" values="${xs}" dur="${n * ms}ms" calcMode="discrete" repeatCount="indefinite"/></image></svg></svg>`;
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg).replace(/[()']/g, c => "%" + c.charCodeAt(0).toString(16));
+/* แถบเฟรมเรียงแนวนอน → ไฟล์ PNG ขยับ (APNG) ใช้ในช่องรูปได้ */
+function stkPng(strip, size, n, ms) {
+  const out = Math.min(size, 220), c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = c.height = out;
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    g.clearRect(0, 0, out, out);
+    g.drawImage(strip, i * size, 0, size, size, 0, 0, out, out);
+    frames.push(c.toDataURL("image/png"));
+  }
+  return apng(frames, ms);
+}
+function apng(frames, ms) {
+  const u32 = v => [v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255], u16 = v => [v >> 8 & 255, v & 255];
+  const crc = a => { let c = -1; for (const b of a) { c ^= b; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (0xedb88320 & -(c & 1)); } return (c ^ -1) >>> 0; };
+  const chunk = (type, data) => { const body = [...type].map(ch => ch.charCodeAt(0)).concat(Array.from(data)); return u32(data.length).concat(body, u32(crc(body))); };
+  const parse = url => {
+    const d = Uint8Array.from(atob(url.split(",")[1]), ch => ch.charCodeAt(0)), list = [];
+    for (let p = 8; p < d.length;) {
+      const len = ((d[p] << 24) | (d[p + 1] << 16) | (d[p + 2] << 8) | d[p + 3]) >>> 0;
+      list.push([String.fromCharCode(...d.subarray(p + 4, p + 8)), d.subarray(p + 8, p + 8 + len)]);
+      p += len + 12;
+    }
+    return list;
+  };
+  const all = frames.map(parse), head = all[0].find(x => x[0] === "IHDR")[1];
+  const parts = [[137, 80, 78, 71, 13, 10, 26, 10], chunk("IHDR", head), chunk("acTL", u32(frames.length).concat(u32(0)))];
+  let seq = 0;
+  all.forEach((list, i) => {
+    parts.push(chunk("fcTL", [].concat(u32(seq++), Array.from(head.subarray(0, 8)), u32(0), u32(0), u16(Math.round(ms)), u16(1000), [0, 0])));
+    list.filter(x => x[0] === "IDAT").forEach(x => parts.push(i ? chunk("fdAT", u32(seq++).concat(Array.from(x[1]))) : chunk("IDAT", x[1])));
+  });
+  parts.push(chunk("IEND", []));
+  let bin = "";
+  parts.forEach(p => p.forEach(v => { bin += String.fromCharCode(v); }));
+  return "data:image/png;base64," + btoa(bin);
 }
 async function stkVideo(x) {
   const v = document.createElement("video");
@@ -3088,7 +3119,7 @@ async function stkVideo(x) {
     }
   }
   if (src !== x.url) URL.revokeObjectURL(src);
-  return stkSvg(c.toDataURL("image/png"), size, n, Math.round(dur * 1000 / n));
+  return stkPng(c, size, n, Math.round(dur * 1000 / n));
 }
 let stkArmed = "";
 function stkArm(url) {
