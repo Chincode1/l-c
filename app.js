@@ -4647,11 +4647,15 @@ PG.his = ["ประวัติการซื้อ", () => {
   const curPage = () => document.getElementById("cce") ? "editor" : viewProdId ? "product" : (tab || "shop");
   let lastPage = "", edit = null, run = 0;
   const shotOf = g => +g.shot || 1;
+  const curPid = () => (document.getElementById("cce") ? ed && ed.p.id : viewProdId) || "";
+  const fits = (g, id) => !(g.pids && g.pids.length) || !id || g.pids.includes(id);
   const href = u => { u = String(u || "").trim(); return !u ? "" : /^https?:\/\//i.test(u) ? u : /^[\w-]+(\.[\w-]+)+([\/?#].*)?$/.test(u) ? "https://" + u : ""; };
   const makeItem = (g, cls) => {
     const el = document.createElement("div");
     el.className = cls;
-    el.style.cssText = "position:fixed;z-index:2147483100;box-sizing:border-box;text-align:center;width:max-content;max-width:" + (g.w || 80) + "vw;left:" + (g.x || 50) + "%;top:" + (g.y || 40) + "%;transform:translate(-50%,-50%) scale(" + (g.scale || 1) + ")";
+    const stuck = curPage() !== "editor";
+    const top = !stuck ? (g.y || 40) + "%" : (g.py != null ? g.py : (g.y || 40) / 100 * innerHeight) + "px";
+    el.style.cssText = "position:" + (stuck ? "absolute" : "fixed") + ";z-index:2147483100;box-sizing:border-box;text-align:center;width:max-content;max-width:" + (g.w || 80) + "vw;left:" + (g.x || 50) + "%;top:" + top + ";transform:translate(-50%,-50%) scale(" + (g.scale || 1) + ")";
     const paint = g.rain ? "background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de);-webkit-background-clip:text;background-clip:text;color:transparent" : "color:" + (/^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#111111") + ";text-shadow:" + (g.glow ? "0 0 6px #fff,0 0 12px #ffd54a" : "none");
     const inner = (g.img ? '<img src="' + esc(g.img) + '" draggable="false" style="max-width:110px;max-height:110px;display:block;margin:auto">' : "") +
       (g.text ? '<div style="font-size:20px;line-height:1.5;white-space:pre-wrap;font-weight:' + (g.bold ? 800 : 500) + ";" + paint + (href(g.url) ? ";text-decoration:underline" : "") + '">' + esc(g.text) + "</div>" : "");
@@ -4673,7 +4677,8 @@ PG.his = ["ประวัติการซื้อ", () => {
       const nav = document.createElement("div");
       nav.id = "gd_nav";
       nav.style.cssText = "position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483150;display:flex;gap:6px";
-      nav.innerHTML = '<button class="b sm">' + (n < nums.length - 1 ? "ถัดไป " + (n + 1) + "/" + nums.length : "เข้าใจแล้ว") + '</button><button class="b s sm">ข้าม</button>';
+      const plain = "background:none;border:0;padding:10px 6px;font:500 15px inherit;font-family:inherit;text-decoration:underline;text-underline-offset:4px;color:inherit;text-shadow:0 0 4px var(--bg,#fff)";
+      nav.innerHTML = '<button style="' + plain + '">' + (n < nums.length - 1 ? "ถัดไป " + (n + 1) + "/" + nums.length : "เข้าใจแล้ว") + '</button><button style="' + plain + ';opacity:.55">ข้าม</button>';
       nav.children[0].onclick = () => step(n + 1);
       nav.children[1].onclick = clearShots;
       document.body.appendChild(nav);
@@ -4688,17 +4693,18 @@ PG.his = ["ประวัติการซื้อ", () => {
   };
   setInterval(async () => {
     const pg = curPage();
-    if (edit || isAdm() || pg === lastPage) return;
-    lastPage = pg; clearShots();
+    const id = curPid(), key = pg + "|" + id;
+    if (edit || isAdm() || key === lastPage) return;
+    lastPage = key; clearShots();
     try { await loadGuides(); } catch (e) { return; }
-    const list = guides.filter(g => g.on !== false && (g.page || "shop") === pg);
+    const list = guides.filter(g => g.on !== false && (g.page || "shop") === pg && fits(g, id));
     if (list.length && curPage() === pg) showShots(list);
   }, 700);
 
   const paintLive = () => {
     document.querySelectorAll(".gd-live").forEach(el => el.remove());
     edit.list.forEach((g, i) => {
-      if ((g.page || "shop") !== edit.page || shotOf(g) !== edit.shot) return;
+      if ((g.page || "shop") !== edit.page || shotOf(g) !== edit.shot || !fits(g, curPid())) return;
       const el = makeItem(g, "gd-live");
       el.style.touchAction = "none";
       el.style.outline = i === edit.sel ? "2px dashed #e5243b" : "none";
@@ -4708,7 +4714,8 @@ PG.his = ["ประวัติการซื้อ", () => {
         el.onpointermove = m => {
           g.x = Math.max(5, Math.min(95, m.clientX / innerWidth * 100));
           g.y = Math.max(5, Math.min(95, m.clientY / innerHeight * 100));
-          el.style.left = g.x + "%"; el.style.top = g.y + "%";
+          g.py = Math.max(10, Math.round(m.pageY));
+          el.style.left = g.x + "%"; el.style.top = curPage() === "editor" ? g.y + "%" : g.py + "px";
         };
         el.onpointerup = () => { el.onpointermove = null; paintLive(); };
       };
@@ -4718,13 +4725,13 @@ PG.his = ["ประวัติการซื้อ", () => {
   const fill = () => {
     const g = edit.list[edit.sel] || {};
     $("#gl_text").value = g.text || ""; $("#gl_url").value = g.url || "";
-    $("#gl_size").value = g.scale || 1; $("#gl_color").value = g.color || "#111111";
+    document.querySelectorAll(".gl_p").forEach(c => c.checked = (g.pids || []).includes(c.value)); $("#gl_size").value = g.scale || 1; $("#gl_color").value = g.color || "#111111";
     ["rain", "bold", "glow"].forEach(k => $("#gl_" + k).checked = !!g[k]);
   };
   const go = pg => {
     edit.page = pg; edit.sel = -1;
     const ed0 = document.getElementById("cce"); if (ed0 && pg !== "editor") ed0.remove();
-    const p = products[0];
+    const p = products.find(x => x.id === edit.prod) || products[0];
     if (pg === "product" || pg === "editor") {
       if (!p) return say("ยังไม่มีสินค้า");
       if (pg === "editor") ccStart(p.id); else { goT("shop"); viewProdId = p.id; render(); }
@@ -4747,17 +4754,20 @@ PG.his = ["ประวัติการซื้อ", () => {
     const row = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0">';
     bar.innerHTML = row + '<button class="b s sm" id="gl_hide">ย่อ/ขยาย</button><button class="b sm" id="gl_save">บันทึก</button><button class="b s sm" id="gl_x">ออก</button></div><div id="gl_body">' +
       row + '<select id="gl_page">' + pages.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + "</option>").join("") + '</select><select id="gl_shot">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => '<option value="' + n + '">ช็อต ' + n + "</option>").join("") + "</select></div>" +
+      row + 'ดูบนสินค้า <select id="gl_prod">' + products.map(p => '<option value="' + p.id + '">' + esc(p.name) + "</option>").join("") + '</select></div><details><summary>ใช้กับสินค้าไหน (ไม่ติ๊ก = ทุกสินค้า)</summary>' + products.map(p => '<label style="display:block"><input class="gl_p" type="checkbox" value="' + p.id + '"> ' + esc(p.name) + "</label>").join("") + "</details>" +
       '<textarea id="gl_text" rows="2" placeholder="ข้อความแนะนำ" style="font-size:16px;width:100%"></textarea><input id="gl_url" placeholder="ลิงก์เว็บ (ไม่ใส่ก็ได้)" style="font-size:16px;width:100%">' +
       row + 'สี <input id="gl_color" type="color"><label><input id="gl_rain" type="checkbox"> สีรุ้ง</label><label><input id="gl_bold" type="checkbox"> หนา</label><label><input id="gl_glow" type="checkbox"> เรืองแสง</label></div><input id="gl_size" type="range" min="0.5" max="2.5" step="0.05" style="width:100%">' +
       row + '<button class="b s sm" id="gl_add">+ ข้อความ</button><button class="b s sm" id="gl_lib">+ สติกเกอร์ในร้าน</button><button class="b s sm" id="gl_up">+ อัปโหลด</button><button class="b s sm" id="gl_cut">ลบพื้นหลัง</button><button class="b s sm" id="gl_del">ลบ</button></div><div id="gl_stk" style="display:flex;gap:8px;overflow-x:auto"></div><input id="gl_file" type="file" accept="image/*" hidden></div>';
     document.body.appendChild(bar);
     const add = o => {
-      edit.list.push({ text: "", img: "", url: "", color: "#111111", x: 50, y: 35, w: 80, scale: 1, showAt: 0, hideAfter: 0, on: true, page: edit.page, shot: edit.shot, ...o });
+      edit.list.push({ py: Math.round(scrollY + innerHeight * .3), pids: [], text: "", img: "", url: "", color: "#111111", x: 50, y: 35, w: 80, scale: 1, showAt: 0, hideAfter: 0, on: true, page: edit.page, shot: edit.shot, ...o });
       edit.sel = edit.list.length - 1; fill(); paintLive();
     };
     const set = (k, v) => { const g = edit.list[edit.sel]; if (!g) return say("แตะเลือกข้อความหรือสติกเกอร์ก่อน"); g[k] = v; paintLive(); };
     $("#gl_hide").onclick = () => { const b = $("#gl_body"); b.hidden = !b.hidden; };
     $("#gl_page").onchange = e => go(e.target.value);
+    $("#gl_prod").onchange = e => { edit.prod = e.target.value; go(edit.page); };
+    document.querySelectorAll(".gl_p").forEach(c => c.onchange = () => set("pids", [...document.querySelectorAll(".gl_p:checked")].map(x => x.value)));
     $("#gl_shot").onchange = e => { edit.shot = +e.target.value; edit.sel = -1; fill(); paintLive(); };
     ["text", "url", "color"].forEach(k => $("#gl_" + k).oninput = e => set(k, e.target.value));
     ["rain", "bold", "glow"].forEach(k => $("#gl_" + k).onchange = e => set(k, e.target.checked));
