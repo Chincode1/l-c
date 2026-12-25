@@ -2821,7 +2821,7 @@ var all=document.querySelectorAll("[data-i],[data-k]"),hidden=0;
 all.forEach(function(el){
 var isImg=el.hasAttribute("data-i"),r=seen(el),t=tips.get(el);
 if(!r)hidden++;
-if(!r||(!isImg&&(el.innerText.trim()||document.activeElement==el))){if(t)t.style.display="none";return}
+if(!r||!isImg){if(t)t.style.display="none";return}
 if(!t){t=document.createElement("div");t.className="cc-tip"+(isImg?"":" up");t.onclick=function(e){e.stopPropagation();if(isImg)el.click();else el.focus()};document.body.appendChild(t);tips.set(el,t)}
 var label=isImg?(el.dataset.done?"เปลี่ยนรูป":(r.width<110?"+ รูป":"+ เพิ่มรูป")):"+ เพิ่มข้อความ";
 if(t.textContent!=label)t.textContent=label;
