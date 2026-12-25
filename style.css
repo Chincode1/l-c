@@ -310,3 +310,4 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 .srow img{width:58px;height:58px;flex:none;object-fit:contain;border:1px solid #ddd;border-radius:10px;background:#fff;padding:3px;cursor:grab;touch-action:pan-x;user-select:none;-webkit-touch-callout:none}
 .srow img.on{border:3px solid var(--ac)}
 .sghost{position:fixed;width:70px;height:70px;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none;z-index:200}
+.dc canvas{aspect-ratio:1;object-fit:cover}
