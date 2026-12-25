@@ -3041,7 +3041,10 @@ function stkImg(x) {
   if (!stkCache.has(x.url)) {
     const job = x.kind === "video" ? stkVideo(x) : new Promise((ok, no) => {
       const i = new Image();
-      i.onload = () => ok(stkPng(i, i.naturalHeight, +x.n, +x.ms));
+      i.onload = () => ok(stkPng((g, k, w, h) => {
+        const fw = x.fw || i.naturalHeight, fh = x.fh || i.naturalHeight, cols = x.cols || +x.n;
+        g.drawImage(i, (k % cols) * fw, Math.floor(k / cols) * fh, fw, fh, 0, 0, w, h);
+      }, x.fw || i.naturalHeight, x.fh || i.naturalHeight, +x.n, +x.ms));
       i.onerror = no; i.src = x.url;
     });
     job.catch(() => stkCache.delete(x.url));
@@ -3050,16 +3053,17 @@ function stkImg(x) {
   return stkCache.get(x.url);
 }
 /* แถบเฟรมเรียงแนวนอน → ไฟล์ PNG ขยับ (APNG) ใช้ในช่องรูปได้ */
-function stkPng(strip, size, n, ms) {
-  const out = Math.min(size, 220), c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = c.height = out;
+function stkPng(draw, fw, fh, total, ms) {
+  const k = Math.min(1, 200 / Math.max(fw, fh)), n = Math.min(total, 20);
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = Math.round(fw * k); c.height = Math.round(fh * k);
   const frames = [];
   for (let i = 0; i < n; i++) {
-    g.clearRect(0, 0, out, out);
-    g.drawImage(strip, i * size, 0, size, size, 0, 0, out, out);
+    g.clearRect(0, 0, c.width, c.height);
+    draw(g, Math.floor(i * total / n), c.width, c.height);
     frames.push(c.toDataURL("image/png"));
   }
-  return apng(frames, ms);
+  return apng(frames, ms * total / n);
 }
 function apng(frames, ms) {
   const u32 = v => [v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255], u16 = v => [v >> 8 & 255, v & 255];
@@ -3087,8 +3091,8 @@ function apng(frames, ms) {
   return "data:image/png;base64," + btoa(bin);
 }
 async function stkVideo(x) {
-  const r = await videoSprite(x.url, () => 10, 180, x.key);
-  return stkPng(r.c, r.size, r.n, r.ms);
+  const a = await videoGrab(x.url, 200, x.key);
+  return stkPng((g, i, w, h) => g.drawImage(a.frames[i], 0, 0, w, h), a.w, a.h, a.frames.length, a.dur * 1000 / a.frames.length);
 }
 
 let stkArmed = "";
@@ -3788,10 +3792,12 @@ async function decoLoad() {
   catch (e) { say("โหลดคลังพื้นหลังไม่สำเร็จ"); }
 }
 /* เล่นเฟรมแบบนุ่ม: ผสมเฟรมปัจจุบันกับเฟรมถัดไป วนต่อเนื่อง */
-function flip(img, n, ms) {
-  var c = document.createElement("canvas"), g = c.getContext("2d"), s = img.naturalHeight, t0, seen;
-  c.width = c.height = s;
-  c.style.cssText = "width:100%;display:block;pointer-events:none";
+function flip(img, n, ms, cols, fw, fh) {
+  var c = document.createElement("canvas"), g = c.getContext("2d"), t0, seen;
+  cols = cols || n; fw = fw || img.naturalHeight; fh = fh || img.naturalHeight;
+  c.width = fw; c.height = fh; c.__bg = img.__bg;
+  c.style.cssText = img.__bg ? img.style.cssText : "width:100%;display:block;pointer-events:none";
+  function cell(k, a) { g.globalAlpha = a; g.drawImage(img, (k % cols) * fw, Math.floor(k / cols) * fh, fw, fh, 0, 0, fw, fh); }
   img.parentNode.insertBefore(c, img);
   img.style.display = "none";
   requestAnimationFrame(function draw(now) {
@@ -3799,18 +3805,16 @@ function flip(img, n, ms) {
     if (now - (c.last || 0) < 33) return requestAnimationFrame(draw);
     c.last = now; t0 = t0 || now;
     var p = ((now - t0) / ms) % n, i = Math.floor(p), f = p - i;
-    g.clearRect(0, 0, s, s);
-    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1 - f;
-    g.drawImage(img, i * s, 0, s, s, 0, 0, s, s);
-    g.globalCompositeOperation = "lighter"; g.globalAlpha = f;
-    g.drawImage(img, ((i + 1) % n) * s, 0, s, s, 0, 0, s, s);
+    g.clearRect(0, 0, fw, fh);
+    g.globalCompositeOperation = "source-over"; cell(i, 1 - f);
+    g.globalCompositeOperation = "lighter"; cell((i + 1) % n, f);
     requestAnimationFrame(draw);
   });
 }
-const framesHtml = x => `<img src="${esc(x.url)}" data-n="${x.n}" data-ms="${x.ms}" style="object-fit:cover;object-position:left">`;
+const framesHtml = x => `<img src="${esc(x.url)}" data-n="${x.n}" data-ms="${x.ms}" data-cols="${x.cols || ''}" data-fw="${x.fw || ''}" data-fh="${x.fh || ''}" style="object-fit:cover;object-position:left">`;
 document.addEventListener("load", e => {
   const i = e.target;
-  if (i.tagName === "IMG" && i.dataset.n && !i.dataset.on) { i.dataset.on = 1; flip(i, +i.dataset.n, +i.dataset.ms); }
+  if (i.tagName === "IMG" && i.dataset.n && !i.dataset.on) { i.dataset.on = 1; flip(i, +i.dataset.n, +i.dataset.ms, +i.dataset.cols, +i.dataset.fw, +i.dataset.fh); }
 }, true);
 const decoThumb = x => x.kind === "frames" ? framesHtml(x) : x.kind === "video" ? `<video src="${esc(x.url)}" autoplay loop muted playsinline ${x.key ? 'data-key="1" crossorigin="anonymous"' : ""}></video>` : `<img src="${esc(x.url)}">`;
 /* ลบพื้นหลังวิดีโอสด ๆ (พื้นหลังต้องเป็นสีเรียบ) */
@@ -3848,14 +3852,14 @@ var B=document.body;
 function mk(t,c){var e=document.createElement(t);e.style.cssText=c;B.appendChild(e);return e}
 function src(u){if(u.slice(0,11)!="data:video/")return u;try{var p=u.split(","),s=atob(p[1]),a=new Uint8Array(s.length);for(var n=0;n<s.length;n++)a[n]=s.charCodeAt(n);return URL.createObjectURL(new Blob([a],{type:p[0].slice(5).split(";")[0]}))}catch(e){return u}}
 function send(){parent.postMessage({deco:d.st},"*")}
-if(d.bg){var v=d.bg.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.__bg=1;b.src=src(d.bg.url);document.documentElement.style.background=B.style.background="transparent"}
+if(d.bg){var q=d.bg,v=q.kind=="video",b=mk(v?"video":"img","position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none");if(v){b.muted=b.loop=b.autoplay=true;b.setAttribute("playsinline","")}b.__bg=1;if(q.kind=="frames")b.onload=function(){b.onload=null;flip(b,q.n,q.ms,q.cols,q.fw,q.fh)};b.src=src(q.url);document.documentElement.style.background=B.style.background="transparent"}
 var all=[];
 function sig(){var o=[];(function walk(p,path,n){if(n>4)return;Array.prototype.forEach.call(p.children,function(c,i){if(c.__st||c.__bg||/^(SCRIPT|STYLE)$/.test(c.tagName))return;var cs=getComputedStyle(c);if(cs.display=="none"||cs.visibility=="hidden"||+cs.opacity<.1)return;var r=c.getBoundingClientRect();if(r.right<=5||r.left>=innerWidth-5)return;if(r.width>innerWidth*.5&&r.height>innerHeight*.3)o.push(path+i);walk(c,path+i+".",n+1)})})(B,"",0);return o.join("|")}
 setInterval(function(){var g=sig(),changed=0;all.forEach(function(w){var s=w.__st;if(E&&s.pg===undefined){s.pg=g;changed=1}w.style.display=s.pg===undefined||s.pg===g?"":"none"});if(changed)send()},500);
 if(d.bg)setInterval(function(){Array.prototype.forEach.call(document.querySelectorAll("body, body *"),function(x){if(x.__st||x.__bg||/^(IMG|VIDEO|CANVAS)$/.test(x.tagName))return;var r=x.getBoundingClientRect();if(x==B||(r.width>=innerWidth*.9&&r.height>=innerHeight*.8))x.style.setProperty("background","transparent","important")})},600);
 d.st.forEach(function(s){var w=mk("div","position:fixed;z-index:9000;touch-action:none");w.__st=s;all.push(w);
 function put(){w.style.left=s.x+"%";w.style.top=s.y+"%";w.style.width=s.w+"%";w.style.transform="rotate("+(s.r||0)+"deg)"}put();
-var v=s.kind=="video",i=document.createElement(v?"video":"img"),o=i;if(s.kind=="frames"){o=document.createElement("div");o.style.cssText="overflow:hidden;pointer-events:none";o.appendChild(i);i.onload=function(){i.onload=null;flip(i,s.n,s.ms)}}if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}if(v&&s.key){i.crossOrigin="anonymous";i.onerror=function(){i.onerror=null;i.removeAttribute("crossorigin");i.src=src(s.url)}}i.src=src(s.url);i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(o);if(v){i.play().catch(function(){});if(s.key)chroma(i)}
+var v=s.kind=="video",i=document.createElement(v?"video":"img"),o=i;if(s.kind=="frames"){o=document.createElement("div");o.style.cssText="overflow:hidden;pointer-events:none";o.appendChild(i);i.onload=function(){i.onload=null;flip(i,s.n,s.ms,s.cols,s.fw,s.fh)}}if(v){i.muted=i.loop=i.autoplay=true;i.setAttribute("playsinline","")}if(v&&s.key){i.crossOrigin="anonymous";i.onerror=function(){i.onerror=null;i.removeAttribute("crossorigin");i.src=src(s.url)}}i.src=src(s.url);i.draggable=false;i.style.cssText="width:100%;display:block;pointer-events:none";w.appendChild(o);if(v){i.play().catch(function(){});if(s.key)chroma(i)}
 if(!E){w.style.pointerEvents="none";return}
 w.style.outline="1px dashed #888";
 [["✕","left:-12px;top:-12px",0],["＋","right:-12px;bottom:-12px",1.15],["－","left:-12px;bottom:-12px",.87]].forEach(function(k){var n=document.createElement("button");n.textContent=k[0];n.style.cssText="position:absolute;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#222;color:#fff;"+k[1];w.appendChild(n);
@@ -3898,32 +3902,39 @@ window.decoOpen = async () => {
   const list = (t, anim) => (decos || []).filter(x => x.type === t && (anim === undefined || isAnim(x) === anim)).sort((a, b) => fav.includes(b.id) - fav.includes(a.id)).map(x => `<div class="fw"><button class="dc" onclick="decoUse('${x.id}')">${decoThumb(x)}</button><button class="fh" aria-label="ถูกใจ" onclick="favToggle('${x.id}',this)">${fav.includes(x.id) ? "❤️" : "🤍"}</button></div>`).join("") || '<span class="mu">ยังไม่มีในคลัง</span>';
   const tab = (t, name) => `<button class="b sm" data-dtab="${t}" onclick="decoTab('${t}')">${name}</button>`;
   modal(`<div class="dhead">${tab("bg", "พื้นหลัง")}${tab("st", "สติกเกอร์")}${tab("anim", "สติกเกอร์ขยับ")}<button class="b s sm dclose" onclick="ccClose()">เสร็จ</button></div>
-<div data-dpane="bg"><label class="mu">อัปโหลดพื้นหลังเอง (รูปเท่านั้น)<input type="file" accept="image/*" onchange="decoUp('bg',this)"></label><button class="b s sm" onclick="decoUse('')">เอาพื้นหลังออก</button><div class="dg">${list("bg")}</div></div>
-<div data-dpane="st anim"><label class="mu">อัปโหลดสติกเกอร์เอง (ไม่เกิน 5MB)<input type="file" accept="image/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label></div>
+<div data-dpane="bg"><label class="mu">อัปโหลดพื้นหลังเอง (รูป หรือวิดีโอไม่เกิน 10 วิ)<input type="file" accept="image/*,video/*" onchange="decoUp('bg',this)"></label><label class="cl">ลบพื้นหลัง<input type="checkbox" id="dc_bgrm"></label><button class="b s sm" onclick="decoUse('')">เอาพื้นหลังออก</button><div class="dg">${list("bg")}</div></div>
+<div data-dpane="st anim"><label class="mu">อัปโหลดสติกเกอร์เอง (รูป หรือวิดีโอไม่เกิน 10 วิ)<input type="file" accept="image/*,video/*" onchange="decoUp('st',this)"></label><label class="cl">ลบพื้นหลังสติกเกอร์<input type="checkbox" id="dc_rm" checked></label></div>
 <div data-dpane="st"><div class="dg">${list("st", false)}</div></div>
 <div data-dpane="anim"><div class="dg">${list("st", true)}</div></div>`);
   decoTab(decoTabNow);
 };
-function decoApply(type, url, kind, key, n, ms) {
+function decoApply(type, url, kind, key, n, ms, grid = {}) {
   const d = decoGet();
-  if (type === "bg") d.bg = url ? { url, kind } : null;
+  if (type === "bg") d.bg = url ? { url, kind, n, ms, ...grid } : null;
   else {
-    d.st.push({ url, kind, key, n, ms, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
+    d.st.push({ url, kind, key, n, ms, ...grid, x: 20 + d.st.length % 5 * 10, y: 20 + d.st.length % 6 * 8, w: 22 });
     if (JSON.stringify(d.st).length > STICKER_MAX) return say("สติกเกอร์เต็มแล้ว (1MB) ลบบางอันก่อน");
   }
   decoPut(d); ccClose(); say(type === "bg" ? "เปลี่ยนพื้นหลังแล้ว" : "เพิ่มสติกเกอร์แล้ว", 1);
 }
 window.stkAll = async () => { await decoLoad(); return (decos || []).filter(x => x.type === "st"); };
 window.decoStickers = async () => { await decoLoad(); return (decos || []).filter(x => x.type === "st" && x.kind !== "video" && x.kind !== "frames"); };
-window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key, x.n, x.ms); };
+window.decoUse = id => { const x = (decos || []).find(a => a.id === id); if (!id) decoApply("bg", ""); else if (x) decoApply(x.type, x.url, x.kind, x.key, x.n, x.ms, { cols: x.cols, fw: x.fw, fh: x.fh }); };
 window.decoUp = async (type, inp) => {
-  const f = inp.files[0]; if (!f || !f.type.startsWith("image/")) return say("เลือกไฟล์รูปภาพ");
-  try { decoApply(type, await pic(f, type === "bg" ? 700 : 260, type === "st" && !!$("#dc_rm")?.checked), "img"); }
-  catch (e) { say("อัปโหลดรูปไม่สำเร็จ"); }
+  const f = inp.files[0]; if (!f || !/^(image|video)\//.test(f.type)) return say("เลือกไฟล์รูปหรือวิดีโอ");
+  const rm = !!$(type === "st" ? "#dc_rm" : "#dc_bgrm")?.checked;
+  try {
+    if (f.type.startsWith("video/")) {
+      say("กำลังแปลงวิดีโอ รอสักครู่...", 1);
+      const r = await videoToFrames(f, rm, type === "bg" ? 700000 : 400000, type === "bg" ? 480 : 200);
+      decoApply(type, r.url, "frames", false, r.n, r.ms, { cols: r.cols, fw: r.fw, fh: r.fh });
+    } else decoApply(type, await pic(f, type === "bg" ? 700 : 260, rm), "img");
+  } catch (e) { say("อัปโหลดไม่สำเร็จ: " + (e.message || "")); }
+  inp.value = "";
 };
 
-/* วิดีโอ → แถบเฟรมเรียงแนวนอน (ใช้ทั้งฝั่งแอดมินและลูกค้า) */
-async function videoSprite(url, count, size, rm) {
+/* วิดีโอ → เฟรม (ใช้ทั้งฝั่งแอดมินและลูกค้า) ใช้ช่วง 10 วินาทีแรก */
+async function videoGrab(url, side, rm) {
   const v = document.createElement("video");
   v.muted = true; v.playsInline = true; v.preload = "auto";
   if (!/^(data|blob):/.test(url)) v.crossOrigin = "anonymous";
@@ -3938,40 +3949,47 @@ async function videoSprite(url, count, size, rm) {
     v.play().then(() => v.pause()).catch(() => {});
     await ready;
     v.pause();
-    const dur = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 4) : 1;
-    const n = count(dur), k = size / Math.max(v.videoWidth, v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
-    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
-    c.width = n * size; c.height = size;
+    const dur = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 10) : 1;
+    const n = Math.min(60, Math.max(8, Math.round(dur * 6)));
+    const k = Math.min(1, side / Math.max(v.videoWidth, v.videoHeight)), w = Math.max(2, Math.round(v.videoWidth * k)), h = Math.max(2, Math.round(v.videoHeight * k));
+    const frames = [];
     let key;
     for (let i = 0; i < n; i++) {
       const done = wait("seeked");
       v.currentTime = dur * (i + .5) / n;
       await done;
-      g.drawImage(v, i * size + (size - w) / 2, (size - h) / 2, w, h);
+      const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+      c.width = w; c.height = h;
+      g.drawImage(v, 0, 0, w, h);
       if (rm) {
-        const x0 = Math.ceil(i * size + (size - w) / 2), y0 = Math.ceil((size - h) / 2);
-        const im = g.getImageData(x0, y0, Math.floor(w) - 1, Math.floor(h) - 1), p = im.data;
+        const im = g.getImageData(0, 0, w, h), p = im.data;
         key = key || [p[0], p[1], p[2]];
         for (let j = 0; j < p.length; j += 4) if (Math.abs(p[j] - key[0]) + Math.abs(p[j + 1] - key[1]) + Math.abs(p[j + 2] - key[2]) < 90) p[j + 3] = 0;
-        g.putImageData(im, x0, y0);
+        g.putImageData(im, 0, 0);
       }
+      frames.push(c);
     }
-    return { c, n, size, ms: Math.round(dur * 1000 / n) };
+    return { frames, w, h, dur };
   } finally {
     if (src !== url) URL.revokeObjectURL(src);
   }
 }
-/* วิดีโอสติกเกอร์ของแอดมิน → เฟรม ย่อลงทีละขั้นจนไฟล์ไม่เกินที่เก็บได้ */
-async function videoToFrames(file, rm) {
+/* เรียงเฟรมเป็นตาราง แล้วลดจำนวนเฟรม/ขนาดทีละขั้นจนไฟล์ไม่เกิน limit */
+async function videoToFrames(file, rm, limit, side) {
   const url = URL.createObjectURL(file);
   try {
-    for (const [max, size] of [[24, 220], [20, 200], [16, 180], [12, 160], [10, 130]]) {
-      const r = await videoSprite(url, d => Math.min(max, Math.max(8, Math.round(d * 8))), size, rm);
-      let out = r.c.toDataURL("image/webp", .8);
-      if (!out.startsWith("data:image/webp")) out = rm ? r.c.toDataURL("image/png") : r.c.toDataURL("image/jpeg", .8);
-      if (out.length <= 600000) return { url: out, n: r.n, ms: r.ms };
+    const a = await videoGrab(url, side, rm);
+    for (const [max, scale] of [[60, 1], [50, .85], [40, .75], [30, .7], [24, .6], [20, .5], [16, .4]]) {
+      const n = Math.min(max, a.frames.length), fw = Math.round(a.w * scale), fh = Math.round(a.h * scale);
+      const cols = Math.min(n, Math.ceil(Math.sqrt(n * fh / fw)));
+      const c = document.createElement("canvas"), g = c.getContext("2d");
+      c.width = cols * fw; c.height = Math.ceil(n / cols) * fh;
+      for (let i = 0; i < n; i++) g.drawImage(a.frames[Math.floor(i * a.frames.length / n)], (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh);
+      let out = c.toDataURL("image/webp", .7);
+      if (!out.startsWith("data:image/webp")) out = rm ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", .65);
+      if (out.length <= limit) return { url: out, n, ms: Math.round(a.dur * 1000 / n), cols, fw, fh };
     }
-    throw Error("ไฟล์ยังใหญ่เกินไป");
+    throw Error("ไฟล์ยังใหญ่เกินไป ลองคลิปที่สั้นลง");
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -3980,13 +3998,13 @@ const isAnim = x => x.kind === "frames" || x.kind === "video" || x.url.startsWit
 window.decoAdminUI = page => {
   if (page === "qr" ? !canDo("prod") : !(canDo("deco") || canDo("prod"))) return '<div class="c">ไม่มีสิทธิ์ใช้หน้านี้</div>';
   if (!decos) decoLoad().then(() => decos && render());
-  const type = page === "anim" ? "st" : page, anim = page === "anim", video = isMainAdm() && (anim || page === "bg");
+  const type = page === "anim" ? "st" : page, anim = page === "anim", video = anim || page === "bg";
   const title = { bg: "พื้นหลัง", st: "สติกเกอร์รูปนิ่ง", anim: "สติกเกอร์เคลื่อนไหว", qr: "กรอบ QR" }[page];
   const help = anim ? "เลือกรูปเฟรม 2-24 รูปพร้อมกัน ตั้งชื่อ 1, 2, 3 ตามลำดับ จะได้สติกเกอร์ขยับ 1 อัน" + (video ? " หรือเลือกไฟล์วิดีโอ / GIF" : "") : "เลือกได้หลายรูปพร้อมกัน";
   const items = (decos || []).filter(x => x.type === type && (type !== "st" || isAnim(x) === anim));
   return `<div class="c"><h3>${title}</h3><div class="mu">${help}</div><input type="hidden" id="da_type" value="${type}"><input type="checkbox" id="da_join" hidden ${anim ? "checked" : ""}>
 ${page === "qr" ? `<label class="mu">ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>` : ""}
-<input id="da_file" type="file" multiple accept="image/*${video ? ",video/mp4,video/webm" + (anim ? ",video/quicktime" : "") : ""}">
+<input id="da_file" type="file" multiple accept="image/*${video ? ",video/mp4,video/webm" + ",video/quicktime" : ""}">
 ${anim ? '<label class="mu">ความเร็วต่อเฟรม<select id="da_ms"><option value="400">ช้า</option><option value="200" selected>ปกติ</option><option value="100">เร็ว</option></select></label>' : ""}
 ${page === "qr" ? "" : `<input id="da_url" placeholder="${video ? "หรือวางลิงก์รูป / วิดีโอ .mp4" : "หรือวางลิงก์รูป"}">`}
 ${video ? '<label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label>' : ""}
@@ -4016,7 +4034,7 @@ window.decoAdd = async () => {
   const type = $("#da_type").value, pid = type === "qr" ? $("#da_pid").value : "", rm = $("#da_rm").checked;
   if (!(canDo("deco") || canDo("prod"))) return say("ไม่มีสิทธิ์");
   const files = [...$("#da_file").files], link = safeUrl($("#da_url")?.value.trim() || ""), isVid = !!$("#da_vid")?.checked;
-  if (!isMainAdm() && (files.some(f => f.type.startsWith("video/")) || isVid || /\.(mp4|webm)(\?|$)/i.test(link))) return say("เฉพาะเจ้าของเว็บเท่านั้นที่ใส่วิดีโอได้");
+  if (!isMainAdm() && (files.some(f => f.type.startsWith("video/") && type === "qr") || isVid || /\.(mp4|webm)(\?|$)/i.test(link))) return say("ลิงก์วิดีโอใส่ได้เฉพาะเจ้าของเว็บ ให้เลือกเป็นไฟล์วิดีโอแทน");
   const items = files.length ? files : link ? [link] : [];
   if (!items.length) return say("เลือกไฟล์หรือใส่ลิงก์ก่อน");
   if ($("#da_join").checked && files.length && files.every(f => f.type.startsWith("image/") && f.type !== "image/gif")) return decoJoin(type, files, rm, +$("#da_ms").value);
@@ -4028,9 +4046,9 @@ window.decoAdd = async () => {
       let url = f ? "" : it;
       const kind = (f ? f.type.startsWith("video/") : isVid || /\.(mp4|webm)(\?|$)/i.test(url)) ? "video" : "img";
       if (type === "qr" && (kind === "video" || !f)) { failed.push(label + " (กรอบ QR ต้องเป็นไฟล์รูป)"); continue; }
-      if (f && kind === "video" && type === "st") {
+      if (f && kind === "video" && type !== "qr") {
         say("กำลังแปลงวิดีโอเป็นเฟรม...", 1);
-        const x = { type, kind: "frames", ...await videoToFrames(f, rm), by: me.u, at: Date.now() }, ref = await C("decos").add(x);
+        const x = { type, kind: "frames", ...await videoToFrames(f, rm, type === "bg" ? 850000 : 600000, type === "bg" ? 480 : 220), by: me.u, at: Date.now() }, ref = await C("decos").add(x);
         (decos = decos || []).unshift({ id: ref.id, ...x }); done++;
         continue;
       }
