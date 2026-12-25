@@ -3087,40 +3087,10 @@ function apng(frames, ms) {
   return "data:image/png;base64," + btoa(bin);
 }
 async function stkVideo(x) {
-  const v = document.createElement("video");
-  v.muted = true; v.playsInline = true; v.preload = "auto";
-  if (!x.url.startsWith("data:")) v.crossOrigin = "anonymous";
-  const src = x.url.startsWith("data:") ? URL.createObjectURL(await (await fetch(x.url)).blob()) : x.url;
-  const wait = ev => new Promise((ok, no) => {
-    const t = setTimeout(no, 6000);
-    v.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true });
-  });
-  const ready = wait("loadeddata");
-  v.src = src; v.load();
-  v.play().then(() => v.pause()).catch(() => {});
-  await ready;
-  v.pause();
-  const dur = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 4) : 1;
-  const n = 10, size = 180, k = size / Math.max(v.videoWidth, v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
-  const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
-  c.width = n * size; c.height = size;
-  let key;
-  for (let i = 0; i < n; i++) {
-    const done = wait("seeked");
-    v.currentTime = dur * (i + .5) / n;
-    await done;
-    g.drawImage(v, i * size + (size - w) / 2, (size - h) / 2, w, h);
-    if (x.key) {
-      const x0 = Math.ceil(i * size + (size - w) / 2), y0 = Math.ceil((size - h) / 2);
-      const im = g.getImageData(x0, y0, Math.floor(w) - 1, Math.floor(h) - 1), p = im.data;
-      key = key || [p[0], p[1], p[2]];
-      for (let j = 0; j < p.length; j += 4) if (Math.abs(p[j] - key[0]) + Math.abs(p[j + 1] - key[1]) + Math.abs(p[j + 2] - key[2]) < 90) p[j + 3] = 0;
-      g.putImageData(im, x0, y0);
-    }
-  }
-  if (src !== x.url) URL.revokeObjectURL(src);
-  return stkPng(c, size, n, Math.round(dur * 1000 / n));
+  const r = await videoSprite(x.url, () => 10, 180, x.key);
+  return stkPng(r.c, r.size, r.n, r.ms);
 }
+
 let stkArmed = "";
 function stkArm(url) {
   stkArmed = url;
@@ -3952,6 +3922,59 @@ window.decoUp = async (type, inp) => {
   catch (e) { say("อัปโหลดรูปไม่สำเร็จ"); }
 };
 
+/* วิดีโอ → แถบเฟรมเรียงแนวนอน (ใช้ทั้งฝั่งแอดมินและลูกค้า) */
+async function videoSprite(url, count, size, rm) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  if (!/^(data|blob):/.test(url)) v.crossOrigin = "anonymous";
+  const src = url.startsWith("data:") ? URL.createObjectURL(await (await fetch(url)).blob()) : url;
+  const wait = ev => new Promise((ok, no) => {
+    const t = setTimeout(() => no(Error("อ่านวิดีโอไม่ได้")), 8000);
+    v.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true });
+  });
+  try {
+    const ready = wait("loadeddata");
+    v.src = src; v.load();
+    v.play().then(() => v.pause()).catch(() => {});
+    await ready;
+    v.pause();
+    const dur = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration, 4) : 1;
+    const n = count(dur), k = size / Math.max(v.videoWidth, v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+    c.width = n * size; c.height = size;
+    let key;
+    for (let i = 0; i < n; i++) {
+      const done = wait("seeked");
+      v.currentTime = dur * (i + .5) / n;
+      await done;
+      g.drawImage(v, i * size + (size - w) / 2, (size - h) / 2, w, h);
+      if (rm) {
+        const x0 = Math.ceil(i * size + (size - w) / 2), y0 = Math.ceil((size - h) / 2);
+        const im = g.getImageData(x0, y0, Math.floor(w) - 1, Math.floor(h) - 1), p = im.data;
+        key = key || [p[0], p[1], p[2]];
+        for (let j = 0; j < p.length; j += 4) if (Math.abs(p[j] - key[0]) + Math.abs(p[j + 1] - key[1]) + Math.abs(p[j + 2] - key[2]) < 90) p[j + 3] = 0;
+        g.putImageData(im, x0, y0);
+      }
+    }
+    return { c, n, size, ms: Math.round(dur * 1000 / n) };
+  } finally {
+    if (src !== url) URL.revokeObjectURL(src);
+  }
+}
+/* วิดีโอสติกเกอร์ของแอดมิน → เฟรม ย่อลงทีละขั้นจนไฟล์ไม่เกินที่เก็บได้ */
+async function videoToFrames(file, rm) {
+  const url = URL.createObjectURL(file);
+  try {
+    for (const [max, size] of [[24, 220], [20, 200], [16, 180], [12, 160], [10, 130]]) {
+      const r = await videoSprite(url, d => Math.min(max, Math.max(8, Math.round(d * 8))), size, rm);
+      let out = r.c.toDataURL("image/webp", .8);
+      if (!out.startsWith("data:image/webp")) out = rm ? r.c.toDataURL("image/png") : r.c.toDataURL("image/jpeg", .8);
+      if (out.length <= 600000) return { url: out, n: r.n, ms: r.ms };
+    }
+    throw Error("ไฟล์ยังใหญ่เกินไป");
+  } finally { URL.revokeObjectURL(url); }
+}
+
 /* แอดมิน */
 const isAnim = x => x.kind === "frames" || x.kind === "video" || x.url.startsWith("data:image/gif");
 window.decoAdminUI = page => {
@@ -3963,7 +3986,7 @@ window.decoAdminUI = page => {
   const items = (decos || []).filter(x => x.type === type && (type !== "st" || isAnim(x) === anim));
   return `<div class="c"><h3>${title}</h3><div class="mu">${help}</div><input type="hidden" id="da_type" value="${type}"><input type="checkbox" id="da_join" hidden ${anim ? "checked" : ""}>
 ${page === "qr" ? `<label class="mu">ใช้กับสินค้า<select id="da_pid"><option value="">ทุกสินค้า</option>${products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>` : ""}
-<input id="da_file" type="file" multiple accept="image/*${video ? ",video/mp4,video/webm" : ""}">
+<input id="da_file" type="file" multiple accept="image/*${video ? ",video/mp4,video/webm" + (anim ? ",video/quicktime" : "") : ""}">
 ${anim ? '<label class="mu">ความเร็วต่อเฟรม<select id="da_ms"><option value="400">ช้า</option><option value="200" selected>ปกติ</option><option value="100">เร็ว</option></select></label>' : ""}
 ${page === "qr" ? "" : `<input id="da_url" placeholder="${video ? "หรือวางลิงก์รูป / วิดีโอ .mp4" : "หรือวางลิงก์รูป"}">`}
 ${video ? '<label class="cl">ลิงก์นี้เป็นวิดีโอ<input type="checkbox" id="da_vid"></label>' : ""}
@@ -4005,6 +4028,12 @@ window.decoAdd = async () => {
       let url = f ? "" : it;
       const kind = (f ? f.type.startsWith("video/") : isVid || /\.(mp4|webm)(\?|$)/i.test(url)) ? "video" : "img";
       if (type === "qr" && (kind === "video" || !f)) { failed.push(label + " (กรอบ QR ต้องเป็นไฟล์รูป)"); continue; }
+      if (f && kind === "video" && type === "st") {
+        say("กำลังแปลงวิดีโอเป็นเฟรม...", 1);
+        const x = { type, kind: "frames", ...await videoToFrames(f, rm), by: me.u, at: Date.now() }, ref = await C("decos").add(x);
+        (decos = decos || []).unshift({ id: ref.id, ...x }); done++;
+        continue;
+      }
       if (f && kind === "video") {
         if (f.size > 500000) { failed.push(label + " (วิดีโอเกิน 500KB)"); continue; }
         url = await readUrl(f);
