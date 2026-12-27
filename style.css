@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Mali:wght@400;500;700&display=swap");
 @property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
 :root{--bg:#fafaf8;--tx:#161616;--mu:#7b7b76;--bd:#e6e6e1;--ac:#0f766e;--ac2:#fff;--ok:#15803d;--er:#c62828;--cbd:#0f766e;--logosz:28px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -313,35 +314,33 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 .dc canvas{aspect-ratio:1;object-fit:cover}
 
 /* ===== ธีมปีใหม่ 2570 (ลบตั้งแต่บรรทัดนี้ลงไปเพื่อกลับธีมเดิม) ===== */
-:root,body{--bg:#140f2e!important;--tx:#fff6e3!important;--ac:#f7c65a!important;--ac2:#2a1800!important;--mu:#bcb3d6!important;--bd:#3b3163!important;--cbd:#f7c65a!important;--er:#ff6b7d!important;--ok:#5ee0a0!important;color-scheme:dark}
-body:not(.hv){background:radial-gradient(ellipse at 50% -10%,#4a2370 0,transparent 55%),radial-gradient(ellipse at 100% 100%,#5a1238 0,transparent 50%),var(--bg)!important;background-attachment:fixed!important}
+:root,body{--bg:#fff8ec!important;--tx:#4a2b3a!important;--ac:#e8365d!important;--ac2:#fff!important;--mu:#8d6b78!important;--bd:#f1d3bd!important;--cbd:#ff4f6d!important;color-scheme:light}
+html{background:#fff8ec}
+body{font-family:"Mali","Noto Sans Thai",system-ui,sans-serif!important}
+body:not(.hv){background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect x='20' y='30' width='11' height='5' rx='2' fill='%23ff4f6d' opacity='.45' transform='rotate(25 20 30)'/%3E%3Crect x='150' y='18' width='6' height='6' rx='2' fill='%23ffb000' opacity='.45' transform='rotate(10 150 18)'/%3E%3Crect x='245' y='75' width='12' height='4' rx='2' fill='%2312b886' opacity='.45' transform='rotate(-40 245 75)'/%3E%3Crect x='70' y='120' width='5' height='10' rx='2' fill='%232f9bff' opacity='.45' transform='rotate(30 70 120)'/%3E%3Crect x='190' y='160' width='10' height='5' rx='2' fill='%239b5de5' opacity='.45' transform='rotate(55 190 160)'/%3E%3Crect x='30' y='215' width='7' height='7' rx='2' fill='%23ff4f6d' opacity='.45' transform='rotate(45 30 215)'/%3E%3Crect x='120' y='250' width='12' height='5' rx='2' fill='%23ffb000' opacity='.45' transform='rotate(-20 120 250)'/%3E%3Crect x='265' y='235' width='5' height='11' rx='2' fill='%2312b886' opacity='.45' transform='rotate(15 265 235)'/%3E%3Cpath d='M95 55q10-12 18 0t18 0' fill='none' stroke='%23ff4f6d' stroke-width='3' stroke-linecap='round' opacity='.4'/%3E%3Cpath d='M205 275q8-10 15 0t15 0' fill='none' stroke='%232f9bff' stroke-width='3' stroke-linecap='round' opacity='.4'/%3E%3C/svg%3E"),linear-gradient(180deg,#ffd9e2,#fff1d6 340px,#fff8ec 700px)!important}
 
-/* พลุหลังเนื้อหา */
-body::before,body::after{content:"";position:fixed;width:260px;height:260px;border-radius:50%;pointer-events:none;z-index:-1;opacity:0;
-background:repeating-conic-gradient(var(--fw) 0 2deg,transparent 2deg 15deg);
--webkit-mask:radial-gradient(circle,transparent 24%,#000 45%,transparent 70%);mask:radial-gradient(circle,transparent 24%,#000 45%,transparent 70%);
-animation:ny-boom 3.6s ease-out infinite}
-body::before{--fw:#f7c65a;top:8%;left:-70px}
-body::after{--fw:#ff6fa5;top:42%;right:-80px;animation-delay:1.8s}
-@keyframes ny-boom{0%{transform:scale(.1);opacity:0}25%{opacity:.75}80%,100%{transform:scale(1.15) rotate(8deg);opacity:0}}
+/* ลูกโป่งลอยขึ้น */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.75;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='460' viewBox='0 0 390 460'%3E%3Cpath d='M30 65q-9 20 3 36t-2 34' fill='none' stroke='%238a5a44' stroke-width='1.2'/%3E%3Cellipse cx='30' cy='40' rx='19' ry='24' fill='%23ff4f6d'/%3E%3Cpath d='M30 63l-5 7h10z' fill='%23ff4f6d'/%3E%3Cpath d='M19 33q2-9 9-11' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M358 215q-9 20 3 36t-2 34' fill='none' stroke='%238a5a44' stroke-width='1.2'/%3E%3Cellipse cx='358' cy='190' rx='19' ry='24' fill='%232f9bff'/%3E%3Cpath d='M358 213l-5 7h10z' fill='%232f9bff'/%3E%3Cpath d='M347 183q2-9 9-11' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M52 355q-9 20 3 36t-2 34' fill='none' stroke='%238a5a44' stroke-width='1.2'/%3E%3Cellipse cx='52' cy='330' rx='19' ry='24' fill='%23ffb000'/%3E%3Cpath d='M52 353l-5 7h10z' fill='%23ffb000'/%3E%3Cpath d='M41 323q2-9 9-11' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") center top/100% auto no-repeat;animation:ny-rise 18s linear infinite}
+body.view::after{display:none}
+@keyframes ny-rise{from{transform:translateY(100vh)}to{transform:translateY(-135vw)}}
+@media(min-width:600px){body::after{background-size:600px auto;animation-name:ny-rise-wide}}
+@keyframes ny-rise-wide{from{transform:translateY(100vh)}to{transform:translateY(-720px)}}
 
-/* คำอวยพร */
-.w::before{content:"สวัสดีปีใหม่ ๒๕๗๐";display:block;text-align:center;padding:14px 0 2px;font-size:26px;font-weight:600;line-height:1.5;
-background:linear-gradient(100deg,#c8902c 20%,#fff3c4 45%,#f7c65a 60%,#c8902c 85%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ny-shine 5s linear infinite}
-@keyframes ny-shine{to{background-position:-220% 0}}
+/* ธงราว + คำอวยพร */
+.w::before{content:"สุขสันต์วันปีใหม่\A๒๕๗๐";white-space:pre;display:block;text-align:center;margin:0 -18px;padding:46px 0 4px;font-size:30px;font-weight:700;line-height:1.35;color:#e8365d;text-shadow:2px 2px 0 #fff,4px 4px 0 #ffc53d;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36' viewBox='0 0 120 36'%3E%3Cpath d='M0 3Q60 15 120 3' fill='none' stroke='%238a5a44' stroke-width='2'/%3E%3Cpath d='M4 4l23 1-12 23z' fill='%23ff4f6d' stroke='%234a2b3a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M33 8l23 1-12 23z' fill='%23ffb000' stroke='%234a2b3a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M63 9l23 1-12 23z' fill='%2312b886' stroke='%234a2b3a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M92 6l23 1-12 23z' fill='%232f9bff' stroke='%234a2b3a' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0/120px 36px repeat-x}
+header{border-bottom:3px dashed #ffb000}
 
-/* สายไฟประดับใต้หัวเว็บ */
-header{position:relative;border-bottom-color:transparent}
-header::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:12px;pointer-events:none;
-background:radial-gradient(circle at 12px 6px,#f7c65a 4px,transparent 5px) 0 0/96px 12px,radial-gradient(circle at 36px 6px,#ff6b7d 4px,transparent 5px) 0 0/96px 12px,radial-gradient(circle at 60px 6px,#5ee0a0 4px,transparent 5px) 0 0/96px 12px,radial-gradient(circle at 84px 6px,#6fc3ff 4px,transparent 5px) 0 0/96px 12px,linear-gradient(#6a5c99,#6a5c99) 0 5px/100% 1px no-repeat;
-animation:ny-blink 1.6s ease-in-out infinite alternate}
-@keyframes ny-blink{to{filter:brightness(1.6) drop-shadow(0 0 4px #ffd977)}}
+/* การ์ดและปุ่มแบบสติกเกอร์ */
+.c,.md{background:#fff;border:2px solid #4a2b3a;box-shadow:5px 5px 0 #ffc53d}
+.c:nth-of-type(even){box-shadow:5px 5px 0 #7fd8be}
+input,textarea,select{background-color:#fff;border:2px solid #f3b7c4}
+.ph,.c h3{color:#c81e4a;font-weight:700}
+.ph::after{content:"";display:block;width:74px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='74' height='8' viewBox='0 0 74 8'%3E%3Cpath d='M2 5q9-6 18 0t18 0t18 0t16 0' fill='none' stroke='%23ffb000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}
+.b:not(.s):not(.d),#cb{background:#e8365d;border:2px solid #4a2b3a;color:#fff;box-shadow:3px 3px 0 #4a2b3a}
+.b:not(.s):not(.d):active,#cb:active{transform:translate(3px,3px);box-shadow:none}
+#cb{background:#fff}
+.p:not([class*="pf-"]){background:#fff;box-shadow:4px 4px 0 #ffc53d}
+.g>.p:nth-child(even):hover{transform:rotate(1.2deg)}
+.g>.p:nth-child(odd):hover{transform:rotate(-1.2deg)}
 
-/* การ์ด ปุ่ม แถบล่าง */
-.c,.md,.dw{border-color:#6b5524}
-.c{background:linear-gradient(160deg,#261c4a,#1b1439)}
-.b:not(.s):not(.d),#cb,#bn .cc{background:linear-gradient(135deg,#ffe7a3,#f7b733);border-color:#f7c65a;color:#2a1800;box-shadow:0 4px 16px rgba(247,183,51,.3)}
-.lg,.ph,.c h3{color:#ffe3a0}
-#bn{border-top-color:#f7c65a}
-
-@media(prefers-reduced-motion:reduce){body::before,body::after,.w::before,header::after{animation:none}}
+@media(prefers-reduced-motion:reduce){body::after{display:none}}
