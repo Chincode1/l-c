@@ -346,6 +346,7 @@ async function routeHash() {
       if (!OK) throw Error("no db");
       const snap = await withTimeout(D("shares/" + ref.val).get(), 10000, "เชื่อมต่อฐานข้อมูลนานเกินไป");
       if (!snap.exists) throw Error("not found");
+      if (snap.data().expireAt && Date.now() > snap.data().expireAt) throw Error("expired");
       html = snap.data().html || "";
     } else if (ref.type === "j") {
       const r = await withTimeout(fetch("https://jsonblob.com/api/jsonBlob/" + ref.val, { headers: { Accept: "application/json" } }), 10000);
